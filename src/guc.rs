@@ -47,7 +47,7 @@ static ANON_SOURCE_SCHEMA: GucSetting<Option<CString>> =
 static ANON_MASK_SCHEMA: GucSetting<Option<CString>> =
     GucSetting::<Option<CString>>::new(Some(c"mask"));
 
-unsafe extern "C-unwind" fn check_anon_shared_preload_libraries_hook(
+unsafe extern "C-unwind" fn check_anon_preload_libraries_hook(
     _newval: *mut bool,
     _extra: *mut *mut c_void,
     source: u32,
@@ -141,7 +141,7 @@ pub fn register_gucs() {
             &ANON_TRANSPARENT_DYNAMIC_MASKING,
             GucContext::Suset,
             GucFlags::default(),
-            Some(check_anon_shared_preload_libraries_hook),
+            Some(check_anon_preload_libraries_hook),
             None,
             None,
         );

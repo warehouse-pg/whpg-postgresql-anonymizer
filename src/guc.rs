@@ -2,10 +2,10 @@
 // GUC Variables
 //----------------------------------------------------------------------------
 
-use pgrx::pg_sys::shared_preload_libraries_string;
 use pgrx::pg_sys::GucSource::{
     PGC_S_DATABASE, PGC_S_DATABASE_USER, PGC_S_SESSION, PGC_S_TEST, PGC_S_USER,
 };
+use pgrx::pg_sys::{session_preload_libraries_string, shared_preload_libraries_string};
 use pgrx::*;
 use std::ffi::{c_void, CStr, CString};
 use std::os::raw::c_char;
@@ -64,10 +64,20 @@ unsafe extern "C-unwind" fn check_anon_shared_preload_libraries_hook(
     }
 
     // Check shared preload libraries for anon
-    let preload_libs =
+    let shared_preload_libraries =
         CStr::from_ptr(shared_preload_libraries_string as *const c_char).to_string_lossy();
 
-    if !preload_libs.contains("anon") {
+    let session_preload_libraries =
+        CStr::from_ptr(session_preload_libraries_string as *const c_char).to_string_lossy();
+
+    let has_anon = shared_preload_libraries
+        .split(',')
+        .any(|lib| lib.trim() == "anon")
+        || session_preload_libraries
+            .split(',')
+            .any(|lib| lib.trim() == "anon");
+
+    if !has_anon {
         // Can only set GUC if anon is in shared_preload_libraries
         pg_sys::warning!(
             "Anon is not in shared_preload_libraries. Please add it to enable dynamic masking."

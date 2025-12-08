@@ -8,9 +8,9 @@ CREATE TABLE employee (
 );
 INSERT INTO employee VALUES ('Sarah','Connor','0609110911');
 SELECT * FROM employee;
- firstname | lastname |   phone    | zipcode 
+ firstname | lastname |   phone    | zipcode
 -----------+----------+------------+---------
- Sarah     | Connor   | 0609110911 |        
+ Sarah     | Connor   | 0609110911 |
 (1 row)
 
 SECURITY LABEL FOR anon ON COLUMN employee.firstname
@@ -22,7 +22,7 @@ IS 'MASKED WITH VALUE NULL ';
 SECURITY LABEL FOR anon ON COLUMN employee.zipcode
 IS 'MASKED WITH VALUE 100';
 SELECT anon.anonymize_table('employee');
- anonymize_table 
+ anonymize_table
 -----------------
  t
 (1 row)
@@ -30,7 +30,7 @@ SELECT anon.anonymize_table('employee');
 SELECT count(*)=1
 FROM anon.pg_masking_rules
 WHERE masking_filter = '$$REDACTED$$';
- ?column? 
+ ?column?
 ----------
  t
 (1 row)
@@ -38,7 +38,7 @@ WHERE masking_filter = '$$REDACTED$$';
 SELECT count(*)=1
 FROM anon.pg_masking_rules
 WHERE masking_filter = 'NULL';
- ?column? 
+ ?column?
 ----------
  t
 (1 row)
@@ -46,7 +46,7 @@ WHERE masking_filter = 'NULL';
 SELECT count(*)=1
 FROM anon.pg_masking_rules
 WHERE masking_filter = '100';
- ?column? 
+ ?column?
 ----------
  t
 (1 row)

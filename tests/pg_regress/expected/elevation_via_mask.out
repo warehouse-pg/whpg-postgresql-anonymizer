@@ -1,7 +1,8 @@
 BEGIN;
 CREATE EXTENSION anon;
+\set VERBOSITY default
 SELECT anon.start_dynamic_masking();
- start_dynamic_masking 
+ start_dynamic_masking
 -----------------------
  t
 (1 row)
@@ -35,7 +36,7 @@ CREATE TABLE employee (
 ssn TEXT
 );
 SELECT pg_has_role('postgres','MEMBER') IS FALSE;
- ?column? 
+ ?column?
 ----------
  t
 (1 row)
@@ -53,7 +54,7 @@ ERROR:  Anon: `MASKED WITH VALUE public.elevate()::text` is not a valid label fo
 DETAIL:  public.elevate()::text is not a valid expression
 ROLLBACK TO elevate_2;
 SELECT pg_has_role('postgres','MEMBER') IS FALSE;
- ?column? 
+ ?column?
 ----------
  t
 (1 row)

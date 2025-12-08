@@ -6,6 +6,8 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS anon;
 
+SET client_min_messages TO INFO;
+
 DROP SCHEMA IF EXISTS northwind CASCADE;
 
 CREATE SCHEMA northwind;

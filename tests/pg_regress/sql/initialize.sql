@@ -1,5 +1,7 @@
 BEGIN;
 
+SET client_min_messages TO INFO;
+
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 
 SELECT anon.is_initialized() IS FALSE;
@@ -19,8 +21,8 @@ SELECT anon.is_initialized() IS FALSE;
 
 -- load alternate data dir
 \! mkdir -p /tmp/tmp_anon_alternate_data
-\! cp -pr data/*.csv /tmp/tmp_anon_alternate_data
-\! cp -pr data/fr_FR/fake/*.csv /tmp/tmp_anon_alternate_data
+\! cp -pr ../../data/*.csv /tmp/tmp_anon_alternate_data
+\! cp -pr ../../data/fr_FR/fake/*.csv /tmp/tmp_anon_alternate_data
 SELECT anon.init('/tmp/tmp_anon_alternate_data');
 
 -- Load bad data

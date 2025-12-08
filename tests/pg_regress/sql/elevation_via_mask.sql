@@ -2,6 +2,8 @@ BEGIN;
 
 CREATE EXTENSION anon;
 
+\set VERBOSITY default
+
 SELECT anon.start_dynamic_masking();
 
 CREATE USER test;

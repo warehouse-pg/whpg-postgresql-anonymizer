@@ -17,7 +17,7 @@ spec:
       type: string
       default: pgrx-0.16.0
       description: |
-        Version of docker image used to build and test the extension 
+        Version of docker image used to build and test the extension
 
 ---
 
@@ -46,6 +46,7 @@ spec:
     # Launch a postgres instance and run the unit tests
     # The functional tests will be launched later with pg_regress
     - make test
+    - make regress
     # At this point we can build the packages too
     - make deb
     - make rpm

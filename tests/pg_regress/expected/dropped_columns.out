@@ -43,7 +43,7 @@ FROM pg_attribute
 WHERE attrelid = 'tb_pessoas'::regclass
   AND attnum = 5
 ORDER BY attnum;
- attisdropped 
+ attisdropped
 --------------
  t
 (1 row)
@@ -52,13 +52,13 @@ SET ROLE usuario_restrito;
 SELECT TRUE AS masking_subquery_is_ok
 FROM (SELECT * FROM tb_pessoas) AS t
 LIMIT 1;
- masking_subquery_is_ok 
+ masking_subquery_is_ok
 ------------------------
  t
 (1 row)
 
 SELECT bool_and(nome = 'CONFIDENCIAL')  FROM tb_pessoas;
- bool_and 
+ bool_and
 ----------
  t
 (1 row)

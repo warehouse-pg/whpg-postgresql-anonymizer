@@ -44,6 +44,15 @@ PGPORT?=288$(subst pg,,$(PGVER))
 PSQL_OPT?=--host $(PGHOST) --port $(PGPORT)
 PGDATABASE?=contrib_regression
 
+regress:
+	$(PGRX) regress $(PGVER) \
+	   --profile=$(TARGET) \
+	   --postgresql-conf session_preload_libraries='anon' \
+	   --resetdb
+
+regress_diff:
+	diff tests/pg_regress/results tests/pg_regress/expected
+
 ##
 ## PGXS tests
 ##
@@ -55,10 +64,6 @@ PGDATABASE?=contrib_regression
 # in the `src` folder
 
 REGRESS_TESTS = 000-setup
-REGRESS_TESTS = initialize
-REGRESS_TESTS+= anon_catalog
-REGRESS_TESTS+= copy
-REGRESS_TESTS+= destruction
 REGRESS_TESTS+= detection
 REGRESS_TESTS+= drop_objects
 REGRESS_TESTS+= dropped_columns

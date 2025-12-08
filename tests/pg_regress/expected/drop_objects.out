@@ -3,6 +3,7 @@
 -- then the masking rule is removed and no errors are raised
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS anon;
+SET client_min_messages TO INFO;
 DROP SCHEMA IF EXISTS northwind CASCADE;
 NOTICE:  schema "northwind" does not exist, skipping
 CREATE SCHEMA northwind;
@@ -43,7 +44,7 @@ SELECT
     last_name,
     birth_date
 FROM employees;
- employee_id | last_name | birth_date 
+ employee_id | last_name | birth_date
 -------------+-----------+------------
            1 | Davolio   | 12-08-1948
            2 | Fuller    | 02-19-1952
@@ -57,13 +58,13 @@ FROM employees;
 (9 rows)
 
 SELECT anon.anonymize_column('employees','birth_date');
- anonymize_column 
+ anonymize_column
 ------------------
  t
 (1 row)
 
 SELECT employee_id,last_name,birth_date FROM employees;
- employee_id | last_name | birth_date 
+ employee_id | last_name | birth_date
 -------------+-----------+------------
            1 | Davolio   | 12-01-1948
            2 | Fuller    | 02-01-1952
@@ -77,7 +78,7 @@ SELECT employee_id,last_name,birth_date FROM employees;
 (9 rows)
 
 SELECT count(*) = 1 FROM anon.pg_masking_rules;
- ?column? 
+ ?column?
 ----------
  t
 (1 row)
@@ -92,7 +93,7 @@ SAVEPOINT before_drop_schema;
 DROP SCHEMA northwind CASCADE;
 NOTICE:  drop cascades to table employees
 SELECT count(*) = 0 FROM anon.pg_masking_rules;
- ?column? 
+ ?column?
 ----------
  t
 (1 row)
@@ -101,7 +102,7 @@ ROLLBACK TO before_drop_schema;
 SAVEPOINT before_drop_column;
 ALTER TABLE employees DROP COLUMN birth_date;
 SELECT count(*) = 0 FROM anon.pg_masking_rules;
- ?column? 
+ ?column?
 ----------
  t
 (1 row)

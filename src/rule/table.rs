@@ -20,10 +20,22 @@ impl Table {
     }
 
     ///
+    /// # Rel options
+    ///
+
+    /// Extract the `WITH(...)` option for a table
+    pub fn get_force_truncate(relid: pg_sys::Oid, policy: &str) -> Option<bool> {
+        let rule = Self::from_seclabel(relid, policy).ok()?;
+
+        let force_truncate = re::capture_force_truncate(&rule.0.seclabel)?;
+
+        force_truncate.to_lowercase().parse::<bool>().ok()
+    }
+
+    ///
     /// ## Selective Masking
     ///
     /// Extract the `MASKED WHEN` condition of a table
-    ///
     pub fn get_when(relid: pg_sys::Oid, policy: &str) -> Option<String> {
         match Self::from_seclabel(relid, policy).ok() {
             Some(rule) => re::capture_when(&rule.0.seclabel).map(|s| s.to_string()),
@@ -42,7 +54,6 @@ impl Table {
     fn get_table_ratio(relid: pg_sys::Oid, policy: &str) -> Option<String> {
         let rule_on_table = Self::from_seclabel(relid, policy).ok()?;
         re::capture_tablesample(&rule_on_table.0.seclabel).map(|s| s.to_string())
-        // Convert &str to String
     }
 }
 
@@ -78,6 +89,85 @@ mod tests {
             Err(RuleError::NoRule),
             Table::from_seclabel(pg_sys::InvalidOid, ANON)
         );
+    }
+
+    #[pg_test]
+    fn test_get_table_force_truncate() {
+        let relid = fixture::create_table_account();
+
+        assert_eq!(None, Table::get_force_truncate(relid, ANON));
+
+        Spi::run(
+            "
+            SECURITY LABEL FOR anon ON TABLE account
+            IS 'MASKED WHEN NOT is_admin WITH ( static_masking_force_truncate = TrUe )   ';
+        ",
+        )
+        .unwrap();
+
+        assert_eq!(Some(true), Table::get_force_truncate(relid, ANON));
+
+        Spi::run(
+            "
+            SECURITY LABEL FOR anon ON TABLE account
+            IS 'WITH(static_masking_force_truncate=true)';
+        ",
+        )
+        .unwrap();
+
+        assert_eq!(Some(true), Table::get_force_truncate(relid, ANON));
+
+        Spi::run(
+            "
+            SECURITY LABEL FOR anon ON TABLE account
+            IS ' WITH ( static_masking_force_truncate = TRUE )   ';
+        ",
+        )
+        .unwrap();
+
+        assert_eq!(Some(true), Table::get_force_truncate(relid, ANON));
+        Spi::run(
+            "
+            SECURITY LABEL FOR anon ON TABLE account
+            IS ' WITH ( static_masking_force_truncate = FalsE )   ';
+        ",
+        )
+        .unwrap();
+
+        assert_eq!(Some(false), Table::get_force_truncate(relid, ANON));
+    }
+
+    #[pg_test(error = "Anon: ` WITH ( foo = bar )   ` is not a valid label for a table")]
+    fn test_get_table_force_truncate_error() {
+        let relid = fixture::create_table_account();
+        Spi::run(
+            "
+            SECURITY LABEL FOR anon ON TABLE account
+            IS ' WITH ( foo = bar )   ';
+        ",
+        )
+        .unwrap();
+
+        assert_eq!(None, Table::get_force_truncate(relid, ANON));
+    }
+
+    #[pg_test]
+    fn test_get_table_force_truncate_no_policy() {
+        let relid = fixture::create_table_account();
+        assert!(Table::get_force_truncate(relid, "does_not_exist").is_none());
+        assert!(Table::get_force_truncate(relid, "").is_none());
+    }
+
+    #[pg_test]
+    fn test_get_table_force_truncate_invalid_oid() {
+        let invalid = pg_sys::InvalidOid;
+        assert!(Table::get_force_truncate(invalid, ANON).is_none());
+    }
+
+    #[pg_test]
+    fn test_get_table_force_truncate_none() {
+        let relid = fixture::create_table_location();
+        assert!(Table::get_force_truncate(relid, ANON).is_none());
     }
 
     #[pg_test]

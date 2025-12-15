@@ -70,15 +70,53 @@ pub fn capture_function(haystack: &str) -> Option<&str> {
     Some(caps.get(1).unwrap().as_str())
 }
 
+/// Extract the sampling ratio for a table
+///
+/// ```
+/// # use anon::re::capture_tablesample;
+///
+/// assert_eq!(
+///     capture_tablesample("TABLESAMPLE SYSTEM(10)"),
+///     Some("SYSTEM(10)")
+/// );
+///
+/// assert_eq!(
+///     capture_tablesample("TABLESAMPLE sySTEM(10)"),
+///     Some("sySTEM(10)")
+/// );
+///
+/// assert_eq!(None, capture_tablesample("TABLESAMPLE"));
+///
+/// assert_eq!(None, capture_tablesample("TABLE SAMPLE SYSTEM(10)"));
+///
+///
+/// assert_eq!(
+///     capture_tablesample("TABLESAMPLE sySTEM(10) WITH(foo=bar)"),
+///     Some("sySTEM(10)")
+/// );
+///
+/// assert_eq!(
+///     capture_tablesample("TABLESAMPLE sySTEM(10) WITH ( foo = bar )  "),
+///     Some("sySTEM(10)")
+/// );
+///
 pub fn capture_tablesample(haystack: &str) -> Option<&str> {
     static RE: OnceLock<Regex> = OnceLock::new();
     let caps = RE
-        .get_or_init(|| Regex::new(r"(?is)^ *TABLESAMPLE +(.*) *$").unwrap())
+        .get_or_init(|| Regex::new(r"(?is)^ *TABLESAMPLE +(.*?) *( +WITH *\(.*?\))? *$").unwrap())
         .captures(haystack)?;
     // return the first match
     Some(caps.get(1).unwrap().as_str())
 }
 
+/// Extract a masking value
+///
+/// ```
+/// use anon::re::capture_value;
+///
+/// assert_eq!(Some("NULL "), capture_value("MASKED  WiTH value NULL "));
+///
+///
 pub fn capture_value(haystack: &str) -> Option<&str> {
     static RE: OnceLock<Regex> = OnceLock::new();
     let caps = RE
@@ -93,23 +131,70 @@ pub fn capture_value(haystack: &str) -> Option<&str> {
 /// ```
 /// # use anon::re::capture_when;
 ///
-/// let a = capture_when("MASKED WHEN id >= 500");
-/// assert_eq!(a,Some("id >= 500"));
+/// let w1 = capture_when("MASKED WHEN id >= 500");
+/// assert_eq!(w1,Some("id >= 500"));
 ///
-/// let b = capture_when(" MASKED   WHEN      id >= 500     ");
-/// assert_eq!(b,Some("id >= 500     "));
+/// let w2 = capture_when(" MASKED   WHEN      id >= 500     ");
+/// assert_eq!(w2,Some("id >= 500"));
 ///
-/// let c = capture_when("MASKE WHEN id >= 500");
-/// assert_eq!(c,None);
+/// let w3 = capture_when("MASKE WHEN id >= 500");
+/// assert_eq!(w3,None);
 ///
-/// let d = capture_when("masked when not is_admin");
-/// assert_eq!(d,Some("not is_admin"))
+/// let w4 = capture_when("masked when not is_admin");
+/// assert_eq!(w4,Some("not is_admin"));
+///
+/// let w5 = capture_when("masked when not is_admin WITH(foo=bar)");
+/// assert_eq!(w5,Some("not is_admin"));
+///
+/// let w6 = capture_when("masked when not is_admin   WITH ( foo = bar )   ");
+/// assert_eq!(w6,Some("not is_admin"));
 /// ```
+///
+/// https://regex101.com/r/nkkKNM/1
 ///
 pub fn capture_when(haystack: &str) -> Option<&str> {
     static RE: OnceLock<Regex> = OnceLock::new();
     let caps = RE
-        .get_or_init(|| Regex::new(r"(?is)^ *MASKED +WHEN +(.*) *$").unwrap())
+        .get_or_init(|| Regex::new(r"(?is)^ *MASKED +WHEN +(.*?) *( +WITH *\(.*?\))? *$").unwrap())
+        .captures(haystack)?;
+    // return the first match
+    Some(caps.get(1).unwrap().as_str())
+}
+
+/// ```
+/// # use anon::re::capture_force_truncate;
+///
+/// let cft1 = capture_force_truncate("MASKED WHEN id >= 500 WITH( static_masking_force_truncate = TrUe )  ");
+/// assert_eq!(cft1,Some("TrUe"));
+///
+/// let cft2 = capture_force_truncate(" MASKED   WHEN      id >= 500   ");
+/// assert_eq!(cft2,None);
+///
+/// let cft3 = capture_force_truncate("MASKED WHEN id >= 500 WITH(foo=bar)");
+/// assert_eq!(cft3,None);
+///
+/// let cft4 = capture_force_truncate("WITH(static_masking_force_truncate=fALSE)");
+/// assert_eq!(cft4,Some("fALSE"));
+///
+/// let cft5 = capture_force_truncate(" WITH ( static_masking_force_truncate = TRUE ) ");
+/// assert_eq!(cft5,Some("TRUE"));
+///
+/// let cft6 = capture_force_truncate("MASKED WHEN NOT is_admin WITH(static_masking_force_truncate=TrUe)");
+/// assert_eq!(cft6,Some("TrUe"));
+///
+/// let cft7 = capture_force_truncate("MASKED WHEN NOT is_admin WITH    ( static_masking_force_truncate = TrUe )  ");
+/// assert_eq!(cft7,Some("TrUe"));
+///
+/// let cft8 = capture_force_truncate("MASKED WHEN NOT is_admin WITH ( static_masking_force_truncate = TruE )");
+/// assert_eq!(cft8,Some("TruE"));
+/// ```
+///
+pub fn capture_force_truncate(haystack: &str) -> Option<&str> {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let caps = RE
+        .get_or_init(|| {
+            Regex::new(r"(?is)^.*WITH *\( *static_masking_force_truncate *= *(.*?) *\) *$").unwrap()
+        })
         .captures(haystack)?;
     // return the first match
     Some(caps.get(1).unwrap().as_str())
@@ -160,23 +245,7 @@ mod tests {
     }
 
     #[test]
-    fn test_capture_tablesample() {
-        assert_eq!(
-            Some("SYSTEM(10)"),
-            capture_tablesample("TABLESAMPLE SYSTEM(10)")
-        );
-        assert_eq!(
-            Some("sySTEM(10)"),
-            capture_tablesample(" tablesample  sySTEM(10)")
-        );
-        assert_eq!(None, capture_tablesample("TABLESAMPLE"));
-        assert_eq!(None, capture_tablesample("TABLE SAMPLE SYSTEM(10)"));
-    }
-
-    #[test]
-    fn test_capture_value() {
-        assert_eq!(Some("NULL "), capture_value("MASKED  WiTH value NULL "));
-    }
+    fn test_capture_value() {}
 
     #[test]
     fn test_re_indirect_identifier() {

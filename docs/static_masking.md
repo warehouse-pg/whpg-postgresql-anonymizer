@@ -210,14 +210,20 @@ a TRUNCATE/INSERT approach is used.
   key
 
 In some situations, you may want to force the TRUNCATE/INSERT method. You can
-do it at different levels:
+do it at the per-database / per-user levels:
 
 ```sql
 ALTER DATABASE foo SET anon.static_masking_force_truncate = TRUE;
 
 ALTER ROLE daniel SET anon.static_masking_force_truncate = TRUE;
+```
 
-ALTER TABLE public.bar SET anon.static_masking_force_truncate = TRUE;
+or for a givent table:
+
+
+```sql
+SECURITY LABEL FOR anon ON TABLE public.bar
+  IS "WITH ( anon.static_masking_force_truncate = TRUE )";
 ```
 
 

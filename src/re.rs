@@ -70,6 +70,22 @@ pub fn capture_function(haystack: &str) -> Option<&str> {
     Some(caps.get(1).unwrap().as_str())
 }
 
+/// Extract a `TABLESAMPLE` expression
+///
+/// ```
+/// # use anon::re::capture_tablesample;
+///
+/// let ct1 = capture_tablesample("TABLESAMPLE SYSTEM(10)");
+/// assert_eq!(ct1,Some("SYSTEM(10)"));
+///
+/// let ct2 = capture_tablesample("  tablesample sySTEM(10)");
+/// assert_eq!(ct2,Some("sySTEM(10)"));
+///
+/// assert!(capture_tablesample("TABLESAMPLE").is_none());
+///
+/// assert!(capture_tablesample("TABLE SAMPLE SYSTEM(10)").is_none());
+/// ```
+///
 pub fn capture_tablesample(haystack: &str) -> Option<&str> {
     static RE: OnceLock<Regex> = OnceLock::new();
     let caps = RE
@@ -157,20 +173,6 @@ mod tests {
             vec!["abc", "dkeiij", "zofk355f"],
             capture_guc_list(c"abc dkeiij zofk355f".into())
         );
-    }
-
-    #[test]
-    fn test_capture_tablesample() {
-        assert_eq!(
-            Some("SYSTEM(10)"),
-            capture_tablesample("TABLESAMPLE SYSTEM(10)")
-        );
-        assert_eq!(
-            Some("sySTEM(10)"),
-            capture_tablesample(" tablesample  sySTEM(10)")
-        );
-        assert_eq!(None, capture_tablesample("TABLESAMPLE"));
-        assert_eq!(None, capture_tablesample("TABLE SAMPLE SYSTEM(10)"));
     }
 
     #[test]

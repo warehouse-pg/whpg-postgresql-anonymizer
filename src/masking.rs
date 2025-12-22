@@ -177,7 +177,7 @@ pub fn subquery(relid: pg_sys::Oid, inherit: bool, policy: String) -> Option<Str
     use crate::rule::table::Table;
 
     let (masking_expressions, table_is_masked) = masking_expressions(relid, policy.clone());
-    let ratio = Table::get_ratio(relid, &policy);
+    let ratio = Table::get_tablesample(relid, &policy);
 
     // if there's no mask and no tablesample ratio,
     // do not provide a subquery for this table

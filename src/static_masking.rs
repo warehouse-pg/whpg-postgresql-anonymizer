@@ -79,7 +79,7 @@ pub fn anonymize_column(relid: pg_sys::Oid, colname: String, policy: String) -> 
     }
 
     // We can't apply a tablesample rules to just a column
-    if Table::get_ratio(relid, &policy).is_some() {
+    if Table::get_tablesample(relid, &policy).is_some() {
         notice!(
             "The TABLESAMPLE rule will be ignored.
             Only anonymize_table() and anonymize_database() can apply sampling rules"
@@ -130,7 +130,7 @@ pub fn anonymize_table(relid: pg_sys::Oid, policy: String) -> Option<bool> {
     }
 
     let p = policy.clone();
-    let ratio = Table::get_ratio(relid, &p);
+    let ratio = Table::get_tablesample(relid, &p);
     let tablename = utils::get_relation_qualified_name(relid)?;
 
     let sql: String = if ratio.is_some() {

@@ -95,6 +95,30 @@ pub fn capture_tablesample(haystack: &str) -> Option<&str> {
     Some(caps.get(1).unwrap().as_str())
 }
 
+/// Extract a `TABLESAMPLE` ratio
+///
+/// ```
+/// # use anon::re::capture_tablesample_ratio;
+///
+/// assert_eq!(capture_tablesample_ratio("SYSTEM(10)"), Some(10));
+///
+/// assert_eq!(capture_tablesample_ratio("whatever( 99   )"),Some(99));
+///
+/// assert!(capture_tablesample_ratio("BERNOULLI(xxxx)").is_none());
+///
+/// assert!(capture_tablesample_ratio("SYSTEM 33").is_none());
+///
+/// ```
+///
+pub fn capture_tablesample_ratio(haystack: &str) -> Option<u16> {
+    static RE: OnceLock<Regex> = OnceLock::new();
+    let caps = RE
+        .get_or_init(|| Regex::new(r"(?is)\(\s*(\d+)\s*\)").unwrap())
+        .captures(haystack)?;
+    // return the first match
+    caps.get(1)?.as_str().parse::<u16>().ok()
+}
+
 pub fn capture_value(haystack: &str) -> Option<&str> {
     static RE: OnceLock<Regex> = OnceLock::new();
     let caps = RE

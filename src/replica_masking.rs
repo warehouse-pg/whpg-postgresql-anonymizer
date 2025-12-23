@@ -8,6 +8,30 @@ use crate::utils;
 use pgrx::prelude::*;
 use pgrx::PgRelation;
 
+/// Return the SQL condition statement that will apply the tablesample ratio
+/// (if any)
+///
+/// ## Example:
+///
+/// * if a table is sampled with the rule `TABLESAMPLE SYSTEM(33)`
+/// * the conditional statement will look like this
+///
+/// IF TG_OP = 'INSERT' AND pg_catalog.random() > 33 / 100 THEN RETURN NULL; END IF;
+///
+fn trigger_tablesample_statement(relid: pg_sys::Oid, policy: String) -> Option<String> {
+    use crate::rule::table::Table;
+
+    let ratio = Table::get_tablesample_ratio(relid, &policy)?;
+
+    Some(format!(
+        "
+        IF TG_OP = 'INSERT' AND pg_catalog.random() * 100 > {ratio} THEN
+            RETURN NULL;
+        END IF;
+    "
+    ))
+}
+
 /// Return the SQL assignments which will mask the data in a trigger
 ///
 /// ## Example:
@@ -86,10 +110,14 @@ pub fn refresh_replica_trigger_for_table(relid: pg_sys::Oid, policy: String) -> 
 
     let tablename = utils::get_relation_qualified_name(relid)?;
 
+    let if_insert_apply_tablesample =
+        trigger_tablesample_statement(relid, policy.clone()).unwrap_or("".into());
+
     let sql: String = format_args!(
         include_str!("templates/sql/create_replica_trigger.sql"),
         relint = relid,
         tablename = tablename,
+        if_insert_apply_tablesample = if_insert_apply_tablesample,
         new_assignments = trigger_new_assignments(relid, policy.clone())?,
         random = fastrand::u128(..),
     )

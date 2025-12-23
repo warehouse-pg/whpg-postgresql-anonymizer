@@ -31,12 +31,13 @@
 --
 
 -- This script may produce NOTICE messages that would be confusing for the user
-SET client_min_messages TO WARNING;
+--SET client_min_messages TO WARNING;
 
 CREATE OR REPLACE FUNCTION anon.replica_masking_{relint}()
 RETURNS TRIGGER AS $func_{random}$
 BEGIN
-  RAISE DEBUG '% Trigger fired on %.% with % => %',
+  {if_insert_apply_tablesample}
+  RAISE NOTICE '% Trigger fired on %.% with % => %',
               TG_OP, TG_TABLE_SCHEMA, TG_TABLE_NAME, OLD, NEW;
   {new_assignments}
 RETURN NEW;

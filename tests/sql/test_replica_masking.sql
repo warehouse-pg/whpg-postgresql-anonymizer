@@ -177,6 +177,60 @@ SELECT name != 'Omar' AND name != 'Bob'
 FROM  "MyApp".person
 WHERE id=2;
 
+
+-------------------------------------------------------------------------------
+-- Sampling
+-------------------------------------------------------------------------------
+
+
+-- a ratio of 0 will basically keep the table empty
+
+TRUNCATE "MyApp".person;
+
+SECURITY LABEL FOR anon ON TABLE "MyApp".person
+  IS 'TABLESAMPLE SYSTEM(0)';
+
+SELECT anon.refresh_replica_masking();
+
+\! psql contrib_regression_source -c "INSERT INTO \"MyApp\".person SELECT n, 'Alphonse', NULL FROM generate_series(1000,1999) n;"
+
+SELECT count(*) = 0 FROM "MyApp".person;
+
+
+-- a ratio of 1/3
+
+TRUNCATE "MyApp".person;
+
+SECURITY LABEL FOR anon ON TABLE "MyApp".person
+  IS 'TABLESAMPLE BERNOULLI(33)';
+
+SELECT anon.refresh_replica_masking();
+
+\! psql contrib_regression_source -c "INSERT INTO \"MyApp\".person SELECT n, 'Arsene', NULL FROM generate_series(2000,2999) n;"
+
+SELECT count(*) BETWEEN 310 AND 350 FROM "MyApp".person;
+
+-- update on missing lines are juste ignored
+
+\! psql contrib_regression_source -c "UPDATE \"MyApp\".person SET name='Achille' WHERE id BETWEEN 2000 AND 2999;"
+
+SELECT count(*) = 0 FROM "MyApp".person WHERE name = 'Arsene';
+
+
+
+-- a ratio of 100% has no effect
+
+TRUNCATE "MyApp".person;
+
+SECURITY LABEL FOR anon ON TABLE "MyApp".person
+  IS 'TABLESAMPLE SySTeM(100)';
+
+SELECT anon.refresh_replica_masking();
+
+\! psql contrib_regression_source -c "INSERT INTO \"MyApp\".person SELECT n, 'Anatole', NULL FROM generate_series(3000,3999) n;"
+
+SELECT count(*) = 1000 FROM "MyApp".person;
+
 -------------------------------------------------------------------------------
 -- Stop Replica Masking
 -------------------------------------------------------------------------------
@@ -196,6 +250,7 @@ SELECT pg_sleep(2);
 SELECT name = 'Alfred' AND company = 'CompanyG'
 FROM  "MyApp".person
 WHERE id=88;
+
 
 -- Clean up
 

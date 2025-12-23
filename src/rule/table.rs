@@ -40,6 +40,11 @@ impl Table {
             .or(Database::get_current_database_tablesample(policy))
     }
 
+    pub fn get_tablesample_ratio(relid: pg_sys::Oid, policy: &str) -> Option<u16> {
+        let tbs = Self::get_tablesample(relid, policy)?;
+        re::capture_tablesample_ratio(&tbs)
+    }
+
     fn get_table_tablesample(relid: pg_sys::Oid, policy: &str) -> Option<String> {
         let rule_on_table = Self::from_seclabel(relid, policy).ok()?;
         re::capture_tablesample(&rule_on_table.0.seclabel).map(|s| s.to_string())

@@ -91,6 +91,7 @@ REGRESS_TESTS+= partial
 REGRESS_TESTS+= permissions_masked_role
 REGRESS_TESTS+= permissions_owner
 REGRESS_TESTS+= pg_dump
+REGRESS_TESTS+= preload_libraries_check
 REGRESS_TESTS+= privacy_by_default
 REGRESS_TESTS+= pseudonymization
 REGRESS_TESTS+= random_functions

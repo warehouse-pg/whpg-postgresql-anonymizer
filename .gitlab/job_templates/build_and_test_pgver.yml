@@ -140,18 +140,21 @@ spec:
     GENERIC_URL: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic"
     DEB_REGISTRY_URL: "$GENERIC_URL/deb/$CI_COMMIT_REF_NAME"
     RPM_REGISTRY_URL: "$GENERIC_URL/rpm/$CI_COMMIT_REF_NAME"
+    DEB_BASE_NAME: "postgresql_anonymizer_14-$CI_COMMIT_REF_NAME"
+    RPM_BASE_NAME: "$DEB_BASE_NAME-1"
+    UPLOAD: 'curl --fail --header "JOB-TOKEN:$CI_JOB_TOKEN" --upload-file'
   script:
     - cd "target/release/anon-$[[ inputs.pgver ]]"
-    - 'curl --fail --header "JOB-TOKEN:$CI_JOB_TOKEN" --upload-file *.deb "$DEB_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.amd64.deb?select=package_file"'
-    - 'curl --fail --header "JOB-TOKEN:$CI_JOB_TOKEN" --upload-file *.rpm "$RPM_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.x86_64.rpm?select=package_file"'
-    - 'curl --fail --header "JOB-TOKEN:$CI_JOB_TOKEN" --upload-file *.deb "$DEB_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.arm64.deb?select=package_file"'
-    - 'curl --fail --header "JOB-TOKEN:$CI_JOB_TOKEN" --upload-file *.rpm "$RPM_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.aarch64.rpm?select=package_file"'
+    - '$UPLOAD $DEB_BASE_NAME.amd64.deb   "$DEB_REGISTRY_URL/$DEB_BASE_NAME.amd64.deb?select=package_file"'
+    - '$UPLOAD $DEB_BASE_NAME.arm64.deb   "$DEB_REGISTRY_URL/$DEB_BASE_NAME.arm64.deb?select=package_file"'
+    - '$UPLOAD $RPM_BASE_NAME.x86_64.rpm  "$RPM_REGISTRY_URL/$RPM_BASE_NAME.x86_64.rpm?select=package_file"'
+    - '$UPLOAD $RPM_BASE_NAME.aarch64.rpm "$RPM_REGISTRY_URL/$RPM_BASE_NAME.aarch64.rpm?select=package_file"'
 
 ##
 ## R E L E A S E
 ##
 
-"release-packages-$[[ inputs.pgver ]]":
+"release-packages":
   stage: release
   image: registry.gitlab.com/gitlab-org/release-cli:latest
   rules:
@@ -163,19 +166,37 @@ spec:
     description: '$CI_COMMIT_TAG'
     assets:
       links:
-        - name: 'RPM package for $[[ inputs.pgver ]] (x64_64)'
-          url: '$RPM_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.x86_64.rpm'
+        ## PG 14
+        - name: 'RPM package for PostgreSQL 14 (x64_64)'
+          url: '$RPM_REGISTRY_URL/postgresql_anonymizer_14-$CI_COMMIT_REF_NAME.x86_64.rpm'
           link_type: 'package'
-          filepath: 'postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.x86_64.rpm'
-        - name: 'DEB package for $[[ inputs.pgver ]] (x64_64)'
-          url: '$DEB_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.amd64.deb'
+          filepath: 'postgresql_anonymizer_14-$CI_COMMIT_REF_NAME.x86_64.rpm'
+        - name: 'DEB package for PostgreSQL 14 (x64_64)'
+          url: '$DEB_REGISTRY_URL/postgresql_anonymizer_14-$CI_COMMIT_REF_NAME.amd64.deb'
           link_type: 'package'
-          filepath: 'postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.amd64.deb'
-        - name: 'RPM package for $[[ inputs.pgver ]] (arm64)'
-          url: '$RPM_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.aarch64.rpm'
+          filepath: 'postgresql_anonymizer_14-$CI_COMMIT_REF_NAME.amd64.deb'
+        - name: 'RPM package for PostgreSQL 14 (arm64)'
+          url: '$RPM_REGISTRY_URL/postgresql_anonymizer_14-$CI_COMMIT_REF_NAME.aarch64.rpm'
           link_type: 'package'
-          filepath: 'postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.aarch64.rpm'
-        - name: 'DEB package for $[[ inputs.pgver ]] (arm64)'
-          url: '$DEB_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.arm64.deb'
+          filepath: 'postgresql_anonymizer_14-$CI_COMMIT_REF_NAME.aarch64.rpm'
+        - name: 'DEB package for PostgreSQL 14 (arm64)'
+          url: '$DEB_REGISTRY_URL/postgresql_anonymizer_14-$CI_COMMIT_REF_NAME.arm64.deb'
           link_type: 'package'
-          filepath: 'postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.arm64.deb'
+          filepath: 'postgresql_anonymizer_14-$CI_COMMIT_REF_NAME.arm64.deb'
+        ## PG 15
+        - name: 'RPM package for PostgreSQL 15 (x64_64)'
+          url: '$RPM_REGISTRY_URL/postgresql_anonymizer_15-$CI_COMMIT_REF_NAME.x86_64.rpm'
+          link_type: 'package'
+          filepath: 'postgresql_anonymizer_15-$CI_COMMIT_REF_NAME.x86_64.rpm'
+        - name: 'DEB package for PostgreSQL 15 (x64_64)'
+          url: '$DEB_REGISTRY_URL/postgresql_anonymizer_15-$CI_COMMIT_REF_NAME.amd64.deb'
+          link_type: 'package'
+          filepath: 'postgresql_anonymizer_15-$CI_COMMIT_REF_NAME.amd64.deb'
+        - name: 'RPM package for PostgreSQL 15 (arm64)'
+          url: '$RPM_REGISTRY_URL/postgresql_anonymizer_15-$CI_COMMIT_REF_NAME.aarch64.rpm'
+          link_type: 'package'
+          filepath: 'postgresql_anonymizer_15-$CI_COMMIT_REF_NAME.aarch64.rpm'
+        - name: 'DEB package for PostgreSQL 15 (arm64)'
+          url: '$DEB_REGISTRY_URL/postgresql_anonymizer_15-$CI_COMMIT_REF_NAME.arm64.deb'
+          link_type: 'package'
+          filepath: 'postgresql_anonymizer_15-$CI_COMMIT_REF_NAME.arm64.deb'

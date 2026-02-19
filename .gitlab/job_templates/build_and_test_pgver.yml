@@ -143,9 +143,11 @@ spec:
     UPLOAD: 'curl --fail --verbose --header "JOB-TOKEN:${CI_JOB_TOKEN}" --upload-file'
   script:
     - cd "target/release/anon-$[[ inputs.pgver ]]"
-    - VERSION=`cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version'`
-    - DEB_BASE_NAME="postgresql_anonymizer_$[[ inputs.pgver ]]_${VERSION}"
-    - RPM_BASE_NAME="postgresql_anonymizer_$[[ inputs.pgver ]]-${VERSION}-1"
+    - ANON_VERSION=`cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version'`
+    - PGVER="$[[ inputs.pgver ]]"
+    - PG_MAJOR_VERSION=${PGVER##pg}
+    - DEB_BASE_NAME="postgresql_anonymizer_${PG_MAJOR_VERSION}_${ANON_VERSION}"
+    - RPM_BASE_NAME="postgresql_anonymizer_${PG_MAJOR_VERSION}-${ANON_VERSION}-1"
     - '${UPLOAD} ${DEB_BASE_NAME}_amd64.deb   "${DEB_REGISTRY_URL}/${DEB_BASE_NAME}_amd64.deb?select=package_file"'
     - '${UPLOAD} ${DEB_BASE_NAME}_arm64.deb   "${DEB_REGISTRY_URL}/${DEB_BASE_NAME}_arm64.deb?select=package_file"'
     - '${UPLOAD} ${RPM_BASE_NAME}.x86_64.rpm  "${RPM_REGISTRY_URL}/${RPM_BASE_NAME}.x86_64.rpm?select=package_file"'

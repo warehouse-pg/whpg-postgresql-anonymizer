@@ -234,7 +234,7 @@ spec:
 #          filepath: 'postgresql_anonymizer_15-$CI_COMMIT_REF_NAME.arm64.deb'
 
 
-"release_and_upload":
+release_and_upload:
   stage: release
   image: gitlab/glab:latest
   rules:
@@ -246,10 +246,6 @@ spec:
     - glab auth login --job-token ${CI_JOB_TOKEN}
     - glab release create ${CI_COMMIT_REF_SLUG} --ref ${CI_COMMIT_BRANCH:-latest} --notes "Release ${CI_COMMIT_REF_SLUG}"
     - |
-      for file in $(find ./target/release '*.deb'); do
-        glab release upload ${CI_COMMIT_REF_SLUG} $file
-      done
-    - |
-      for file in $(find ./target/release '*.rpm'); do
+      for file in $(find ./target/release -name '*.deb' -or -name '*.rpm' ); do
         glab release upload ${CI_COMMIT_REF_SLUG} $file
       done

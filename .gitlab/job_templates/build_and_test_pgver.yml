@@ -143,7 +143,7 @@ spec:
     UPLOAD: 'curl --fail --header "JOB-TOKEN:$CI_JOB_TOKEN" --upload-file'
   script:
     - cd "target/release/anon-$[[ inputs.pgver ]]"
-    - ANON_VERSION=`cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version'`
+    - VERSION=`cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version'`
     - DEB_BASE_NAME="postgresql_anonymizer_14_$VERSION"
     - RPM_BASE_NAME="postgresql_anonymizer_14-$VERSION-1"
     - '$UPLOAD $DEB_BASE_NAME.amd64.deb   "$DEB_REGISTRY_URL/$DEB_BASE_NAME_amd64.deb?select=package_file"'

@@ -126,6 +126,35 @@ spec:
 ## D E P L O Y
 ##
 
+upload_packages:
+  stage: deploy
+  image: curlimages/curl:latest
+  rules:
+    - if: '$CI_COMMIT_TAG != null'
+      when: always
+    - when: manual
+      allow_failure: true
+  script:
+    - |
+      for file in $(find ./target/release -name '*.deb'); do
+        filename=$(basename "$file")
+        echo "Uploading: $filename"
+        curl \
+          --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+          --fail \
+          --upload-file "$file" \
+          "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/deb/${CI_COMMIT_REF_SLUG}/$filename"
+      done
+      for file in $(find ./target/release -name '*.rpm'); do
+        filename=$(basename "$file")
+        echo "Uploading: $filename"
+        curl \
+          --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+          --fail \
+          --upload-file "$file" \
+          "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/rpm/${CI_COMMIT_REF_SLUG}/$filename"
+      done
+
 "upload-packages-$[[ inputs.pgver ]]":
   stage: deploy
   dependencies:
@@ -138,8 +167,8 @@ spec:
       allow_failure: true
   variables:
     GENERIC_URL: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic"
-    DEB_REGISTRY_URL: "${GENERIC_URL}/deb/${CI_COMMIT_REF_NAME}"
-    RPM_REGISTRY_URL: "${GENERIC_URL}/rpm/${CI_COMMIT_REF_NAME}"
+    DEB_REGISTRY_URL: "${GENERIC_URL}/deb/${CI_COMMIT_REF_SLUG}"
+    RPM_REGISTRY_URL: "${GENERIC_URL}/rpm/${CI_COMMIT_REF_SLUG}"
     UPLOAD: 'curl --fail --verbose --header "JOB-TOKEN:${CI_JOB_TOKEN}" --upload-file'
   script:
     - cd "target/release/anon-$[[ inputs.pgver ]]"

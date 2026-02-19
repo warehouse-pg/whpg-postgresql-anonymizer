@@ -140,12 +140,12 @@ spec:
     GENERIC_URL: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic"
     DEB_REGISTRY_URL: "${GENERIC_URL}/deb/${CI_COMMIT_REF_NAME}"
     RPM_REGISTRY_URL: "${GENERIC_URL}/rpm/${CI_COMMIT_REF_NAME}"
-    UPLOAD: 'curl --fail --header "JOB-TOKEN:${CI_JOB_TOKEN}" --upload-file'
+    UPLOAD: 'curl --fail --verbose --header "JOB-TOKEN:${CI_JOB_TOKEN}" --upload-file'
   script:
     - cd "target/release/anon-$[[ inputs.pgver ]]"
     - VERSION=`cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version'`
-    - DEB_BASE_NAME="postgresql_anonymizer_14_${VERSION}"
-    - RPM_BASE_NAME="postgresql_anonymizer_14-${VERSION}-1"
+    - DEB_BASE_NAME="postgresql_anonymizer_$[[ inputs.pgver ]]_${VERSION}"
+    - RPM_BASE_NAME="postgresql_anonymizer_$[[ inputs.pgver ]]-${VERSION}-1"
     - '${UPLOAD} ${DEB_BASE_NAME}_amd64.deb   "${DEB_REGISTRY_URL}/${DEB_BASE_NAME}_amd64.deb?select=package_file"'
     - '${UPLOAD} ${DEB_BASE_NAME}_arm64.deb   "${DEB_REGISTRY_URL}/${DEB_BASE_NAME}_arm64.deb?select=package_file"'
     - '${UPLOAD} ${RPM_BASE_NAME}.x86_64.rpm  "${RPM_REGISTRY_URL}/${RPM_BASE_NAME}.x86_64.rpm?select=package_file"'

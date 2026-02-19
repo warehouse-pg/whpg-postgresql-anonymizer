@@ -244,9 +244,7 @@ spec:
       allow_failure: true
   script:
     - glab auth login --job-token ${CI_JOB_TOKEN}
-    - glab release create ${CI_COMMIT_REF_SLUG} \
-          --ref ${CI_COMMIT_BRANCH:-latest} \
-          --notes "Release ${CI_COMMIT_REF_SLUG}"
+    - glab release create ${CI_COMMIT_REF_SLUG} --ref ${CI_COMMIT_BRANCH:-latest} --notes "Release ${CI_COMMIT_REF_SLUG}"
     - |
       for file in $(find ./target/release '*.deb'); do
         glab release upload ${CI_COMMIT_REF_SLUG} $file

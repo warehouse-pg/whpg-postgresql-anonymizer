@@ -146,8 +146,8 @@ spec:
     - VERSION=`cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version'`
     - DEB_BASE_NAME="postgresql_anonymizer_14_$VERSION"
     - RPM_BASE_NAME="postgresql_anonymizer_14-$VERSION-1"
-    - '$UPLOAD $DEB_BASE_NAME.amd64.deb   "$DEB_REGISTRY_URL/$DEB_BASE_NAME_amd64.deb?select=package_file"'
-    - '$UPLOAD $DEB_BASE_NAME.arm64.deb   "$DEB_REGISTRY_URL/$DEB_BASE_NAME_arm64.deb?select=package_file"'
+    - '$UPLOAD $DEB_BASE_NAME_amd64.deb   "$DEB_REGISTRY_URL/$DEB_BASE_NAME_amd64.deb?select=package_file"'
+    - '$UPLOAD $DEB_BASE_NAME_arm64.deb   "$DEB_REGISTRY_URL/$DEB_BASE_NAME_arm64.deb?select=package_file"'
     - '$UPLOAD $RPM_BASE_NAME.x86_64.rpm  "$RPM_REGISTRY_URL/$RPM_BASE_NAME.x86_64.rpm?select=package_file"'
     - '$UPLOAD $RPM_BASE_NAME.aarch64.rpm "$RPM_REGISTRY_URL/$RPM_BASE_NAME.aarch64.rpm?select=package_file"'
 

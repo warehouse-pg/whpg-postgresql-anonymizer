@@ -3,6 +3,13 @@ CHANGELOG
 
 <!-- git log --oneline $(git describe --tags --abbrev=0 @^)..@ -->
 
+20260220 : 3.0.13 - Simplified Continous Delivery
+-------------------------------------------------------------------------------
+
+( tags from 3.0.6 to 3.0.12 were used for CI testing and are skipped )
+
+* [CD] Simplify the deploy task
+
 20260217 : 3.0.5 - Build on ARM64
 -------------------------------------------------------------------------------
 

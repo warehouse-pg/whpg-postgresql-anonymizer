@@ -1,10 +1,10 @@
 
 * [ ] Check that **all** CI jobs run without errors on the `latest` branch
-* [ ] Close all remaining issues on the current milestone
-* [ ] Close the current milestone and open the next one
+* [ ] Close all remaining issues on the current milestone (if it's a major version)
+* [ ] Close the current milestone and open the next one (if it's a major version)
 * [ ] Update the [Changelog]
 * [ ] Update the [AUTHORS.md] list
-* [ ] Write the announcement in [NEWS.md]
+* [ ] Write the announcement in [NEWS.md] (if it's a major version)
 * [ ] Merge the Release MR
 * [ ] Tag the `latest` branch
 * [ ] Rebase the `stable` branch from `latest`

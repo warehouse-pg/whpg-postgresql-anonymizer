@@ -126,56 +126,25 @@ spec:
 ## D E P L O Y
 ##
 
-"upload-packages-$[[ inputs.pgver ]]":
+release_and_upload:
   stage: deploy
+  image: gitlab/glab:latest
   rules:
-    - if: '$CI_COMMIT_TAG != null'
-      when: always
-    - when: manual
-      allow_failure: true
-  image: curlimages/curl:latest
-  dependencies:
-    - "build-$[[ inputs.pgver ]]"
-  variables:
-    GENERIC_URL: "$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic"
-    DEB_REGISTRY_URL: "$GENERIC_URL/deb/$CI_COMMIT_REF_NAME"
-    RPM_REGISTRY_URL: "$GENERIC_URL/rpm/$CI_COMMIT_REF_NAME"
+    - if: $CI_COMMIT_TAG      # Run this job when a tag is created
   script:
-    - cd "target/release/anon-$[[ inputs.pgver ]]"
-    - 'curl --fail --header "JOB-TOKEN:$CI_JOB_TOKEN" --upload-file *.deb "$DEB_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.amd64.deb?select=package_file"'
-    - 'curl --fail --header "JOB-TOKEN:$CI_JOB_TOKEN" --upload-file *.rpm "$RPM_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.x86_64.rpm?select=package_file"'
-    - 'curl --fail --header "JOB-TOKEN:$CI_JOB_TOKEN" --upload-file *.deb "$DEB_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.arm64.deb?select=package_file"'
-    - 'curl --fail --header "JOB-TOKEN:$CI_JOB_TOKEN" --upload-file *.rpm "$RPM_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.aarch64.rpm?select=package_file"'
-
-##
-## R E L E A S E
-##
-
-"release-packages-$[[ inputs.pgver ]]":
-  stage: release
-  image: registry.gitlab.com/gitlab-org/release-cli:latest
-  rules:
-    - if: $CI_COMMIT_TAG                 # Run this job when a tag is created
-  script:
-    - echo "running release_job"
-  release:
-    tag_name: '$CI_COMMIT_TAG'
-    description: '$CI_COMMIT_TAG'
-    assets:
-      links:
-        - name: 'RPM package for $[[ inputs.pgver ]] (x64_64)'
-          url: '$RPM_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.x86_64.rpm'
-          link_type: 'package'
-          filepath: 'postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.x86_64.rpm'
-        - name: 'DEB package for $[[ inputs.pgver ]] (x64_64)'
-          url: '$DEB_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.amd64.deb'
-          link_type: 'package'
-          filepath: 'postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.amd64.deb'
-        - name: 'RPM package for $[[ inputs.pgver ]] (arm64)'
-          url: '$RPM_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.aarch64.rpm'
-          link_type: 'package'
-          filepath: 'postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.aarch64.rpm'
-        - name: 'DEB package for $[[ inputs.pgver ]] (arm64)'
-          url: '$DEB_REGISTRY_URL/postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.arm64.deb'
-          link_type: 'package'
-          filepath: 'postgresql_anonymizer_$[[ inputs.pgver ]]-$CI_COMMIT_REF_NAME.arm64.deb'
+    #
+    # CHANGELOG parsing to produce the release note:
+    #   - finds the first version header
+    #   - prints everything until the second one
+    #   - Keep the first H2 title
+    #
+    - CHANGES=`awk '/^[0-9]{8} :/{found++; if(found==2) exit} found==1{if(/^[0-9]{8} :/) print "## " $0; else print}' CHANGELOG.md | sed '/^-\{3,\}$/d'`
+    # Create the Release
+    # /!\ We can't use --job-token for this, we need to create a secret variable
+    - glab auth login --token ${GLAB_TOKEN}
+    - glab release create ${CI_COMMIT_REF_NAME} --ref ${CI_COMMIT_BRANCH:-latest} --notes "${CHANGES}"
+    # Upload the artefacts in the package registry
+    - |
+      for file in $(find ./target/release -name '*.deb' -or -name '*.rpm' ); do
+        glab release upload ${CI_COMMIT_REF_NAME} $file --use-package-registry
+      done

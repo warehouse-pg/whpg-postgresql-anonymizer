@@ -392,11 +392,7 @@ fn decorate_mask(
     };
 
     // Conditional masking if a `when` is defined on the table
-    if let Some(case) = case(when, &casted_value, attname) {
-        return case;
-    }
-
-    return casted_value;
+    case(when, &casted_value, attname).unwrap_or(casted_value)
 }
 
 /// Returns the masking value for a column, with a string and a bool

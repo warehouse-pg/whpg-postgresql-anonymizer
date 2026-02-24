@@ -81,9 +81,9 @@ mod tests {
         label_providers::register_label_providers();
         let devin = fixture::create_masked_role_in_policy("devin", "devtests");
         let anna = fixture::create_masked_role_in_policy("anna", "analytics");
-        assert!(Role::has_mask_in_policy(devin, "devtests".into()));
+        assert!(Role::has_mask_in_policy(devin, "devtests"));
         assert!(!Role::has_mask_in_policy(devin, ANON));
-        assert!(Role::has_mask_in_policy(anna, "analytics".into()));
-        assert!(!Role::has_mask_in_policy(anna, "devtests".into()));
+        assert!(Role::has_mask_in_policy(anna, "analytics"));
+        assert!(!Role::has_mask_in_policy(anna, "devtests"));
     }
 }

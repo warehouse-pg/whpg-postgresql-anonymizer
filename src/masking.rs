@@ -681,7 +681,7 @@ mod tests {
         // Create a table
         let relid = fixture::create_table_person();
         let relation = unsafe { PgRelation::with_lock(relid, pg_sys::AccessShareLock as i32) };
-        let when = Table::get_when(relid, "anon".into());
+        let when = Table::get_when(relid, "anon");
         let desc = relation.tuple_desc();
 
         let att_dropped = desc.get(0).unwrap();
@@ -732,7 +732,7 @@ mod tests {
         // Create a table
         let relid = fixture::create_table_account();
         let relation = unsafe { PgRelation::with_lock(relid, pg_sys::AccessShareLock as i32) };
-        let when = Table::get_when(relid, "anon".into());
+        let when = Table::get_when(relid, "anon");
         let desc = relation.tuple_desc();
 
         let att_email = desc.get(0).unwrap();
@@ -752,7 +752,7 @@ mod tests {
         // Create a table
         let relid = fixture::create_table_user();
         let relation = unsafe { PgRelation::with_lock(relid, pg_sys::AccessShareLock as i32) };
-        let when = Table::get_when(relid, "anon".into());
+        let when = Table::get_when(relid, "anon");
         let desc = relation.tuple_desc();
 
         let att_email = desc.get(0).unwrap();

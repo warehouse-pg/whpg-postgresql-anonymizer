@@ -192,11 +192,9 @@ pub fn subquery(relid: pg_sys::Oid, inherit: bool, policy: String) -> Option<Str
     // respect the FROM ONLY clause
     let only = if inherit { "" } else { "ONLY" };
 
-    let tablesample: String = if ratio.is_some() {
-        format!("TABLESAMPLE {}", ratio.unwrap())
-    } else {
-        "".into()
-    };
+    let tablesample: String = ratio
+        .map(|v| format!("TABLESAMPLE {}", v))
+        .unwrap_or_default();
 
     // build an alias for the masking subquery and use the hash of the table
     // name to avoid collisions.

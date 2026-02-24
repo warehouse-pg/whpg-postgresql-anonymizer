@@ -276,8 +276,7 @@ fn generation_expressions(relid: pg_sys::Oid) -> String {
         let attname_quoted = utils::quote_name_data(&attribute.attname);
         let generation_expression = default_for_att(&relation, attribute, true);
 
-        if generation_expression.is_some() {
-            let filter_value = generation_expression.unwrap();
+        if let Some(filter_value) = generation_expression {
             table_has_one_generated_column = true;
             expressions.push(format!("{filter_value} AS {attname_quoted}"));
         } else {

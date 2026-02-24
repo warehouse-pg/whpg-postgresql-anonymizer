@@ -23,7 +23,7 @@ impl Database {
 
     pub fn get_current_database_ratio(policy: &str) -> Option<String> {
         let current_db_id = unsafe { pg_sys::MyDatabaseId };
-        let rule_on_db = Self::from_seclabel(current_db_id, &policy).ok()?;
+        let rule_on_db = Self::from_seclabel(current_db_id, policy).ok()?;
         re::capture_tablesample(&rule_on_db.0.seclabel).map(|s| s.to_string())
     }
 }

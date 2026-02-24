@@ -41,7 +41,7 @@ pub fn get_masking_policy(roleid: pg_sys::Oid) -> Option<String> {
 
     list_masking_policies()
         .into_iter()
-        .find(|policy| Role::has_mask_in_policy(roleid, &policy))
+        .find(|policy| Role::has_mask_in_policy(roleid, policy))
 }
 
 /// Return all the registered masking policies
@@ -523,38 +523,38 @@ mod tests {
         // Test column with default value
         // Assuming the second column has a default value
         let att_with_default = desc.get(1).unwrap();
-        let default_value = default_for_att(&relation, &att_with_default, false);
+        let default_value = default_for_att(&relation, att_with_default, false);
         assert_eq!(default_value, Some("'default_value'::text".to_string()));
-        let generation_expr = default_for_att(&relation, &att_with_default, true);
+        let generation_expr = default_for_att(&relation, att_with_default, true);
         assert_eq!(generation_expr, None);
 
         // Test column with complex default expression
         // Assuming the third column has a complex default
         let att_with_complex_default = desc.get(2).unwrap();
-        let complex_default_value = default_for_att(&relation, &att_with_complex_default, false);
+        let complex_default_value = default_for_att(&relation, att_with_complex_default, false);
         assert_eq!(complex_default_value, Some("now()".to_string()));
 
         // Test column without default value
         // Assuming the fourth column has no default
         let att_without_default = desc.get(3).unwrap();
-        let no_default_value = default_for_att(&relation, &att_without_default, false);
+        let no_default_value = default_for_att(&relation, att_without_default, false);
         assert_eq!(no_default_value, None);
 
         // Test column without generated value
         // Assuming the fifth column a generation expression
         let att_generated = desc.get(4).unwrap();
-        let generation_expr = default_for_att(&relation, &att_generated, true);
+        let generation_expr = default_for_att(&relation, att_generated, true);
         assert_eq!(
             generation_expr,
             Some("((col_without_default)::numeric / 2.54)".into())
         );
 
-        let not_generation_expr = default_for_att(&relation, &att_generated, false);
+        let not_generation_expr = default_for_att(&relation, att_generated, false);
         assert_eq!(not_generation_expr, None);
 
         // Test dropped column
         let att_dropped = desc.get(5).unwrap();
-        let nothing = default_for_att(&relation, &att_dropped, true);
+        let nothing = default_for_att(&relation, att_dropped, true);
         assert_eq!(nothing, None);
     }
 
@@ -695,38 +695,38 @@ mod tests {
         let att_firstname = desc.get(1).unwrap();
         let att_lastname = desc.get(2).unwrap();
 
-        let (val1, masked1) = value_for_att(&relation, &att_firstname, when.clone(), "anon".into());
+        let (val1, masked1) = value_for_att(&relation, att_firstname, when.clone(), "anon".into());
         assert_eq!(val1, "firstname");
         assert!(!masked1);
 
         let (val2, masked2) = value_for_att(
             &relation,
-            &att_firstname,
+            att_firstname,
             when.clone(),
             "does_not_exists".into(),
         );
         assert_eq!(val2, "firstname");
         assert!(!masked2);
 
-        let (val3, masked3) = value_for_att(&relation, &att_lastname, when.clone(), "anon".into());
+        let (val3, masked3) = value_for_att(&relation, att_lastname, when.clone(), "anon".into());
         assert_eq!(val3, "CAST(NULL AS text)");
         assert!(masked3);
 
         let (val4, masked4) = value_for_att(
             &relation,
-            &att_lastname,
+            att_lastname,
             when.clone(),
             "does_not_exists".into(),
         );
         assert_eq!(val4, "lastname");
         assert!(!masked4);
 
-        let (val5, masked5) = value_for_att(&relation, &att_dropped, when.clone(), "anon".into());
+        let (val5, masked5) = value_for_att(&relation, att_dropped, when.clone(), "anon".into());
         assert_eq!(val5, "\"........pg.dropped.1........\"");
         assert!(!masked5);
 
         let (val6, masked6) =
-            value_for_att(&relation, &att_lastname, Some("1=1".into()), "anon".into());
+            value_for_att(&relation, att_lastname, Some("1=1".into()), "anon".into());
         assert_eq!(
             val6,
             "CASE WHEN CAST(1=1 AS BOOL) THEN CAST(NULL AS text) ELSE lastname END"
@@ -745,11 +745,11 @@ mod tests {
         let att_email = desc.get(0).unwrap();
         let att_login = desc.get(1).unwrap();
 
-        let (val1, masked1) = value_for_att(&relation, &att_email, when.clone(), "anon".into());
+        let (val1, masked1) = value_for_att(&relation, att_email, when.clone(), "anon".into());
         assert_eq!(val1, "CASE WHEN CAST(NOT is_admin AS BOOL) THEN CAST(anon.fake_email() AS text) ELSE email END");
         assert!(masked1);
 
-        let (val2, masked2) = value_for_att(&relation, &att_login, when.clone(), "anon".into());
+        let (val2, masked2) = value_for_att(&relation, att_login, when.clone(), "anon".into());
         assert_eq!(val2, "login");
         assert!(!masked2);
     }
@@ -765,11 +765,11 @@ mod tests {
         let att_email = desc.get(0).unwrap();
         let att_login = desc.get(1).unwrap();
 
-        let (val1, masked1) = value_for_att(&relation, &att_email, when.clone(), "anon".into());
+        let (val1, masked1) = value_for_att(&relation, att_email, when.clone(), "anon".into());
         assert_eq!(val1, "CAST(anon.fake_email() AS text)");
         assert!(masked1);
 
-        let (val2, masked2) = value_for_att(&relation, &att_login, when.clone(), "anon".into());
+        let (val2, masked2) = value_for_att(&relation, att_login, when.clone(), "anon".into());
         assert_eq!(val2, "\"LoGiN\"");
         assert!(!masked2);
     }

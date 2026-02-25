@@ -349,7 +349,7 @@ mod tests {
         assert!(!oids_str.is_empty(), "Result should not be empty");
         // Verify all comma-separated values are valid numeric OIDs
         let oid_parts: Vec<&str> = oids_str.split(',').collect();
-        assert!(oid_parts.len() > 0, "Should have at least one OID");
+        assert!(!oid_parts.is_empty(), "Should have at least one OID");
         for oid_part in oid_parts {
             let trimmed = oid_part.trim();
             assert!(!trimmed.is_empty(), "OID should not be empty");

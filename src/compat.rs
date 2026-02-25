@@ -41,23 +41,23 @@ pub(crate) use rte_perminfo_index_disable;
 ///
 /// SchemaValue type
 ///
-#[cfg(not(any(feature = "pg14")))]
+#[cfg(not(feature = "pg14"))]
 pub use pgrx::pg_sys::String as SchemaValue;
 
-#[cfg(any(feature = "pg14"))]
+#[cfg(feature = "pg14")]
 pub use pgrx::pg_sys::Value as SchemaValue;
 
 ///
 /// strVal macro
 ///
 #[allow(non_snake_case)]
-#[cfg(not(any(feature = "pg14")))]
+#[cfg(not(feature = "pg14"))]
 pub unsafe fn strVal(v: SchemaValue) -> *const c_char {
     v.sval
 }
 
 #[allow(non_snake_case)]
-#[cfg(any(feature = "pg14"))]
+#[cfg(feature = "pg14")]
 pub unsafe fn strVal(v: SchemaValue) -> *const c_char {
     v.val.str_
 }
@@ -75,7 +75,7 @@ pub fn IsCatalogRelationOid(relid: pg_sys::Oid) -> bool {
 /// parse_analyze_varparams
 ///
 #[allow(non_snake_case)]
-#[cfg(not(any(feature = "pg14")))]
+#[cfg(not(feature = "pg14"))]
 pub unsafe fn parse_analyze_varparams(
     arg_parseTree: *mut pg_sys::RawStmt,
     arg_sourceText: *const c_char,
@@ -93,7 +93,7 @@ pub unsafe fn parse_analyze_varparams(
 }
 
 #[allow(non_snake_case)]
-#[cfg(any(feature = "pg14"))]
+#[cfg(feature = "pg14")]
 pub unsafe fn parse_analyze_varparams(
     arg_parseTree: *mut pg_sys::RawStmt,
     arg_sourceText: *const c_char,

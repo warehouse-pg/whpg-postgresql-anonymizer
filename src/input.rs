@@ -272,11 +272,12 @@ pub fn is_trusted_function(
         pg_sys::ReleaseCatCacheList(catlist.as_ptr());
     }
 
-    if trusted.is_some() {
-        if trusted.unwrap() {
+    if let Some(trusted) = trusted {
+        if trusted {
             return Ok(());
+        } else {
+            return Err(Reason::FunctionUntrusted);
         }
-        return Err(Reason::FunctionUntrusted);
     }
 
     // At this point, if we still don't know whether the function is trusted or

@@ -22,7 +22,6 @@ impl Table {
     ///
     /// ## Selective Masking
     ///
-
     /// Extract the `MASKED WHEN` condition of a table
     ///
     pub fn get_when(relid: pg_sys::Oid, policy: &str) -> Option<String> {
@@ -35,7 +34,6 @@ impl Table {
     ///
     /// ## Sampling
     ///
-
     pub fn get_ratio(relid: pg_sys::Oid, policy: &str) -> Option<String> {
         use crate::rule::database::Database;
         Self::get_table_ratio(relid, policy).or(Database::get_current_database_ratio(policy))

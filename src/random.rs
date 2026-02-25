@@ -283,7 +283,7 @@ mod tests {
 
     #[pg_test]
     fn test_date() {
-        assert!(date().to_string().len() > 0);
+        assert!(!date().to_string().is_empty());
     }
 
     /*
@@ -291,20 +291,20 @@ mod tests {
         #[ignore]
         fn test_date_after() {
             let t = pgrx::datum::TimestampWithTimeZone::from_str("1977-03-20 04:42:00 PDT").unwrap();
-            assert!(date_after(t).to_string().len() > 0);
+            assert!(!date_after(t).to_string().is_empty());
         }
 
         #[pg_test]
         #[ignore]
         fn test_date_before() {
             let t = pgrx::datum::TimestampWithTimeZone::from_str("1977-03-20 04:42:00 PDT").unwrap();
-            assert!(date_before(t).to_string().len() > 0);
+            assert!(!date_before(t).to_string().is_empty());
         }
     */
 
     #[pg_test]
     fn test_time() {
-        assert!(time().to_string().len() > 0);
+        assert!(!time().to_string().is_empty());
     }
 
     #[pg_test]

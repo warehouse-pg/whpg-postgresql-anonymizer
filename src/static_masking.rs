@@ -349,7 +349,7 @@ mod tests {
         assert!(!oids_str.is_empty(), "Result should not be empty");
         // Verify all comma-separated values are valid numeric OIDs
         let oid_parts: Vec<&str> = oids_str.split(',').collect();
-        assert!(oid_parts.len() > 0, "Should have at least one OID");
+        assert!(!oid_parts.is_empty(), "Should have at least one OID");
         for oid_part in oid_parts {
             let trimmed = oid_part.trim();
             assert!(!trimmed.is_empty(), "OID should not be empty");
@@ -513,7 +513,7 @@ mod tests {
 
         let result = dispatch_tables_oid(2, 1, &oids).unwrap();
 
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -526,7 +526,7 @@ mod tests {
 
         let result = dispatch_tables_oid(2, 2, &oids).unwrap();
 
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -577,7 +577,7 @@ mod tests {
         let _relid2 = fixture::create_table_orders_details_with_masked_column();
         let oids = get_masked_table_oids().unwrap();
         let result = dispatch_tables_oid(2, 1, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -588,7 +588,7 @@ mod tests {
             );
         }
         let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2]).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -613,7 +613,7 @@ mod tests {
         let oids = get_masked_table_oids().unwrap();
 
         let result = dispatch_tables_oid(2, 1, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -625,7 +625,7 @@ mod tests {
         }
 
         let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2, _relid3]).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -650,7 +650,7 @@ mod tests {
         let _relid2 = fixture::create_table_call_history_with_masked_column();
         let oids = get_masked_table_oids().unwrap();
         let result = dispatch_tables_oid(2, 1, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -682,7 +682,7 @@ mod tests {
         let _relid2 = fixture::create_table_call_history_without_fk_with_masked_column();
         let oids = get_masked_table_oids().unwrap();
         let result = dispatch_tables_oid(2, 1, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -694,7 +694,7 @@ mod tests {
         }
 
         let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2]).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -724,19 +724,19 @@ mod tests {
         let _relid2 = fixture::create_4_linked_tables_and_masked_column();
         let oids = get_masked_table_oids().unwrap();
         let result = dispatch_tables_oid(5, 1, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
         }
 
         let result = dispatch_tables_oid(5, 2, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
         }
 
         let result = dispatch_tables_oid(5, 3, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
         }
@@ -745,7 +745,7 @@ mod tests {
             assert_valid_oid_string(oids_str);
         }
         let result = dispatch_tables_oid(5, 5, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
         }
@@ -771,7 +771,7 @@ mod tests {
         // in group 2 i expect 2 tables and oid are valid
         let oids = get_masked_table_oids().unwrap();
         let result = dispatch_tables_oid(2, 1, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -783,7 +783,7 @@ mod tests {
         }
 
         let result = dispatch_tables_oid(2, 2, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -814,7 +814,7 @@ mod tests {
         // (3 rows)
         let oids = get_masked_table_oids().unwrap();
         let result = dispatch_tables_oid(3, 1, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -826,14 +826,14 @@ mod tests {
         }
 
         let result = dispatch_tables_oid(3, 2, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
             assert_eq!(oid_count, 1, "Expected 1 OID in group 2, got {}", oid_count);
         }
         let result = dispatch_tables_oid(3, 3, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -864,7 +864,7 @@ mod tests {
 
         let oids = get_masked_table_oids().unwrap();
         let result = dispatch_tables_oid(4, 1, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -876,7 +876,7 @@ mod tests {
         }
 
         let result = dispatch_tables_oid(4, 2, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -887,14 +887,14 @@ mod tests {
             );
         }
         let result = dispatch_tables_oid(4, 3, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
             assert_eq!(oid_count, 1, "Expected 1 OID in group 3, got {}", oid_count);
         }
         let result = dispatch_tables_oid(4, 4, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -919,7 +919,7 @@ mod tests {
         // (4 rows)
         let oids = get_masked_table_oids().unwrap();
         let result = dispatch_tables_oid(5, 1, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -931,7 +931,7 @@ mod tests {
         }
 
         let result = dispatch_tables_oid(5, 2, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -942,14 +942,14 @@ mod tests {
             );
         }
         let result = dispatch_tables_oid(5, 3, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
             assert_eq!(oid_count, 1, "Expected 1 OID in group 3, got {}", oid_count);
         }
         let result = dispatch_tables_oid(5, 4, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -981,7 +981,7 @@ mod tests {
         let _relid1 = fixture::create_5_tables_with_fk_not_masked();
         let oids = get_masked_table_oids().unwrap();
         let result = dispatch_tables_oid(2, 1, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -993,7 +993,7 @@ mod tests {
         }
 
         let result = dispatch_tables_oid(2, 2, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -1026,7 +1026,7 @@ mod tests {
         // in group 2 i expect 2 tables and oid are valid
         // in group 3 i expect 1 table and oid are valid
         let result = dispatch_tables_oid(3, 1, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -1038,7 +1038,7 @@ mod tests {
         }
 
         let result = dispatch_tables_oid(3, 2, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -1049,7 +1049,7 @@ mod tests {
             );
         }
         let result = dispatch_tables_oid(3, 3, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -1080,7 +1080,7 @@ mod tests {
 
         let oids = get_masked_table_oids().unwrap();
         let result = dispatch_tables_oid(4, 1, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -1092,7 +1092,7 @@ mod tests {
         }
 
         let result = dispatch_tables_oid(4, 2, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -1100,7 +1100,7 @@ mod tests {
         }
 
         let result = dispatch_tables_oid(4, 3, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
@@ -1108,7 +1108,7 @@ mod tests {
         }
 
         let result = dispatch_tables_oid(4, 4, &oids).unwrap();
-        assert_eq!(result.is_some(), true);
+        assert!(result.is_some());
         if let Some(ref oids_str) = result {
             assert_valid_oid_string(oids_str);
             let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();

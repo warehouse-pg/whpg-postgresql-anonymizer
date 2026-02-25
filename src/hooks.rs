@@ -53,6 +53,7 @@ pub unsafe fn register_hooks() {
     PREV_PROCESS_UTILITY_HOOK = pg_sys::ProcessUtility_hook;
     pg_sys::ProcessUtility_hook = Some(process_utility_hook);
 
+    #[allow(clippy::too_many_arguments)]
     #[pg_guard]
     unsafe extern "C-unwind" fn process_utility_hook(
         pstmt: *mut pg_sys::PlannedStmt,

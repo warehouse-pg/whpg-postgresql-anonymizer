@@ -203,16 +203,16 @@ mod tests {
                                                                     $$y$$) "
         )
         .is_some());
-        assert!(!capture_function("MASKED WITH FUNCTION").is_some());
-        assert!(!capture_function("MASKED WITH public.foo()").is_some());
+        assert!(capture_function("MASKED WITH FUNCTION").is_none());
+        assert!(capture_function("MASKED WITH public.foo()").is_none());
     }
 
     #[test]
     fn test_regex_masked_with_value() {
         assert!(capture_value("MASKED WITH VALUE $$zero$$").is_some());
         assert!(capture_value(" masked  WITH vaLue  NULL ").is_some());
-        assert!(!capture_value("MASKED WITH VALUE").is_some());
-        assert!(!capture_value("MASKED WITH 0").is_some());
+        assert!(capture_value("MASKED WITH VALUE").is_none());
+        assert!(capture_value("MASKED WITH 0").is_none());
     }
     #[test]
     fn test_re_not_masked() {

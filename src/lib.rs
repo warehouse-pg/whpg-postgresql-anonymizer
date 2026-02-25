@@ -684,10 +684,7 @@ mod tests {
 
     #[pg_test]
     fn test_random_in_numrange() {
-        let range = Range::<AnyNumeric>::new(
-            AnyNumeric::try_from(1).unwrap(),
-            AnyNumeric::try_from(10).unwrap(),
-        );
+        let range = Range::<AnyNumeric>::new(AnyNumeric::from(1), AnyNumeric::from(10));
         assert!(random_in_numrange(range).is_some());
     }
 

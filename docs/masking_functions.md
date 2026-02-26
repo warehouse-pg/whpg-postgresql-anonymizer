@@ -103,6 +103,10 @@ data :
 * `anon.random_zip()` returns a 5-digit code
 * `anon.random_phone(p)` returns a 8-digit phone with `p` as a prefix
 * `anon.random_hash(seed)` returns a hash of a random string for a given seed
+* `anon.random_gps_coordinate()` returns a random GPS coordinate
+* `anon.nearby_gps_coordiante(origin, radius, is_metric)` returns a GPS
+  coordinate located in a radius around the origin. The radius can be expressed
+  in meters (default) or miles.
 
 ### Random between
 

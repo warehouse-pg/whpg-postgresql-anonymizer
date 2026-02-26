@@ -346,7 +346,7 @@ docker_init: #: start a docker container
 ##
 
 lint:
-	cargo clippy --release
+	cargo clippy --release -- -Dwarnings
 
 ##
 ## D O C S

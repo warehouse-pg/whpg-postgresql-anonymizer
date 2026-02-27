@@ -22,7 +22,6 @@ impl Table {
     ///
     /// # Rel options
     ///
-
     /// Extract the `WITH(...)` option for a table
     pub fn get_force_truncate(relid: pg_sys::Oid, policy: &str) -> Option<bool> {
         let rule = Self::from_seclabel(relid, policy).ok()?;

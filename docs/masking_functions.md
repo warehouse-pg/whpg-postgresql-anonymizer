@@ -118,6 +118,7 @@ data :
 * `anon.random_phone(p)` returns a 8-digit phone with `p` as a prefix
 * `anon.random_hash(seed)` returns a hash of a random string for a given seed
 * `anon.random_gps_coordinates()` returns random GPS coordinates
+* `anon.random_point_in_box(Box)` returns a random point in Box
 
 ### Random between
 

@@ -1,10 +1,10 @@
-/// # Custom logging functions
-///
-/// We override the PGRX logging macros because we want to restrict debug
-/// output to debug mode.
-/// A masked user is allowed to change the value of `client_min_messages`
-/// and can easily access to internal information from the debug logs.
-///
+//! # Custom logging functions
+//!
+//! We override the PGRX logging macros because we want to restrict debug
+//! output to debug mode.
+//! A masked user is allowed to change the value of `client_min_messages`
+//! and can easily access to internal information from the debug logs.
+//!
 
 #[macro_export]
 macro_rules! debug1 {

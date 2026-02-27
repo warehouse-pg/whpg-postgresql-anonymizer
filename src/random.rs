@@ -167,10 +167,10 @@ pub fn string(r: Range<i32>) -> Option<String> {
 }
 
 //----------------------------------------------------------------------------
-// Strings
+// GPS Coordinates using the Point type
 //----------------------------------------------------------------------------
 
-pub fn nearby_gps_coordinate(
+pub fn random_nearby_gps_coordinate(
     origin: pgrx::pg_sys::Point,
     radius: f64,
     is_metric: bool,

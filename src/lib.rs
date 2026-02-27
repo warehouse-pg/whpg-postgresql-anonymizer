@@ -305,12 +305,12 @@ mod anon {
     // GPS coordinates
 
     #[pg_extern()]
-    pub fn nearby_gps_coordinate(
+    pub fn random_nearby_gps_coordinate(
         origin: pgrx::pg_sys::Point,
         radius: default!(f64, "10.0"),
         is_metric: default!(bool, "true"),
     ) -> pgrx::pg_sys::Point {
-        random::nearby_gps_coordinate(origin, radius, is_metric)
+        random::random_nearby_gps_coordinate(origin, radius, is_metric)
     }
 
     #[pg_extern()]

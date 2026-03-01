@@ -20,6 +20,11 @@ repos:
     hooks:
       - id: markdownlint
         exclude: docs/(dev|how-to|tutorials|runbooks)
+  - repo: https://github.com/rvben/rumdl-pre-commit
+    rev: v0.1.33
+    hooks:
+      - id: rumdl      # Lint only (fails on issues)
+        exclude: docs/(dev|how-to|tutorials|runbooks)
   - repo: local
     hooks:
       - id: rustfmt

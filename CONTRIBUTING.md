@@ -23,11 +23,11 @@ how to install and use the extension...
 3- **Benchmark** : You run tests on various setups and measure the impact of the
 extension on performances
 
-4- **Junior Jobs** : I have flagged a few issues as "[Junior Jobs]"  on the project
-[issue board]. If you want to give a try, simply fork the git repository
+4- **Junior Jobs** : I have flagged a few issues as "[Junior Jobs]" on the
+project [issue board]. If you want to give a try, simply fork the git repository
 and start coding !
 
-5- **Spread the Word** : If you look this extension, just let other people know !
+5- **Spread the Word** : If you look this extension, just let other people know!
 You can publish a blog post about it or a youtube video or whatever format
 you feel comfortable with !
 
@@ -94,6 +94,12 @@ This extension is written in SQL, pl/pgsql and Rust. It relies on a Rust
 framework named [PGRX].
 
 To set up, your development environment follow the [PGRX install instructions] !
+
+We also highly recommend installing `uv` !
+
+``` console
+cargo install uv
+```
 
 Alternatively you use the docker image we built for that, simply by running:
 
@@ -273,8 +279,7 @@ the markdown files in the `docs` folder :
 ```bash
 # replace `1.1.0` with the version you want
 git checkout 1.1.0
-pip install mkdocs
-mkdocs build
+uvx mkdocs build
 cd site
 ```
 
@@ -286,13 +291,13 @@ Use `make lint` to run the various linters on the project.
 ### Git pre-commit hook
 
 We maintain a [pre-commit] configuration to operate some verification at commit
-time, if you want to use that configuration you should:
+time, if you want to use that configuration you can simply run:
 
-- Install pre-commit (On Debian based system you can probably simply run :
-  `sudo apt install pre-commit`)
-- Then apply the configuration with `pre-commit install`
-- And finally you can verify the configuration is properly applied by running
-  it "by hand": `.git/hooks/pre-commit`
+``` bash
+uvx prek install
+```
+
+This guarantee that any commit you make will respect our basic formatting rules.
 
 Fake Data
 --------------------------------------------------------------------------------

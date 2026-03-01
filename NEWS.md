@@ -1,7 +1,11 @@
+
+<!-- markdownlint-disable MD024 MD025 -->
+<!-- markdownlint-disable MD053 -->
+
 PostgreSQL Anonymizer 3.0 : Parallel Static Masking + JSON import / export
 ================================================================================
 
-Eymoutiers, France, Februrary 11th, 2026
+Eymoutiers, France, February 11th, 2026
 
 Dalibo publishes `PostgreSQL Anonymizer 3.0`, a new major version of
 our privacy by design extension.
@@ -22,15 +26,16 @@ The extension offers 6 different masking strategies:
 * [Masking Views] - Controlled data visibility
 * [Masking Data Wrappers] - Extended protection across systems
 
-Each strategy is complemented by an enhanced suite of Masking Functions, including
-advanced techniques such as: Substitution, Randomization, Faking, Pseudonymization,
-Partial Scrambling, Shuffling, Noise Addition and Generalization.
+Each strategy is complemented by an enhanced suite of Masking Functions,
+including advanced techniques such as: Substitution, Randomization, Faking,
+Pseudonymization, Partial Scrambling, Shuffling, Noise Addition and
+Generalization.
 
-The extension can be installed with Debian and RPM packages, an Ansible role, a Docker
-image, etc. You can use it on most major DBaaS providers including : Alibaba Cloud,
-Crunchy Bridge, Google Cloud SQL, IBM Cloud, Microsoft Azure Database, Neon, Yandex
-It is also available on some Postgres forks such as EDB Advanced Postgres, Greenplum
-and Yugabyte.
+The extension can be installed with Debian and RPM packages, an Ansible role, a
+Docker image, etc. You can use it on most major DBaaS providers including :
+Alibaba Cloud, Crunchy Bridge, Google Cloud SQL, IBM Cloud, Microsoft Azure
+Database, Neon, Yandex. It is also available on some Postgres forks such as EDB
+Advanced Postgres, Greenplum and Yugabyte.
 
 See the [INSTALL] section of the documentation for more details!
 
@@ -48,9 +53,9 @@ See the [INSTALL] section of the documentation for more details!
 Parallel Static Masking
 --------------------------------------------------------------------------------
 
-For a large database, static masking can be a time-consuming operation. To improve
-performance, the extension supports parallel static masking using PostgreSQL
-background workers.
+For a large database, static masking can be a time-consuming operation. To
+improve performance, the extension supports parallel static masking using
+PostgreSQL background workers.
 
 Instead of using `anon.anonymize_database()`, you can use the parallel version:
 
@@ -157,7 +162,7 @@ If you want to help, you can find a list of [Junior Jobs].
 --------------------------------------------------------------------------------
 
 PostgreSQL Anonymizer 2.5 : Maintenance Release
-================================================================================
+-----------------------------------------------
 
 Eymoutiers, France, November 18th, 2025
 
@@ -184,9 +189,10 @@ Each strategy is complemented by an enhanced suite of Masking Functions, includi
 advanced techniques such as: Substitution, Randomization, Faking, Pseudonymization,
 Partial Scrambling, Shuffling, Noise Addition and Generalization.
 
-The extension can be installed with Debian and RPM packages, an Ansible role, a docker
-image, etc. It is also available on major DBaaS providers including : Alibaba Cloud,
-Crunchy Bridge, Google Cloud SQL, Microsoft Azure Database, Neon, etc.
+The extension can be installed with Debian and RPM packages, an Ansible role, a
+docker image, etc. It is also available on major DBaaS providers including :
+Alibaba Cloud, Crunchy Bridge, Google Cloud SQL, Microsoft Azure Database, Neon,
+etc.
 
 See the [INSTALL] section of the documentation for more details!
 
@@ -243,7 +249,7 @@ If you want to help, you can find a list of [Junior Jobs](https://gitlab.com/dal
 
 
 PostgreSQL Anonymizer 2.4 : PostgreSQL 18 (BETA)
-================================================================================
+------------------------------------------------
 
 Eymoutiers, France, Septembre 11th, 2025
 
@@ -270,9 +276,10 @@ Each strategy is complemented by an enhanced suite of Masking Functions, includi
 advanced techniques such as: Substitution, Randomization, Faking, Pseudonymization,
 Partial Scrambling, Shuffling, Noise Addition and Generalization.
 
-The extension can be installed with Debian and RPM packages, an Ansible role, a docker
-image, etc. It is also available on major DBaaS providers including : Alibaba Cloud,
-Crunchy Bridge, Google Cloud SQL, Microsoft Azure Database, Neon, etc.
+The extension can be installed with Debian and RPM packages, an Ansible role, a
+docker image, etc. It is also available on major DBaaS providers including :
+Alibaba Cloud, Crunchy Bridge, Google Cloud SQL, Microsoft Azure Database, Neon,
+etc.
 
 See the [INSTALL] section of the documentation for more details!
 
@@ -352,7 +359,7 @@ If you want to help, you can find a [list of `Junior Jobs`](https://gitlab.com/d
 
 
 PostgreSQL Anonymizer 2.3 : Replica Masking (ALPHA)
-================================================================================
+---------------------------------------------------
 
 Eymoutiers, France, July 2nd, 2025
 
@@ -380,9 +387,10 @@ Each strategy is complemented by an enhanced suite of Masking Functions, includi
 advanced techniques such as: Substitution, Randomization, Faking, Pseudonymization,
 Partial Scrambling, Shuffling, Noise Addition and Generalization.
 
-The extension can be installed with Debian and RPM packages, an Ansible role, a docker
-image, etc. It is also available on major DBaaS providers including : Alibaba Cloud,
-Crunchy Bridge, Google Cloud SQL, Microsoft Azure Database, Neon, etc.
+The extension can be installed with Debian and RPM packages, an Ansible role, a
+docker image, etc. It is also available on major DBaaS providers including :
+Alibaba Cloud, Crunchy Bridge, Google Cloud SQL, Microsoft Azure Database, Neon,
+etc.
 
 See the [INSTALL] section of the documentation for more details!
 
@@ -453,7 +461,7 @@ If you want to help, you can find a [list of `Junior Jobs`](https://gitlab.com/d
 --------------------------------------------------------------------------------
 
 PostgreSQL Anonymizer 2.2: Masking Cursors
-================================================================================
+------------------------------------------
 
 Eymoutiers, France, May 28, 2025
 
@@ -541,7 +549,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 --------------------------------------------------------------------------------
 
 PostgreSQL Anonymizer 2.1: Blurring Images
-================================================================================
+------------------------------------------
 
 Eymoutiers, France, April 18th, 2025
 
@@ -644,7 +652,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 --------------------------------------------------------------------------------
 
 PostgreSQL Anonymizer 2.0: Better, Faster, Safer
-================================================================================
+------------------------------------------------
 
 Eymoutiers, France, January 6th, 2025
 
@@ -735,7 +743,7 @@ You will help us improve the PostgreSQL Anonymizer extension.
 --------------------------------------------------------------------------------
 
 PostgreSQL Anonymizer 1.3: Important Security Update
-================================================================================
+----------------------------------------------------
 
 Eymoutiers, France, March 4th, 2024
 
@@ -819,7 +827,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 
 
 PostgreSQL Anonymizer 1.2: Support for PostgreSQL 16
-================================================================================
+----------------------------------------------------
 
 Eymoutiers, France, January 22nd, 2024
 
@@ -922,7 +930,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 --------------------------------------------------------------------------------
 
 PostgreSQL Anonymizer 1.1: Privacy By Default For Postgres
-================================================================================
+----------------------------------------------------------
 
 Tour, France, September 28th, 2022
 
@@ -1051,7 +1059,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 
 
 PostgreSQL Anonymizer 1.0: Privacy By Design For Postgres
-================================================================================
+---------------------------------------------------------
 
 Limoges, France, May 17th, 2022
 
@@ -1207,7 +1215,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 
 
 PostgreSQL Anonymizer 0.12: Release Candidate 2
-================================================================================
+-----------------------------------------------
 
 Limoges, France, April 10, 2022
 
@@ -1312,7 +1320,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 --------------------------------------------------------------------------------
 
 PostgreSQL Anonymizer 0.11: Release Candidate 1
-================================================================================
+-----------------------------------------------
 
 Paris, France, March 31, 2022
 
@@ -1408,7 +1416,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 
 
 PostgreSQL Anonymizer 0.10: An improved engine and a brand new tutorial
-================================================================================
+-----------------------------------------------------------------------
 
 Paris, France, March 14, 2022
 
@@ -1525,7 +1533,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 
 
 PostgreSQL Anonymizer 0.9: Trusted Schemas and Support for PostgreSQL 14
-================================================================================
+------------------------------------------------------------------------
 
 Paris, France, July 2nd, 2021
 
@@ -1576,7 +1584,7 @@ by default. However it will be set to 'on' by default in future versions.
 Users are strongly encouraged to activate this option as soon as possible.
 
 
-Warning:  Support for Amazon RDS is now deprecated
+Warning: Support for Amazon RDS is now deprecated
 --------------------------------------------------------------------------------
 
 As announced in the previous version, we made the difficult choice to drop the
@@ -1657,7 +1665,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 
 
 PostgreSQL Anonymizer 0.8: Masking foreign tables and partitions
-================================================================================
+----------------------------------------------------------------
 
 Paris, France, February 8, 2021
 
@@ -1692,7 +1700,7 @@ split a table into multiple partitions, you need to declare the masking rules fo
 each partition.
 
 
-Warning:  Support for Amazon RDS will be deprecated in the next version
+Warning: Support for Amazon RDS will be deprecated in the next version
 --------------------------------------------------------------------------------
 
 This extension was never really intended to work on Database As A Service platforms
@@ -1770,7 +1778,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 
 
 PostgreSQL Anonymizer 0.7: Generic Hashing and Advanced Faking
-================================================================================
+--------------------------------------------------------------
 
 Eymoutiers, France, September 25, 2020
 
@@ -1794,7 +1802,7 @@ Generic Hashing
 
 In theory, hashing is not a valid anonymization technique, however in practice
 it is sometimes necessary to generate a determinist hash of the original data.
-For instance, when a pair of  primary key / foreign key is a "natural key",
+For instance, when a pair of primary key / foreign key is a "natural key",
 it may contain actual information (like a customer number containing a birth
 date or something similar).
 
@@ -1802,7 +1810,7 @@ Hashing such columns allows to keep referential integrity intact even for
 relatively unusual source data. Therefore, the extension provides 2 masking
 functions:
 
-* `anon.hash(value)`  will return a text hash of the value using a secret salt
+* `anon.hash(value)` will return a text hash of the value using a secret salt
   and a secret hash algorithm (see below)
 
 * `anon.digest(value,salt,algorithm)` lets you choose a salt and the hash
@@ -1914,7 +1922,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 
 
 PostgreSQL Anonymizer 0.6: Pseudonymization and Improved Anonymous Exports
-================================================================================
+--------------------------------------------------------------------------
 
 Eymoutiers, France, Mars 5, 2020
 
@@ -1972,7 +1980,7 @@ command:
     pg_dump_anon -h localhost -U bob mydb > anonymous_dump.sql
 
 It uses the same connections parameters that `pg_dump`. The PostgreSQL
-environment variables ($PGHOST, PGUSER, etc.)  and `.pgpass` are supported.
+environment variables ($PGHOST, PGUSER, etc.) and `.pgpass` are supported.
 However the `plain` format is the only supported format. The other formats
 (`custom`, `dir` and `tar`) are not supported.
 
@@ -2061,7 +2069,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 
 
 PostgreSQL Anonymizer 0.5: Generalization and k-anonymity
-================================================================================
+---------------------------------------------------------
 
 Eymoutiers, France, November 6, 2019
 
@@ -2225,7 +2233,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 
 
 PostgreSQL Anonymizer 0.4 : Declare Masking Rules With Security Labels
-================================================================================
+----------------------------------------------------------------------
 
 Eymoutiers, October 14, 2019
 
@@ -2292,7 +2300,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 
 
 PostgreSQL Anonymizer 0.3 : In-Place Masking and Anonymous Dumps
-================================================================================
+----------------------------------------------------------------
 
 Paris, August 26, 2019
 
@@ -2368,7 +2376,7 @@ https://gitlab.com/dalibo/postgresql_anonymizer/issues?label_name%5B%5D=Junior+J
 --------------------------------------------------------------------------------
 
 Introducing PostgreSQL Anonymizer 0.2.1 !
-================================================================================
+-----------------------------------------
 
 Paris, october 29, 2018
 
@@ -2435,7 +2443,8 @@ postgresql-contrib package of the main linux distributions
 You can install it with `pgxn` or build from source it like any other
 extension.
 
-**WARNING:** The project is at an early stage of development and should be used carefully.
+**WARNING:** The project is at an early stage of development and should be used
+carefully.
 
 
 How to contribute

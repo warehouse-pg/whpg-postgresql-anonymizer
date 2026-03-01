@@ -28,7 +28,10 @@ exclude = [
     "vendor",
     "dist",
     "build",
+    ".gitlab",
 
+    # tutorials are generated from the runbooks
+    "docs/tutorials/*.md",
     # Specific files or patterns
 #    "CHANGELOG.md",
 #    "LICENSE.md",

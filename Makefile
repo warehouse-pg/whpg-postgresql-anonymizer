@@ -348,6 +348,7 @@ docker_init: #: start a docker container
 ##
 
 lint:
+	uvx prek run
 	cargo clippy --release -- -Dwarnings
 
 ##

@@ -18,7 +18,7 @@ variables:
   stage: lint
   image: dalibo/buildpack-rust:trixie
   script:
-    - uvx rumdl docs/*.md *.md
+    - uvx rumdl check docs/*.md *.md
 
 ##
 ## T E S T

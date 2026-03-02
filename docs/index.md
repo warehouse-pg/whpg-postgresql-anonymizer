@@ -13,8 +13,9 @@ The project has a **declarative approach** of anonymization. This means you can
 and specify your anonymization policy inside the table definition itself.
 
 The main goal of this extension is to offer **anonymization by design**. We
-firmly believe that data masking rules should be written by the people who develop
-the application because they have the best knowledge of how the data model works.
+firmly believe that data masking rules should be written by the people who
+develop the application because they have the best knowledge of how the data
+model works.
 Therefore masking rules must be implemented directly inside the database schema.
 
 Once the masking rules are defined, you can apply them using 6 different
@@ -48,7 +49,6 @@ guess which columns need to be anonymized.
 [Masking Functions]: https://postgresql-anonymizer.readthedocs.io/en/stable/masking_functions/
 [Masking Views]: https://postgresql-anonymizer.readthedocs.io/en/stable/masking_views/
 [Masking Data Wrappers]: https://postgresql-anonymizer.readthedocs.io/en/stable/masking_data_wrappers/
-[generalization]: https://postgresql-anonymizer.readthedocs.io/en/stable/masking_views/#generalization
 [detection]: https://postgresql-anonymizer.readthedocs.io/en/stable/detection/
 
 Available on ...
@@ -83,7 +83,7 @@ cloud service providers, development frameworks and PostgreSQL forks:
 </div>
 
 
-See the [INSTALL](install) section for more details.
+See the [INSTALL](INSTALL) section for more details.
 
 Quick Start
 ------------------------------------------------------------------------------
@@ -210,4 +210,4 @@ You can also [open a public issue] on gitlab
 If you need enterprise support or if you want to sponsor the project, send us
 a message at <contact@dalibo.com>.
 
-[open an public issue]: https://gitlab.com/dalibo/postgresql_anonymizer/issues
+[open a public issue]: https://gitlab.com/dalibo/postgresql_anonymizer/issues

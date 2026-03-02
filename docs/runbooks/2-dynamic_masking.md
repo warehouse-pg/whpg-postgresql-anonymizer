@@ -33,7 +33,7 @@ Paul has 2 employees:
 How it works
 -------------------------------------------------------------------------------
 
-![](../images/anon-Dynamic.drawio.png)
+![Anon Dynamic image](../images/anon-Dynamic.drawio.png)
 
 Objectives
 -------------------------------------------------------------------------------

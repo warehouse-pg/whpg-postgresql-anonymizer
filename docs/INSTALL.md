@@ -9,7 +9,7 @@ The installation process is composed of 4 basic steps:
 
 There are multiple ways to install the extension :
 
-* [Install on RedHat / Rocky Linux / Alma Linux]
+* [Install on RedHat / Rocky Linux]
 * [Install on Debian / Ubuntu]
 * [Install with Ansible]
 * [Install with PGXN]
@@ -29,7 +29,7 @@ See [Load the extension] for more details.
 
 If you're having any problem, check the [Troubleshooting] section.
 
-[Install on RedHat / Rocky Linux / Alma Linux]: #install-on-redhat-rocky-linux-alma-linux
+[Install on RedHat / Rocky Linux]: #install-on-redhat-rocky-linux-alma-linux
 [Install on Debian / Ubuntu]: #install-on-debian-ubuntu
 [Install with Ansible]: #install-with-ansible
 [Install with PGXN]: #install-with-pgxn
@@ -83,20 +83,21 @@ sudo yum install postgresql_anonymizer_16
 
 (Replace `16` with the major version of your PostgreSQL instance.)
 
-_Step 2:_  Load the extension.
+_Step 2:_ Load the extension.
 
 ```sql
 ALTER DATABASE foo SET session_preload_libraries = 'anon';
 ```
 
-(If you're already loading extensions that way, just add `anon` to the current list)
+(If you're already loading extensions that way, just add `anon` to the current
+list)
 
 > The setting will be applied for the next sessions,
 > i.e. **You need to reconnect to the database for the change to visible**
 
 
 
-_Step 3:_  Close your session and open a new one. Create the extension.
+_Step 3:_ Close your session and open a new one. Create the extension.
 
 ```sql
 CREATE EXTENSION anon;
@@ -134,18 +135,19 @@ sudo apt install postgresql_anonymizer_16
 
 (Replace `16` with the major version of your PostgreSQL instance.)
 
-_Step 2:_  Load the extension.
+_Step 2:_ Load the extension.
 
 ```sql
 ALTER DATABASE foo SET session_preload_libraries = 'anon';
 ```
 
-(If you're already loading extensions that way, just add `anon` the current list)
+(If you're already loading extensions that way, just add `anon` the current
+list)
 
 > The setting will be applied for the next sessions,
 > i.e. **You need to reconnect to the database for the change to visible**
 
-_Step 3:_  Close your session and open a new one. Create the extension.
+_Step 3:_ Close your session and open a new one. Create the extension.
 
 ```sql
 CREATE EXTENSION anon;
@@ -159,7 +161,7 @@ Install with Ansible
 
 > This method will install the `stable` extension
 
-_Step 1a:_  Install the [Dalibo PostgreSQL Essential Ansible Collection]
+_Step 1a:_ Install the [Dalibo PostgreSQL Essential Ansible Collection]
 
 ```console
 ansible-galaxy collection install dalibo.advanced
@@ -185,18 +187,19 @@ _Step 1c:_ Launch the playbook
 ansible-playbook anon.yml
 ```
 
-_Step 2:_  Load the extension.
+_Step 2:_ Load the extension.
 
 ```sql
 ALTER DATABASE foo SET session_preload_libraries = 'anon';
 ```
 
-(If you're already loading extensions that way, just add `anon` the current list)
+(If you're already loading extensions that way, just add `anon` the current
+list)
 
 > The setting will be applied for the next sessions,
 > i.e. **You need to reconnect to the database for the change to visible**
 
-_Step 3:_  Close your session and open a new one. Create the extension.
+_Step 3:_ Close your session and open a new one. Create the extension.
 
 ```sql
 CREATE EXTENSION anon;
@@ -295,7 +298,7 @@ or clone the `latest` branch:
 git clone https://gitlab.com/dalibo/postgresql_anonymizer.git
 ```
 
-_Step 1:_  Build the project like any other PostgreSQL extension:
+_Step 1:_ Build the project like any other PostgreSQL extension:
 
 ```console
 make extension
@@ -312,7 +315,7 @@ make extension PG_CONFIG=/usr/lib/postgresql/14/bin/pg_config PGVER=pg14
 sudo make install PG_CONFIG=/usr/lib/postgresql/14/bin/pg_config PGVER=pg14
 ```
 
-_Step 2:_  Load the extension:
+_Step 2:_ Load the extension:
 
 Please note that in order to load the extension you must connect to Postgresql
 with a user having superuser privileges. Also, the extension
@@ -323,9 +326,10 @@ not globally.
 ALTER DATABASE foo SET session_preload_libraries = 'anon';
 ```
 
-(If you're already loading extensions that way, just add `anon` the current list)
+(If you're already loading extensions that way, just add `anon` the current
+list)
 
-_Step 3:_  Close your session and open a new one on the same PostgreSQL
+_Step 3:_ Close your session and open a new one on the same PostgreSQL
 database. Create the extension.
 
 ```sql

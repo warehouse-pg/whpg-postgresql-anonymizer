@@ -25,7 +25,7 @@ information contained in the comment section.
 How it works
 -------------------------------------------------------------------------------
 
-![](../images/anon-Dump.drawio.png)
+![Anon Dump image](../images/anon-Dump.drawio.png)
 
 Learning Objective
 -------------------------------------------------------------------------------

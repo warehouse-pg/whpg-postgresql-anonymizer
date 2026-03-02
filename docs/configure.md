@@ -80,6 +80,5 @@ retrieve the original data based on the 3 elements:
 
 The GDPR considered that the salt and the name of the hashing algorithm should
 be protected with the same level of security that the data itself. This is
-why you should store the salt directly within the database with `ALTER DATABASE`.
-
-
+why you should store the salt directly within the database with
+`ALTER DATABASE`.

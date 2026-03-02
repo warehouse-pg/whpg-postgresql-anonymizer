@@ -1,10 +1,12 @@
-# 1 - Static Masking
+1 - Static Masking
+==================
 
 > Static Masking is the simplest way to hide personal information! This
 > idea is simply to destroy the original data or replace it with an
 > artificial one.
 
-## The story
+The story
+---------
 
 Over the years, Paul has collected data about his customers and their
 purchases in a simple database. He recently installed a brand new sales
@@ -12,20 +14,23 @@ application and the old database is now obsolete. He wants to save it
 and he would like to remove all personal information before archiving
 it.
 
-## How it works
+How it works
+------------
 
-![](img/anon_static.png)
+![Anon Static image](img/anon_static.png)
 
-## Learning Objective
+Learning Objective
+------------------
 
 In this section, we will learn:
 
--   How to write simple masking rules
--   The advantage and limitations of static masking
--   The concept of "Singling Out" a person
+- How to write simple masking rules
+- The advantage and limitations of static masking
+- The concept of "Singling Out" a person
 
 
-## The "customer" table
+The "customer" table
+--------------------
 
 
 ``` { .run-postgres  parse_query=False }
@@ -58,7 +63,8 @@ VALUES
 SELECT * FROM customer;
 ```
 
-## The "payout" table
+The "payout" table
+------------------
 
 Sales are tracked in a simple table:
 
@@ -85,7 +91,8 @@ VALUES
 ;
 ```
 
-## Activate the extension
+Activate the extension
+----------------------
 
 ``` { .run-postgres  }
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
@@ -95,7 +102,8 @@ SELECT anon.init();
 SELECT setseed(0);
 ```
 
-## Declare the masking rules
+Declare the masking rules
+-------------------------
 
 Paul wants to hide the last name and the phone numbers of his clients.
 He will use the `fake_last_name()` and `partial()` functions for that:
@@ -108,7 +116,8 @@ SECURITY LABEL FOR anon ON COLUMN customer.phone
 IS 'MASKED WITH FUNCTION anon.partial(phone,2,$$X-XXX-XX$$,2)';
 ```
 
-## Apply the rules permanently
+Apply the rules permanently
+---------------------------
 
 ``` { .run-postgres  }
 SELECT anon.anonymize_table('customer');
@@ -125,7 +134,8 @@ FROM customer;
 > permanently replaced**. We\'ll see later how we can use dynamic
 > anonymization or anonymous exports.
 
-## Exercises
+Exercises
+---------
 
 ### E101 - Mask the client's first names
 
@@ -207,7 +217,8 @@ section of the
 [documentation](https://postgresql-anonymizer.readthedocs.io/en/stable/)
 :::
 
-## Solutions
+Solutions
+---------
 
 ### S101
 

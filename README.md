@@ -49,9 +49,10 @@ The project has a **declarative approach** of anonymization. This means you can
 and specify your anonymization policy inside the table definition itself.
 
 The main goal of this extension is to offer **anonymization by design**. We
-firmly believe that data masking rules should be written by the people who develop
-the application because they have the best knowledge of how the data model works.
-Therefore masking rules must be implemented directly inside the database schema.
+firmly believe that data masking rules should be written by the people who
+develop the application because they have the best knowledge of how the data
+model works. Therefore masking rules must be implemented directly inside the
+database schema.
 
 Once the masking rules are defined, you can apply them using 6 different
 **masking methods** :

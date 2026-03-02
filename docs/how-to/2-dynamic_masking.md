@@ -1,31 +1,36 @@
-# 2- How to use Dynamic Masking
+2- How to use Dynamic Masking
+=============================
 
 > With Dynamic Masking, the database owner can hide personal data for
 > some users, while other users are still allowed to read and write the
 > authentic data.
 
-## The Story
+The Story
+---------
 
 Paul has 2 employees:
 
--   Jack is operating the new sales application, he needs access to the
+- Jack is operating the new sales application, he needs access to the
     real data. He is what the GPDR would call a **\"data processor\"**.
--   Pierre is a data analyst who runs statistic queries on the database.
+- Pierre is a data analyst who runs statistic queries on the database.
     He should not have access to any personal data.
 
-## How it works
+How it works
+------------
 
-![](./img/anon_dynamic.png)
+![Anon Dynamic image](./img/anon_dynamic.png)
 
-## Objectives
+Objectives
+----------
 
 In this section, we will learn:
 
--   How to write simple masking rules
--   The advantage and limitations of dynamic masking
--   The concept of \"Linkability\" of a person
+- How to write simple masking rules
+- The advantage and limitations of dynamic masking
+- The concept of \"Linkability\" of a person
 
-## The "company" table
+The "company" table
+-------------------
 
 
 ``` { .run-postgres parse_query=False }
@@ -54,7 +59,8 @@ VALUES
 SELECT * FROM company;
 ```
 
-## The \"supplier\" table
+The \"supplier\" table
+----------------------
 
 ``` { .run-postgres parse_query=False }
 CREATE TABLE supplier (
@@ -78,7 +84,8 @@ VALUES
 SELECT * FROM supplier;
 ```
 
-## Activate the extension
+Activate the extension
+----------------------
 
 ``` run-postgres
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
@@ -88,7 +95,8 @@ SELECT anon.init();
 SELECT setseed(0);
 ```
 
-## Dynamic Masking
+Dynamic Masking
+---------------
 
 ### Activate the masking engine
 
@@ -119,7 +127,8 @@ SELECT * FROM supplier;
 For the moment, there is no masking rule so Pierre can see the original
 data in each table.
 
-## Masking the supplier names
+Masking the supplier names
+--------------------------
 
 Connect as Paul and define a masking rule on the supplier table:
 
@@ -145,7 +154,8 @@ Now connect as Jack and try to read the real data:
 SELECT * FROM supplier;
 ```
 
-## Exercises
+Exercises
+---------
 
 ### E201 - Guess who is the CEO of \"Johnny\'s Shoe Store\"
 
@@ -195,7 +205,8 @@ random characters using the md5() function.**
 [pseudonymizing
 function](https://postgresql-anonymizer.readthedocs.io/en/stable/masking_functions#pseudonymization).**
 
-## Solutions
+Solutions
+---------
 
 ### S201
 
@@ -246,4 +257,5 @@ SELECT * FROM company;
 ``` { .run-postgres user=pierre }
 SELECT * FROM company;
 ```
+
 Now the fake company name is always the same.

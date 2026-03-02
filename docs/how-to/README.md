@@ -1,9 +1,11 @@
-# PostgreSQL Anonymizer How To
+PostgreSQL Anonymizer How To
+============================
 
 This is a 4 hours workshop that demonstrates various anonymization techniques.
 
 
-## Write
+Write
+-----
 
 This workshop is written with jupyter-notebook. The `*.ipynb` files are mixing
 markdown content with live SQL statements that are executed on a PostgreSQL
@@ -14,7 +16,8 @@ pip install -r requirements.txt
 jupyter notebook
 ```
 
-## Build
+Build
+-----
 
 The source files are converted to markdown and then exported to pdf, slides,
 epub, etc.

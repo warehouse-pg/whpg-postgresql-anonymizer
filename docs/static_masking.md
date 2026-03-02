@@ -87,8 +87,8 @@ SELECT * FROM customer;
 
 
 
-You can also use `anonymize_table()` and `anonymize_column()` to remove data from
-a subset of the database :
+You can also use `anonymize_table()` and `anonymize_column()` to remove data
+from a subset of the database :
 
 ```sql
 SELECT anon.anonymize_table('customer');
@@ -105,8 +105,8 @@ instance config, it may be faster to export the anonymized data (See
 Disabling Static Masking
 ------------------------------------------------------------------------------
 
-You may be scared that someone could accidentally run `anon.anonymize_database()`
-and wipe out all the data.
+You may be scared that someone could accidentally run
+`anon.anonymize_database()` and wipe out all the data.
 
 If so, you can disable this feature globally with:
 
@@ -133,7 +133,8 @@ Static Masking and Multiple Masking Policies
 When using multiple masking policies, you can simply add the policy name at
 the end of the static masking functions.
 
-For instance, if you defined a masking policy named "rgpd", you can apply it with
+For instance, if you defined a masking policy named "rgpd", you can apply it
+with
 
 ```sql
 SELECT anon.anonymize_table('customer','rgpd');
@@ -146,9 +147,9 @@ By default, there's a single masking policy named "anon".
 Parallel Static Masking
 ------------------------------------------------------------------------------
 
-For large databases, static masking can be a time-consuming operation. To improve
-performance, the extension supports parallel static masking using PostgreSQL
-background workers.
+For large databases, static masking can be a time-consuming operation.
+To improve performance, the extension supports parallel static masking using
+PostgreSQL background workers.
 
 Instead of using `anon.anonymize_database()`, you can use the parallel version:
 
@@ -156,15 +157,16 @@ Instead of using `anon.anonymize_database()`, you can use the parallel version:
 SELECT anon.anonymize_database_parallel(4);
 ```
 
-The parameter specifies the number of parallel workers to use. The function will:
+The parameter specifies the number of parallel workers to use. The function
+will:
 
 1. Analyze the foreign key relationships between tables
 2. Group tables to avoid constraint violations
 3. Distribute the work across multiple background workers
 4. Process tables in parallel where possible
 
-The maximum number of background workers can be configured using the GUC parameter
-`anon.max_bg_workers`:
+The maximum number of background workers can be configured using the GUC
+parameter `anon.max_bg_workers`:
 
 ```sql
 -- Set the maximum number of background workers (default: 4)
@@ -190,27 +192,30 @@ Important considerations:
   Monitor your system resources when increasing this value.
 * **Worker Availability**: The actual number of workers used may be limited by
   PostgreSQL's `max_worker_processes` configuration.
-* **Logs**: In this first version of parallel static masking, dynmic background
+* **Logs**: In this first version of parallel static masking, dynamic background
   workers are used. So there is no communication between main and background
   process. That's why errors are logged into the PostgreSQL log file, but not
-  in stdout. If anonymize_database_parallel response is False, then check pg logs.
+  in stdout. If anonymize_database_parallel response is False, then check pg
+  logs.
 * **atomic function**: The anon.anonymize_database_parallel() is NOT an atomic
-  function. If a worker fails, the others will not rollback, leaving the database
-  in an intermediate state: some tables will be anonymized, while others will
-  remain unchanged. In such situation, check the logs to find which tables were
-  not anonymized, and retry to apply the masking rules with anon.anonymize_table().
+  function. If a worker fails, the others will not rollback, leaving the
+  database in an intermediate state: some tables will be anonymized, while
+  others will remain unchanged. In such situation, check the logs to find which
+  tables were not anonymized, and retry to apply the masking rules with
+  anon.anonymize_table().
 
 Shuffling
 ------------------------------------------------------------------------------
 
  **Shuffling** mixes values within the same columns.
 
-* `anon.shuffle_column(shuffle_table, shuffle_column, primary_key)` will rearrange
-  all values in a given column. You need to provide a primary key of the table.
+* `anon.shuffle_column(shuffle_table, shuffle_column, primary_key)` will
+  rearrange all values in a given column. You need to provide a primary key of
+  the table.
 
 This is useful for foreign keys because referential integrity will be kept.
 
-**IMPORTANT:**  `shuffle_column()` is not a [masking function] because it works
+**IMPORTANT:** `shuffle_column()` is not a [masking function] because it works
 "vertically" : it will modify all the values of a column at once.
 
 [masking function]: masking_functions.md
@@ -224,8 +229,9 @@ There are also some functions that can add noise on an entire column:
 * `anon.add_noise_on_numeric_column(table, column, ratio)` if ratio = 0.33, all
   values of the column will be randomly shifted with a ratio of +/- 33%
 
-* `anon.add_noise_on_datetime_column(table, column, interval)` if interval = '2 days',
-  all values of the column will be randomly shifted by +/- 2 days
+* `anon.add_noise_on_datetime_column(table, column, interval)`
+  if interval = '2 days', all values of the column will be randomly shifted
+  by +/- 2 days
 
 **IMPORTANT** : These noise functions are vulnerable to a form of
 repeat attack. See `demo/noise_reduction_attack.sql` for more details.

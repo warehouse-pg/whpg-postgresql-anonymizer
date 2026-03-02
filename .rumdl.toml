@@ -2,6 +2,7 @@
 
 # Global configuration options
 [global]
+
 # List of rules to disable (uncomment and modify as needed)
 # disable = ["MD013", "MD033"]
 
@@ -26,6 +27,7 @@ exclude = [
     ".github",
     "node_modules",
     "vendor",
+
     "dist",
     "build",
     ".gitlab",
@@ -42,7 +44,7 @@ respect-gitignore = true
 
 # Markdown flavor/dialect (uncomment to enable)
 # Options: standard (default), gfm, commonmark, mkdocs, mdx, quarto
-# flavor = "mkdocs"
+flavor = "mkdocs"
 
 # Rule-specific configurations (uncomment and modify as needed)
 
@@ -57,7 +59,7 @@ style = "setext"  # Heading style (atx, atx_closed, setext)
 
 [MD013]
 # line-length = 100  # Line length
-# code-blocks = false  # Exclude code blocks from line length check
+code-blocks = false  # Exclude code blocks from line length check
 tables = false  # Exclude tables from line length check
 # headings = true  # Include headings in line length check
 

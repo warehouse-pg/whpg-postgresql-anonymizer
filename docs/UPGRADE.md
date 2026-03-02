@@ -108,8 +108,8 @@ See the [Write your own Masks !] section of the doc for more details...
 ### Using `pg_catalog` functions
 
 
-With version 1.3 and later, the `pg_catalog` schema is not longer trusted because
-it contains [system administration functions] that should not be used
+With version 1.3 and later, the `pg_catalog` schema is not longer trusted
+because it contains [system administration functions] that should not be used
 as masking functions.
 
 [system administration functions]: https://www.postgresql.org/docs/current/functions-admin.html
@@ -150,7 +150,10 @@ operator would be replaced by `anon.concat`
 
 ```sql
 SECURITY LABEL FOR anon ON COLUMN player.name
-  IS 'MASKED WITH FUNCTION anon.concat(anon.fake_first_name(),anon.fake_last_name())';
+  IS '
+      MASKED WITH FUNCTION anon.concat(anon.fake_first_name(),
+                                       anon.fake_last_name()
+  )';
 ```
 
 ### Conditional masking rules

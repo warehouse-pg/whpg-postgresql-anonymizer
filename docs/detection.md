@@ -51,9 +51,9 @@ Contribute to the dictionaries
 This detection tool is based on dictionaries of identifiers. Currently these
 dictionaries contain only a few entries.
 
-For instance, you can see the english identifier dictionary [here].
+For instance, you can see the [english identifier dictionary].
 
-[here]: https://gitlab.com/dalibo/postgresql_anonymizer/-/blob/master/data/identifier_en_US.csv
+[english identifier dictionary]: https://gitlab.com/dalibo/postgresql_anonymizer/-/blob/master/data/identifier_en_US.csv
 
 You can help us improve this feature by sending us a list of direct and
 indirect identifiers you have found in your own data models ! Send us an

@@ -63,4 +63,4 @@ SELECT * FROM users;
 
 **NOTE:** The Selective Masking is incompatible with [Sampling].
 
-[Sampling]: Sampling.md
+[Sampling]: sampling

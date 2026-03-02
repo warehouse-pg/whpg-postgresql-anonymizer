@@ -112,12 +112,15 @@ For numeric values :
 
 For time values :
 
-* `anon.generalize_tsrange('1904-11-07','year')` returns `['1904-01-01','1905-01-01')`
-* `anon.generalize_tstzrange('1904-11-07','week')` returns `['1904-11-07','1904-11-14')`
-* `anon.generalize_daterange('1904-11-07','decade')` returns `[1900-01-01,1910-01-01)`
+* `anon.generalize_tsrange('1904-11-07','year')`
+  returns `['1904-01-01','1905-01-01')`
+* `anon.generalize_tstzrange('1904-11-07','week')`
+  returns `['1904-11-07','1904-11-14')`
+* `anon.generalize_daterange('1904-11-07','decade')`
+  returns `[1900-01-01,1910-01-01)`
 
-The possible steps are : microseconds, milliseconds, second, minute, hour, day, week,
-month, year, decade, century and millennium.
+The possible steps are : microseconds, milliseconds, second, minute, hour, day,
+week, month, year, decade, century and millennium.
 
 
 
@@ -146,8 +149,9 @@ In this table, we can see that a particular employee has a very high salary,
 very far from the average salary. Therefore this person is probably the CEO
 of the company.
 
-With generalization, this is important because the size of the range (the "step")
-must be wide enough to prevent the identification of one single individual.
+With generalization, this is important because the size of the range (the
+"step") must be wide enough to prevent the identification of one single
+individual.
 
 [k-anonymity] is a way to assess this risk.
 
@@ -169,8 +173,8 @@ k-anonymity is an industry-standard term used to describe a property of an
 anonymized dataset. The k-anonymity principle states that within a
 given dataset, any anonymized individual cannot be distinguished from at
 least `k-1` other individuals. In other words, k-anonymity might be described
-as a "hiding in the crowd" guarantee. A low value of `k` indicates there's a risk
-of re-identification using linkage with other data sources.
+as a "hiding in the crowd" guarantee. A low value of `k` indicates there's a
+risk of re-identification using linkage with other data sources.
 
 You can evaluate the k-anonymity factor of a table in 2 steps :
 

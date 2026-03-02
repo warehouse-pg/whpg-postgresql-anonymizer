@@ -1,6 +1,5 @@
 
-<!-- markdownlint-disable MD024 MD025 -->
-<!-- markdownlint-disable MD053 -->
+<!-- markdownlint-disable MD013 MD024 MD025 MD053 -->
 
 PostgreSQL Anonymizer 3.0 : Parallel Static Masking + JSON import / export
 ================================================================================

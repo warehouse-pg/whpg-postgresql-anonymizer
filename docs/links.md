@@ -23,7 +23,8 @@ Here's a list of open-source projects with similar goals
   A commandline tool for anonymizing PostgreSQL databases (Anonymous Export)
 
 * [pgantomizer](https://github.com/asgeirrr/pgantomizer)
-  Anonymous dumps based on masking rules written in a YAML file (Anonymous Export)
+  Anonymous dumps based on masking rules written in a YAML file
+  (Anonymous Export)
 
 * [pgsodium and postgresql-anonymizer](https://github.com/michelp/pgsodium/blob/michelp/anonymizer-example/example/PgSodiumAnonymizer.ipynb)
   Pseudonymous Access To Encrypted Table (Dynamic Masking)
@@ -49,9 +50,9 @@ Similar Implementations
 
 * [Dynamic Data Masking With MS SQL Server](https://docs.microsoft.com/en-us/sql/relational-databases/security/dynamic-data-masking)
 
-* [Citus : Using search_path and views to hide columns for reporting with Postgres](https://www.citusdata.com/blog/2018/07/03/masking-columns-in-postgresql/)
+* [Citus: Using search_path and views to hide columns](https://www.citusdata.com/blog/2018/07/03/masking-columns-in-postgresql/)
 
-* [MariaDB : Masking with maxscale](https://mariadb.com/kb/en/mariadb-enterprise/mariadb-maxscale-21-masking/)
+* [MariaDB: Masking with maxscale](https://mariadb.com/kb/en/mariadb-enterprise/mariadb-maxscale-21-masking/)
 
 
 GDPR

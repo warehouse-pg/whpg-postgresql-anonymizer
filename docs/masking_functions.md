@@ -173,7 +173,7 @@ There a function for each subtype of range:
 * `anon.random_in_tstzrange('[2022-10-01,2022-10-31]')` returns a
   TIMESTAMP WITH TIMEZONE in october 2022
 
-**NOTE:**  It is not possible to get a random value from a RANGE with an
+**NOTE:** It is not possible to get a random value from a RANGE with an
 infinite bound. For example `anon.random_in_int4range('[2022,)')` returns NULL.
 
 
@@ -191,7 +191,7 @@ based on a sequence.
 Each call to these functions will return a incremented value much like the
 [nextval()] function.
 
-[netval()]: https://www.postgresql.org/docs/current/functions-sequence.html
+[nextval()]: https://www.postgresql.org/docs/current/functions-sequence.html
 
 At any time, you can reset the current sequence value with a new value.
 For instance:
@@ -204,9 +204,9 @@ SELECT pg_catalog.setval('anon.random_id_seq', 42);
 Faking
 ------------------------------------------------------------------------------
 
-The idea of **Faking** is to replace sensitive data with **random-but-plausible**
-values. The goal is to avoid any identification from the data record while
-remaining suitable for testing, data analysis and data processing.
+The idea of **Faking** is to replace sensitive data with **random but
+plausible** values. The goal is to avoid any identification from the data record
+while remaining suitable for testing, data analysis and data processing.
 
 In order to use the faking functions, you have to `init()` the extension
 in your database first:
@@ -390,8 +390,8 @@ pt_BR, zh_CN, zh_TW.
 
 Not that some `dummy_` functions are not implemented for certain locales.
 If you wish to contribute or ask for missing fake data, please contact directly
-the [fake-rs] project, which is the library that this extension is using under the
-hood !
+the [fake-rs] project, which is the library that this extension is using under
+the hood !
 
 [fake-rs]: https://github.com/cksac/fake-rs
 
@@ -442,9 +442,9 @@ SECURITY LABEL FOR anon
 **NOTE**: You may want to produce unique values using a pseudonymization
 function. For instance, if you want to mask an `email` column that is declared
 as `UNIQUE`. In this case, you will need to initialize the extension with a fake
-dataset that is **way bigger** than the numbers of rows of the table. Otherwise you
-may see some "collisions" happening, i.e. two different original values producing
-the same pseudo value.
+dataset that is **way bigger** than the numbers of rows of the table. Otherwise
+you may see some "collisions" happening, i.e. two different original values
+producing the same pseudo value.
 
 
 It is also possible to pseudonymize a primary key using:
@@ -461,10 +461,10 @@ This is very useful to replace `anon.random_id()` when using [Backup Masking].
 
 [Backup Masking]: https://postgresql-anonymizer.readthedocs.io/en/stable/anonymous_dumps/
 
-**⚠️ WARNING**: Pseudonymization is often confused with anonymization but in fact
+**WARNING**: Pseudonymization is often confused with anonymization but in fact
 they serve 2 different purposes : `pseudonymization` is a way to **protect** the
-personal information but the pseudonymized data is still "linked" to the real data.
-The GDPR makes it very clear that personal data which has undergone
+personal information but the pseudonymized data is still "linked" to the real
+data. The GDPR makes it very clear that personal data which has undergone
 pseudonymization is still related to a person. (see [GDPR Recital 26])
 
 [GDPR Recital 26]: https://www.privacy-regulation.eu/en/recital-26-GDPR.htm
@@ -477,31 +477,31 @@ Hashing is another pseudonymization technique (see **WARNING** above). In
 practice it is sometimes useful to generate a determinist hash of the original
 data.
 
-For instance, when a pair of  primary key / foreign key is a "natural key",
+For instance, when a pair of primary key / foreign key is a "natural key",
 it may contain actual information ( like a customer number containing a birth
 date or something similar).
 
 Hashing such columns allows to keep referential integrity intact even for
 relatively unusual source data. Therefore, the
 
-* `anon.digest(value,salt,algorithm)` lets you choose a salt, and a hash algorithm
-  from a pre-defined list
+* `anon.digest(value,salt,algorithm)` lets you choose a salt, and a hash
+  algorithm from a pre-defined list
 
-* `anon.hash(value)`  will return a text hash of the value using a secret salt
+* `anon.hash(value)` will return a text hash of the value using a secret salt
   (defined by the `anon.salt` parameter) and hash algorithm (defined by the
   `anon.algorithm` parameter). The default value of `anon.algorithm` is
   `sha256` and possible values are: md5, sha224, sha256, sha384 or sha512.
   The default value of `anon.salt` is an empty string. You can modify these
   values with:
 
-  ```sql
-  ALTER DATABASE foo SET anon.salt TO 'xsfnjefnjsnfjsnf';
-  ALTER DATABASE foo SET anon.algorithm TO 'sha384';
-  ```
+    ```sql
+    ALTER DATABASE foo SET anon.salt TO 'xsfnjefnjsnfjsnf';
+    ALTER DATABASE foo SET anon.algorithm TO 'sha384';
+    ```
 
 Keep in mind that hashing is a form a [Pseudonymization]. This means that the
-data can be "de-anonymized" using the hashed value and the masking function. If an
-attacker gets access to these 2 elements, he or she could re-identify
+data can be "de-anonymized" using the hashed value and the masking function.
+If an attacker gets access to these 2 elements, he or she could re-identify
 some persons using `brute force` or `dictionary` attacks. Therefore, **the
 salt and the algorithm used to hash the data must be protected with the
 same level of security that the original dataset.**
@@ -509,8 +509,8 @@ same level of security that the original dataset.**
 In a nutshell, we recommend that you use the `anon.hash()` function rather than
 `anon.digest()` because the salt will not appear clearly in the masking rule.
 
-Furthermore: in practice the hash function will return a long string of character
-like this:
+Furthermore: in practice the hash function will return a long string of
+character like this:
 
 ```sql
 SELECT anon.hash('bob');
@@ -764,7 +764,8 @@ destructive (like [Partial Scrambling]) or insert some randomness in the dataset
 <!-- cf. demo/writing_your_own_mask.sql -->
 
 Especially for complex data types, you may have to write your own function.
-This will be a common use case if you have to hide certain parts of a JSON field.
+This will be a common use case if you have to hide certain parts of a JSON
+field.
 
 For example:
 

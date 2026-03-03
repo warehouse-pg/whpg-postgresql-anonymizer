@@ -1,7 +1,7 @@
 [package]
 name = "anon"
 version = "3.0.13"
-edition = "2021"
+edition = "2024"
 
 [lib]
 crate-type = ["cdylib", "lib"]

@@ -316,7 +316,7 @@ endif
 PGRX_VERSION?=0.17.0
 PGRX_TAG?=pgrx-$(PGRX_VERSION)
 PGRX_IMAGE?=registry.gitlab.com/dalibo/postgresql_anonymizer:$(PGRX_TAG)
-PGRX_BUILD_ARGS:=--build-arg PGRX_VERSION=$(DOCKER_PGRX_VERSION)
+PGRX_BUILD_ARGS:=--build-arg PGRX_VERSION=$(PGRX_VERSION)
 
 docker_image: docker/Dockerfile #: build the docker image
 	docker build --tag $(DOCKER_IMAGE) . --file $^  $(DOCKER_BUILD_ARG)

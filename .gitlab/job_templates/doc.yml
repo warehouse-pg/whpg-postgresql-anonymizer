@@ -19,6 +19,7 @@ variables:
   image: dalibo/buildpack-rust:trixie
   script:
     - uvx rumdl check docs/*.md *.md
+    - uvx prek run
 
 ##
 ## T E S T

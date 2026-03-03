@@ -96,7 +96,7 @@ unsafe extern "C-unwind" fn has_restricted_function_walker(
     }
 
     if unsafe { is_a(node, pg_sys::NodeTag::T_FuncExpr) } {
-        let funcexpr = unsafe { PgBox::from_pg(node as *mut pg_sys::FuncExpr) };
+        let funcexpr = unsafe { PgBox::from_pg(node as *mut pg_sys::FuncExpr) };
         if Function::is_restricted_function(
             funcexpr.funcid,
             label_providers::ANON_DEFAULT_MASKING_POLICY,
@@ -305,7 +305,7 @@ unsafe extern "C-unwind" fn rewrite_walker(
         let target_list = unsafe { PgList::<pg_sys::TargetEntry>::from_pg(msq_query.targetList) };
 
         for (i, target_ptr) in target_list.iter_ptr().enumerate() {
-            let mut target = unsafe { PgBox::<pg_sys::TargetEntry>::from_pg(target_ptr) };
+            let mut target = unsafe { PgBox::<pg_sys::TargetEntry>::from_pg(target_ptr) };
             target.resno = original_attnums[i];
             target.into_pg();
         }

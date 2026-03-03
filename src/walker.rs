@@ -302,7 +302,7 @@ unsafe extern "C-unwind" fn rewrite_walker(
             }
         }
 
-        let target_list = PgList::<pg_sys::TargetEntry>::from_pg(msq_query.targetList);
+        let target_list = unsafe { PgList::<pg_sys::TargetEntry>::from_pg(msq_query.targetList) };
 
         for (i, target_ptr) in target_list.iter_ptr().enumerate() {
             let mut target = unsafe { PgBox::<pg_sys::TargetEntry>::from_pg(target_ptr) };

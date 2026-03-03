@@ -68,8 +68,8 @@ mod anon {
     //------------------------------------------------------------------------
     use crate::dummy;
     use crate::impexp;
-    use fake::locales::*;
     use fake::Fake;
+    use fake::locales::*;
 
     // Address
     use fake::faker::address::raw::*;
@@ -614,7 +614,9 @@ const ANON: &core::ffi::CStr = c"anon";
 #[pg_guard]
 pub unsafe extern "C-unwind" fn _PG_init() {
     #[allow(static_mut_refs, deprecated)]
-    hooks::register_hooks();
+    unsafe {
+        hooks::register_hooks();
+    }
     guc::register_gucs();
     label_providers::register_label_providers();
     log::debug1!("Anon: extension initialized");

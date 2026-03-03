@@ -75,6 +75,10 @@ dataset will remain meaningful.
   timestamp, or a time. If interval = '2 days', the return value will be the
   original value randomly shifted by +/- 2 days
 
+* `anon.noisy_gps_coordinates(origin, radius, is_metric)` returns GPS
+  coordinates located in a radius (default `10.0`) around a point. The radius can
+  be expressed in meters (default) or miles.
+
 **WARNING** : The `noise()` masking functions are vulnerable to a form of
 repeat attack, especially with [Dynamic Masking]. A masked user can guess
 an original value by requesting its masked value multiple times and then simply
@@ -103,10 +107,7 @@ data :
 * `anon.random_zip()` returns a 5-digit code
 * `anon.random_phone(p)` returns a 8-digit phone with `p` as a prefix
 * `anon.random_hash(seed)` returns a hash of a random string for a given seed
-* `anon.random_gps_coordinate()` returns a random GPS coordinate
-* `anon.random_nearby_gps_coordiante(origin, radius, is_metric)` returns a GPS
-  coordinate located in a radius (default `10.0`) around a point. The radius
-  can be expressed in meters (default) or miles.
+* `anon.random_gps_coordinates()` returns random GPS coordinates
 
 ### Random between
 

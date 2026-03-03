@@ -139,7 +139,9 @@ unsafe extern "C-unwind" fn has_restricted_function_walker(
         };
     }
 
-    pg_sys::expression_tree_walker(node, Some(has_restricted_function_walker), context_ptr)
+    unsafe {
+        pg_sys::expression_tree_walker(node, Some(has_restricted_function_walker), context_ptr)
+    }
 }
 
 /// Recurvive walk through a Raw Expression ( a FuncCall ) and check that all
@@ -357,7 +359,7 @@ unsafe extern "C-unwind" fn rewrite_walker(
         error::insufficient_privilege("role is masked".to_string()).ereport();
     }
 
-    pg_sys::expression_tree_walker(node, Some(rewrite_walker), context_ptr)
+    unsafe { pg_sys::expression_tree_walker(node, Some(rewrite_walker), context_ptr) }
 }
 
 #[cfg(any(test, feature = "pg_test"))]

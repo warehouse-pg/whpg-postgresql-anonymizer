@@ -59,7 +59,7 @@ pub unsafe fn strVal(v: SchemaValue) -> *const c_char {
 #[allow(non_snake_case)]
 #[cfg(feature = "pg14")]
 pub unsafe fn strVal(v: SchemaValue) -> *const c_char {
-    v.val.str_
+    unsafe { v.val.str_ }
 }
 
 ///

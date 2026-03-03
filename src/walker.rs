@@ -91,7 +91,7 @@ unsafe extern "C-unwind" fn has_restricted_function_walker(
         return false;
     }
 
-    if is_a(node, pg_sys::NodeTag::T_FuncExpr) {
+    if unsafe { is_a(node, pg_sys::NodeTag::T_FuncExpr) } {
         let funcexpr = PgBox::from_pg(node as *mut pg_sys::FuncExpr);
         if Function::is_restricted_function(
             funcexpr.funcid,
@@ -99,7 +99,7 @@ unsafe extern "C-unwind" fn has_restricted_function_walker(
         ) {
             return true;
         }
-    } else if is_a(node, pg_sys::NodeTag::T_CommonTableExpr) {
+    } else if unsafe { is_a(node, pg_sys::NodeTag::T_CommonTableExpr) } {
         let cte = PgBox::from_pg(node as *mut pg_sys::CommonTableExpr);
 
         if cte.ctequery.is_null() {
@@ -112,7 +112,7 @@ unsafe extern "C-unwind" fn has_restricted_function_walker(
             context_ptr,
             pg_sys::QTW_EXAMINE_RTES as i32,
         );
-    } else if is_a(node, pg_sys::NodeTag::T_RangeTblEntry) {
+    } else if unsafe { is_a(node, pg_sys::NodeTag::T_RangeTblEntry) } {
         let rte = PgBox::from_pg(node as *mut pg_sys::RangeTblEntry);
 
         if rte.relid != 0.into() {
@@ -205,7 +205,7 @@ unsafe extern "C-unwind" fn rewrite_walker(
     let context = PgBox::<TreeWalker>::from_pg(context_ptr as *mut TreeWalker);
     let policy = context.policy.clone();
 
-    if is_a(node, pg_sys::NodeTag::T_RangeTblEntry) {
+    if unsafe { is_a(node, pg_sys::NodeTag::T_RangeTblEntry) } {
         // The node is a Range Table Entry
         let mut rte = PgBox::from_pg(node as *mut pg_sys::RangeTblEntry);
         log::debug1!("rte= {:?}", rte);
@@ -321,7 +321,7 @@ unsafe extern "C-unwind" fn rewrite_walker(
         rte.into_pg();
 
         return false;
-    } else if is_a(node, pg_sys::NodeTag::T_Query) {
+    } else if unsafe { is_a(node, pg_sys::NodeTag::T_Query) } {
         let query = PgBox::from_pg(node as *mut pg_sys::Query);
 
         // The query is a masking subquery
@@ -336,13 +336,13 @@ unsafe extern "C-unwind" fn rewrite_walker(
             context_ptr,
             pg_sys::QTW_EXAMINE_RTES as i32,
         );
-    } else if is_a(node, pg_sys::NodeTag::T_InsertStmt)
-        || is_a(node, pg_sys::NodeTag::T_DeleteStmt)
-        || is_a(node, pg_sys::NodeTag::T_UpdateStmt)
-        || is_a(node, pg_sys::NodeTag::T_TruncateStmt)
-        || is_a(node, pg_sys::NodeTag::T_CreateStmt)
-        || is_a(node, pg_sys::NodeTag::T_DropStmt)
-        || is_a(node, pg_sys::NodeTag::T_SecLabelStmt)
+    } else if unsafe { is_a(node, pg_sys::NodeTag::T_InsertStmt) }
+        || unsafe { is_a(node, pg_sys::NodeTag::T_DeleteStmt) }
+        || unsafe { is_a(node, pg_sys::NodeTag::T_UpdateStmt) }
+        || unsafe { is_a(node, pg_sys::NodeTag::T_TruncateStmt) }
+        || unsafe { is_a(node, pg_sys::NodeTag::T_CreateStmt) }
+        || unsafe { is_a(node, pg_sys::NodeTag::T_DropStmt) }
+        || unsafe { is_a(node, pg_sys::NodeTag::T_SecLabelStmt) }
     {
         error::insufficient_privilege("role is masked".to_string()).ereport();
     }

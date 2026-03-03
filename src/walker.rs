@@ -96,7 +96,7 @@ unsafe extern "C-unwind" fn has_restricted_function_walker(
     }
 
     if unsafe { is_a(node, pg_sys::NodeTag::T_FuncExpr) } {
-        let funcexpr = PgBox::from_pg(node as *mut pg_sys::FuncExpr);
+        let funcexpr = unsafe { PgBox::from_pg(node as *mut pg_sys::FuncExpr) };
         if Function::is_restricted_function(
             funcexpr.funcid,
             label_providers::ANON_DEFAULT_MASKING_POLICY,
@@ -104,7 +104,7 @@ unsafe extern "C-unwind" fn has_restricted_function_walker(
             return true;
         }
     } else if unsafe { is_a(node, pg_sys::NodeTag::T_CommonTableExpr) } {
-        let cte = PgBox::from_pg(node as *mut pg_sys::CommonTableExpr);
+        let cte = unsafe { PgBox::from_pg(node as *mut pg_sys::CommonTableExpr) };
 
         if cte.ctequery.is_null() {
             return false;
@@ -119,7 +119,7 @@ unsafe extern "C-unwind" fn has_restricted_function_walker(
             )
         };
     } else if unsafe { is_a(node, pg_sys::NodeTag::T_RangeTblEntry) } {
-        let rte = PgBox::from_pg(node as *mut pg_sys::RangeTblEntry);
+        let rte = unsafe { PgBox::from_pg(node as *mut pg_sys::RangeTblEntry) };
 
         if rte.relid != 0.into() {
             return false;
@@ -210,12 +210,12 @@ unsafe extern "C-unwind" fn rewrite_walker(
         return false;
     }
 
-    let context = PgBox::<TreeWalker>::from_pg(context_ptr as *mut TreeWalker);
+    let context = unsafe { PgBox::<TreeWalker>::from_pg(context_ptr as *mut TreeWalker) };
     let policy = context.policy.clone();
 
     if unsafe { is_a(node, pg_sys::NodeTag::T_RangeTblEntry) } {
         // The node is a Range Table Entry
-        let mut rte = PgBox::from_pg(node as *mut pg_sys::RangeTblEntry);
+        let mut rte = unsafe { PgBox::from_pg(node as *mut pg_sys::RangeTblEntry) };
         log::debug1!("rte= {:?}", rte);
 
         // We do not mask catalog relations
@@ -305,7 +305,7 @@ unsafe extern "C-unwind" fn rewrite_walker(
         let target_list = PgList::<pg_sys::TargetEntry>::from_pg(msq_query.targetList);
 
         for (i, target_ptr) in target_list.iter_ptr().enumerate() {
-            let mut target = PgBox::<pg_sys::TargetEntry>::from_pg(target_ptr);
+            let mut target = unsafe { PgBox::<pg_sys::TargetEntry>::from_pg(target_ptr) };
             target.resno = original_attnums[i];
             target.into_pg();
         }
@@ -330,7 +330,7 @@ unsafe extern "C-unwind" fn rewrite_walker(
 
         return false;
     } else if unsafe { is_a(node, pg_sys::NodeTag::T_Query) } {
-        let query = PgBox::from_pg(node as *mut pg_sys::Query);
+        let query = unsafe { PgBox::from_pg(node as *mut pg_sys::Query) };
 
         // The query is a masking subquery
         // we don't need to apply the masks on it !

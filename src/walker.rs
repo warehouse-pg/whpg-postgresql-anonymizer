@@ -15,8 +15,8 @@ use crate::log;
 use crate::masking;
 use crate::utils;
 use pgrx::*;
-use std::ffi::c_char;
 use std::ffi::CString;
+use std::ffi::c_char;
 
 ///
 /// TreeWalker is the context object that will passed along at each stage

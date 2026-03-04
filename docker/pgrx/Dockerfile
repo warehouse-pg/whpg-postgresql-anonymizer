@@ -8,8 +8,6 @@
 
 FROM rockylinux:8 AS rhel8_devtools
 
-ARG PGRX_VERSION=0.14.1
-
 COPY docker/pgrx/goreleaser.repo /etc/yum.repos.d/goreleaser.repo
 
 # https://github.com/pgcentralfoundation/pgrx?tab=readme-ov-file#system-requirements
@@ -62,6 +60,8 @@ ENV PATH="/home/postgres/.cargo/bin/:${PATH}"
 
 
 FROM rhel8_rust AS rhel8_pgrx
+
+ARG PGRX_VERSION=0.17.0
 
 RUN rustup self update \
  && rustup component add clippy llvm-tools-preview \

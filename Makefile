@@ -97,6 +97,7 @@ REGRESS_TESTS+= rls
 REGRESS_TESTS+= sampling
 REGRESS_TESTS+= search_path
 REGRESS_TESTS+= shuffle
+REGRESS_TESTS+= static_masking_force_truncate
 REGRESS_TESTS+= syntax_checks
 REGRESS_TESTS+= ternary
 # The `test_` is here to avoid collision with the files in the `sql` folder

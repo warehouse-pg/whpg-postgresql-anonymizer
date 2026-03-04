@@ -5,6 +5,7 @@ use crate::error;
 use crate::guc;
 use crate::log;
 use crate::masking;
+use crate::rule::table::Table;
 use crate::utils;
 use pgrx::bgworkers::*;
 use pgrx::prelude::*;
@@ -117,10 +118,7 @@ pub fn anonymize_column(relid: pg_sys::Oid, colname: String, policy: String) -> 
     Some(true)
 }
 
-/// Apply a masking policy to a relation
 pub fn anonymize_table(relid: pg_sys::Oid, policy: String) -> Option<bool> {
-    use crate::rule::table::Table;
-
     if !guc::ANON_STATIC_MASKING.get() {
         error::feature_not_enabled(
             "Static Masking",
@@ -129,13 +127,21 @@ pub fn anonymize_table(relid: pg_sys::Oid, policy: String) -> Option<bool> {
         .ereport();
     }
 
-    let p = policy.clone();
-    let ratio = Table::get_ratio(relid, &p);
     let tablename = utils::get_relation_qualified_name(relid)?;
 
-    let sql: String = if ratio.is_some() {
-        // If there's a tablesample ratio then we can't simply update the table.
-        // we have to rewrite it completely.
+    //
+    // Check if truncate is force at table level or in the current settings
+    //
+    let force_truncate = Table::get_force_truncate(relid, &policy)
+        .unwrap_or(guc::ANON_STATIC_MASKING_FORCE_TRUNCATE.get());
+
+    //
+    // If there's a tablesample ratio then we can't simply update the table.
+    // we have to rewrite it completely.
+    //
+    let ratio = Table::get_ratio(relid, &policy.clone());
+
+    let sql: String = if force_truncate || ratio.is_some() {
         //
         // /!\ If the table has a foreign key, this will likely fail
         //

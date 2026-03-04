@@ -142,7 +142,6 @@ SELECT anon.anonymize_column('customer','zipcode','rgpd');
 
 By default, there's a single masking policy named "anon".
 
-
 Parallel Static Masking
 ------------------------------------------------------------------------------
 
@@ -199,6 +198,34 @@ Important considerations:
   in an intermediate state: some tables will be anonymized, while others will
   remain unchanged. In such situation, check the logs to find which tables were
   not anonymized, and retry to apply the masking rules with anon.anonymize_table().
+
+Forcing the TRUNCATE/INSERT method
+------------------------------------------------------------------------------
+
+Whenever it is possible, static masking is done with an UPDATE, otherwise
+a TRUNCATE/INSERT approach is used.
+
+* The UPDATE method is slower but safer.
+* The TRUNCATE/INSERT method is faster but may fail when a table has a foreign
+  key
+
+In some situations, you may want to force the TRUNCATE/INSERT method. You can
+do it at the per-database / per-user levels:
+
+```sql
+ALTER DATABASE foo SET anon.static_masking_force_truncate = TRUE;
+
+ALTER ROLE daniel SET anon.static_masking_force_truncate = TRUE;
+```
+
+or for a givent table:
+
+
+```sql
+SECURITY LABEL FOR anon ON TABLE public.bar
+  IS "WITH ( anon.static_masking_force_truncate = TRUE )";
+```
+
 
 Shuffling
 ------------------------------------------------------------------------------

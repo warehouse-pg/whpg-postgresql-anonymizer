@@ -234,8 +234,6 @@ fn relabel_schema(label: &str) {
     error::invalid_label_for("a schema", label, None).ereport();
 }
 
-/// relabel_table is **almost** equivalent to relabel_database
-///
 pub fn relabel_table(label: &str) {
     let mut detail: Option<String> = None;
     if re::capture_tablesample(label).is_some() {
@@ -253,6 +251,11 @@ pub fn relabel_table(label: &str) {
         }
         detail = Some(check_when.unwrap_err());
     }
+
+    if re::capture_force_truncate(label).is_some() {
+        return;
+    }
+
     error::invalid_label_for("a table", label, detail).ereport();
 }
 

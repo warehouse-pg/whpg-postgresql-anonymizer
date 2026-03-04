@@ -31,6 +31,8 @@ pub static ANON_STATIC_MASKING: GucSetting<bool> = GucSetting::<bool>::new(true)
 
 pub static ANON_MAX_BG_WORKERS: GucSetting<i32> = GucSetting::<i32>::new(4);
 
+pub static ANON_STATIC_MASKING_FORCE_TRUNCATE: GucSetting<bool> = GucSetting::<bool>::new(false);
+
 // The GUC vars below are not used in the Rust code
 // but they are used in the plpgsql code
 
@@ -110,6 +112,15 @@ pub fn register_gucs() {
         c"Static Masking engine",
         c"",
         &ANON_STATIC_MASKING,
+        GucContext::Suset,
+        GucFlags::default(),
+    );
+
+    GucRegistry::define_bool_guc(
+        c"anon.static_masking_force_truncate",
+        c"Use the TRUNCATE/INSERT method for static masking, instead of UPDATE",
+        c"",
+        &ANON_STATIC_MASKING_FORCE_TRUNCATE,
         GucContext::Suset,
         GucFlags::default(),
     );

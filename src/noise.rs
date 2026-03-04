@@ -43,8 +43,12 @@ pub fn noisy_gps_coordinates(
         longitude -= 360.0;
     }
 
+    // This rounding method has problems with big and tiny numbers. For GPS
+    // coordinates, it shouldn't matter since it's clamped between (-180° and
+    // 180°) and GPS don't have infinite precision. It also has lots of rounding
+    // errors but we don't care since we're adding noise.
     pgrx::pg_sys::Point {
-        x: latitude,
-        y: longitude,
+        x: (latitude * 1e6).round() / 1e6,
+        y: (longitude * 1e6).round() / 1e6,
     }
 }

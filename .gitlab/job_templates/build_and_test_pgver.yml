@@ -15,7 +15,7 @@ spec:
         (e.g. `pg13`, pg16`, etc.).
     pgrx_image_tag:
       type: string
-      default: pgrx-0.16.0
+      default: pgrx-0.17.0
       description: |
         Version of docker image used to build and test the extension
 

@@ -34,12 +34,18 @@ impl Table {
     ///
     /// ## Sampling
     ///
-    pub fn get_ratio(relid: pg_sys::Oid, policy: &str) -> Option<String> {
+    pub fn get_tablesample(relid: pg_sys::Oid, policy: &str) -> Option<String> {
         use crate::rule::database::Database;
-        Self::get_table_ratio(relid, policy).or(Database::get_current_database_ratio(policy))
+        Self::get_table_tablesample(relid, policy)
+            .or(Database::get_current_database_tablesample(policy))
     }
 
-    fn get_table_ratio(relid: pg_sys::Oid, policy: &str) -> Option<String> {
+    pub fn get_tablesample_ratio(relid: pg_sys::Oid, policy: &str) -> Option<u16> {
+        let tbs = Self::get_tablesample(relid, policy)?;
+        re::capture_tablesample_ratio(&tbs)
+    }
+
+    fn get_table_tablesample(relid: pg_sys::Oid, policy: &str) -> Option<String> {
         let rule_on_table = Self::from_seclabel(relid, policy).ok()?;
         re::capture_tablesample(&rule_on_table.0.seclabel).map(|s| s.to_string())
         // Convert &str to String
@@ -106,30 +112,30 @@ mod tests {
     }
 
     #[pg_test]
-    fn test_get_table_ratio() {
+    fn test_get_table_tablesample() {
         let relid = fixture::create_table_person();
         assert_eq!(
             Some("BERNOULLI(10)".into()),
-            Table::get_table_ratio(relid, ANON)
+            Table::get_table_tablesample(relid, ANON)
         );
     }
 
     #[pg_test]
-    fn test_get_table_ratio_no_policy() {
+    fn test_get_table_tablesample_no_policy() {
         let relid = fixture::create_table_person();
-        assert!(Table::get_table_ratio(relid, "does_not_exist").is_none());
-        assert!(Table::get_table_ratio(relid, "").is_none());
+        assert!(Table::get_table_tablesample(relid, "does_not_exist").is_none());
+        assert!(Table::get_table_tablesample(relid, "").is_none());
     }
 
     #[pg_test]
-    fn test_get_table_ratio_invalid_oid() {
+    fn test_get_table_tablesample_invalid_oid() {
         let invalid = pg_sys::InvalidOid;
-        assert!(Table::get_table_ratio(invalid, ANON).is_none());
+        assert!(Table::get_table_tablesample(invalid, ANON).is_none());
     }
 
     #[pg_test]
-    fn test_get_table_ratio_none() {
+    fn test_get_table_tablesample_none() {
         let relid = fixture::create_table_location();
-        assert!(Table::get_table_ratio(relid, ANON).is_none());
+        assert!(Table::get_table_tablesample(relid, ANON).is_none());
     }
 }

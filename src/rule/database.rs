@@ -21,7 +21,7 @@ impl Database {
         )?))
     }
 
-    pub fn get_current_database_ratio(policy: &str) -> Option<String> {
+    pub fn get_current_database_tablesample(policy: &str) -> Option<String> {
         let current_db_id = unsafe { pg_sys::MyDatabaseId };
         let rule_on_db = Self::from_seclabel(current_db_id, policy).ok()?;
         re::capture_tablesample(&rule_on_db.0.seclabel).map(|s| s.to_string())
@@ -44,17 +44,17 @@ mod tests {
     static ANON: &str = label_providers::ANON_DEFAULT_MASKING_POLICY;
 
     #[pg_test]
-    fn test_get_current_database_ratio() {
+    fn test_get_current_database_tablesample() {
         let db_name_ptr = unsafe { pg_sys::get_database_name(pg_sys::MyDatabaseId) };
         let db_name_cstr = unsafe { CStr::from_ptr(db_name_ptr) };
-        assert!(Database::get_current_database_ratio(ANON).is_none());
+        assert!(Database::get_current_database_tablesample(ANON).is_none());
 
         fixture::declare_sampling_for_database(db_name_cstr.to_str().unwrap().to_string());
-        assert!(Database::get_current_database_ratio(ANON).is_some());
+        assert!(Database::get_current_database_tablesample(ANON).is_some());
     }
 
     #[pg_test]
-    fn test_get_current_database_ratio_none() {
-        assert!(Database::get_current_database_ratio(ANON).is_none());
+    fn test_get_current_database_tablesample_none() {
+        assert!(Database::get_current_database_tablesample(ANON).is_none());
     }
 }

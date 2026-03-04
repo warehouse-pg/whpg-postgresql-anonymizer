@@ -79,6 +79,16 @@ dataset will remain meaningful.
   coordinates located in a radius (default `10.0`) around a point. The radius can
   be expressed in meters (default) or miles.
 
+  ```sql
+  CREATE TABLE customer( .... , gps_location geometry(Point, 4326));
+
+  SECURITY LABEL FOR anon ON COLUMN customer.gps_location
+  IS 'MASKED WITH FUNCTION ST_SetSRID(
+        noisy_gps_coordinates(gps_location::point, 10.0, true)::geometry,
+        4326
+  )';
+  ```
+
 **WARNING** : The `noise()` masking functions are vulnerable to a form of
 repeat attack, especially with [Dynamic Masking]. A masked user can guess
 an original value by requesting its masked value multiple times and then simply

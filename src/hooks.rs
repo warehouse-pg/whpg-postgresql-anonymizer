@@ -25,8 +25,10 @@ pub unsafe fn register_hooks() {
     // the masking rules available
     //
     static mut PREV_POST_PARSE_ANALYZE_HOOK: pg_sys::post_parse_analyze_hook_type = None;
-    PREV_POST_PARSE_ANALYZE_HOOK = pg_sys::post_parse_analyze_hook;
-    pg_sys::post_parse_analyze_hook = Some(post_parse_analyze_hook);
+    unsafe {
+        PREV_POST_PARSE_ANALYZE_HOOK = pg_sys::post_parse_analyze_hook;
+        pg_sys::post_parse_analyze_hook = Some(post_parse_analyze_hook);
+    }
 
     #[pg_guard]
     unsafe extern "C-unwind" fn post_parse_analyze_hook(
@@ -34,9 +36,11 @@ pub unsafe fn register_hooks() {
         query: *mut pg_sys::Query,
         jumble_state: *mut pg_sys::JumbleState,
     ) {
-        pa_rewrite_select(&PgBox::from_pg(query));
-        if let Some(prev_hook) = PREV_POST_PARSE_ANALYZE_HOOK {
-            pg_guard_ffi_boundary(|| prev_hook(parse_state, query, jumble_state));
+        unsafe {
+            pa_rewrite_select(&PgBox::from_pg(query));
+            if let Some(prev_hook) = PREV_POST_PARSE_ANALYZE_HOOK {
+                pg_guard_ffi_boundary(|| prev_hook(parse_state, query, jumble_state));
+            }
         }
     }
 
@@ -50,8 +54,10 @@ pub unsafe fn register_hooks() {
     // pg_dump
     //
     static mut PREV_PROCESS_UTILITY_HOOK: pg_sys::ProcessUtility_hook_type = None;
-    PREV_PROCESS_UTILITY_HOOK = pg_sys::ProcessUtility_hook;
-    pg_sys::ProcessUtility_hook = Some(process_utility_hook);
+    unsafe {
+        PREV_PROCESS_UTILITY_HOOK = pg_sys::ProcessUtility_hook;
+        pg_sys::ProcessUtility_hook = Some(process_utility_hook);
+    }
 
     #[allow(clippy::too_many_arguments)]
     #[pg_guard]
@@ -65,10 +71,23 @@ pub unsafe fn register_hooks() {
         dest: *mut pg_sys::DestReceiver,
         completion_tag: *mut pg_sys::QueryCompletion,
     ) {
-        pa_rewrite_utility(&PgBox::from_pg(pstmt));
-        if let Some(prev_hook) = PREV_PROCESS_UTILITY_HOOK {
-            pg_guard_ffi_boundary(|| {
-                prev_hook(
+        unsafe {
+            pa_rewrite_utility(&PgBox::from_pg(pstmt));
+            if let Some(prev_hook) = PREV_PROCESS_UTILITY_HOOK {
+                pg_guard_ffi_boundary(|| {
+                    prev_hook(
+                        pstmt,
+                        query_string,
+                        read_only_tree,
+                        context,
+                        params,
+                        query_env,
+                        dest,
+                        completion_tag,
+                    )
+                });
+            } else {
+                pg_sys::standard_ProcessUtility(
                     pstmt,
                     query_string,
                     read_only_tree,
@@ -78,18 +97,7 @@ pub unsafe fn register_hooks() {
                     dest,
                     completion_tag,
                 )
-            });
-        } else {
-            pg_sys::standard_ProcessUtility(
-                pstmt,
-                query_string,
-                read_only_tree,
-                context,
-                params,
-                query_env,
-                dest,
-                completion_tag,
-            )
+            }
         }
     }
 }

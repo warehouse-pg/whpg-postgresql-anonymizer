@@ -218,14 +218,12 @@ pub fn create_table_with_defaults() -> pg_sys::Oid {
             )
             .unwrap();
 
-        let relid = client
+        client
             .select("SELECT 'test_defaults'::REGCLASS::OID", None, &[])
             .unwrap()
             .first()
             .get_one::<pg_sys::Oid>()
-            .unwrap();
-
-        relid
+            .unwrap()
     })
     .unwrap()
 }

@@ -6,11 +6,11 @@ use crate::guc;
 use crate::log;
 use crate::masking;
 use crate::utils;
+use pgrx::PgRelation;
 use pgrx::bgworkers::*;
 use pgrx::prelude::*;
-use pgrx::PgRelation;
-use std::ffi::c_char;
 use std::ffi::CString;
+use std::ffi::c_char;
 
 /// Return the SQL assignment which will mask the data in a column
 /// or null when no masking rule was found
@@ -234,7 +234,7 @@ pub fn get_masked_table_oids() -> Result<Vec<pg_sys::Oid>, spi::Error> {
 // For all in each list, it executes a transaction using BackgroundWorker::transaction.
 // The pid is used to signal its ending to the main caller process.
 #[pg_guard]
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C-unwind" fn bgw_anon(pid: pg_sys::Datum) {
     let _pid = unsafe { i32::from_polymorphic_datum(pid, false, pg_sys::INT4OID) }
         .expect("This argument was set at worker invocation");

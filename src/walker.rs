@@ -15,8 +15,8 @@ use crate::log;
 use crate::masking;
 use crate::utils;
 use pgrx::*;
-use std::ffi::c_char;
 use std::ffi::CString;
+use std::ffi::c_char;
 
 ///
 /// TreeWalker is the context object that will passed along at each stage
@@ -50,12 +50,14 @@ impl TreeWalker {
 
         log::debug1!("query= {:#?}", query);
 
-        pg_sys::query_tree_walker(
-            query.as_ptr(),
-            Some(has_restricted_function_walker),
-            self as *mut TreeWalker as void_mut_ptr,
-            pg_sys::QTW_EXAMINE_RTES as i32,
-        )
+        unsafe {
+            pg_sys::query_tree_walker(
+                query.as_ptr(),
+                Some(has_restricted_function_walker),
+                self as *mut TreeWalker as void_mut_ptr,
+                pg_sys::QTW_EXAMINE_RTES as i32,
+            )
+        }
     }
     pub unsafe fn is_untrusted(&mut self, node: &PgBox<pg_sys::Node>) -> bool {
         // Calling raw_expression_tree_walker() directly here would skip the
@@ -68,12 +70,14 @@ impl TreeWalker {
         if query.is_null() {
             return false;
         }
-        pg_sys::query_tree_walker(
-            query.as_ptr(),
-            Some(rewrite_walker),
-            self as *mut TreeWalker as void_mut_ptr,
-            pg_sys::QTW_EXAMINE_RTES as i32,
-        )
+        unsafe {
+            pg_sys::query_tree_walker(
+                query.as_ptr(),
+                Some(rewrite_walker),
+                self as *mut TreeWalker as void_mut_ptr,
+                pg_sys::QTW_EXAMINE_RTES as i32,
+            )
+        }
     }
 }
 
@@ -91,29 +95,31 @@ unsafe extern "C-unwind" fn has_restricted_function_walker(
         return false;
     }
 
-    if is_a(node, pg_sys::NodeTag::T_FuncExpr) {
-        let funcexpr = PgBox::from_pg(node as *mut pg_sys::FuncExpr);
+    if unsafe { is_a(node, pg_sys::NodeTag::T_FuncExpr) } {
+        let funcexpr = unsafe { PgBox::from_pg(node as *mut pg_sys::FuncExpr) };
         if Function::is_restricted_function(
             funcexpr.funcid,
             label_providers::ANON_DEFAULT_MASKING_POLICY,
         ) {
             return true;
         }
-    } else if is_a(node, pg_sys::NodeTag::T_CommonTableExpr) {
-        let cte = PgBox::from_pg(node as *mut pg_sys::CommonTableExpr);
+    } else if unsafe { is_a(node, pg_sys::NodeTag::T_CommonTableExpr) } {
+        let cte = unsafe { PgBox::from_pg(node as *mut pg_sys::CommonTableExpr) };
 
         if cte.ctequery.is_null() {
             return false;
         }
 
-        return pg_sys::query_tree_walker(
-            cte.ctequery as *mut pg_sys::Query,
-            Some(has_restricted_function_walker),
-            context_ptr,
-            pg_sys::QTW_EXAMINE_RTES as i32,
-        );
-    } else if is_a(node, pg_sys::NodeTag::T_RangeTblEntry) {
-        let rte = PgBox::from_pg(node as *mut pg_sys::RangeTblEntry);
+        return unsafe {
+            pg_sys::query_tree_walker(
+                cte.ctequery as *mut pg_sys::Query,
+                Some(has_restricted_function_walker),
+                context_ptr,
+                pg_sys::QTW_EXAMINE_RTES as i32,
+            )
+        };
+    } else if unsafe { is_a(node, pg_sys::NodeTag::T_RangeTblEntry) } {
+        let rte = unsafe { PgBox::from_pg(node as *mut pg_sys::RangeTblEntry) };
 
         if rte.relid != 0.into() {
             return false;
@@ -123,15 +129,19 @@ unsafe extern "C-unwind" fn has_restricted_function_walker(
             return false;
         }
 
-        return pg_sys::query_tree_walker(
-            rte.subquery,
-            Some(has_restricted_function_walker),
-            context_ptr,
-            pg_sys::QTW_EXAMINE_RTES as i32,
-        );
+        return unsafe {
+            pg_sys::query_tree_walker(
+                rte.subquery,
+                Some(has_restricted_function_walker),
+                context_ptr,
+                pg_sys::QTW_EXAMINE_RTES as i32,
+            )
+        };
     }
 
-    pg_sys::expression_tree_walker(node, Some(has_restricted_function_walker), context_ptr)
+    unsafe {
+        pg_sys::expression_tree_walker(node, Some(has_restricted_function_walker), context_ptr)
+    }
 }
 
 /// Recurvive walk through a Raw Expression ( a FuncCall ) and check that all
@@ -202,12 +212,12 @@ unsafe extern "C-unwind" fn rewrite_walker(
         return false;
     }
 
-    let context = PgBox::<TreeWalker>::from_pg(context_ptr as *mut TreeWalker);
+    let context = unsafe { PgBox::<TreeWalker>::from_pg(context_ptr as *mut TreeWalker) };
     let policy = context.policy.clone();
 
-    if is_a(node, pg_sys::NodeTag::T_RangeTblEntry) {
+    if unsafe { is_a(node, pg_sys::NodeTag::T_RangeTblEntry) } {
         // The node is a Range Table Entry
-        let mut rte = PgBox::from_pg(node as *mut pg_sys::RangeTblEntry);
+        let mut rte = unsafe { PgBox::from_pg(node as *mut pg_sys::RangeTblEntry) };
         log::debug1!("rte= {:?}", rte);
 
         // We do not mask catalog relations
@@ -294,10 +304,10 @@ unsafe extern "C-unwind" fn rewrite_walker(
             }
         }
 
-        let target_list = PgList::<pg_sys::TargetEntry>::from_pg(msq_query.targetList);
+        let target_list = unsafe { PgList::<pg_sys::TargetEntry>::from_pg(msq_query.targetList) };
 
         for (i, target_ptr) in target_list.iter_ptr().enumerate() {
-            let mut target = PgBox::<pg_sys::TargetEntry>::from_pg(target_ptr);
+            let mut target = unsafe { PgBox::<pg_sys::TargetEntry>::from_pg(target_ptr) };
             target.resno = original_attnums[i];
             target.into_pg();
         }
@@ -321,8 +331,8 @@ unsafe extern "C-unwind" fn rewrite_walker(
         rte.into_pg();
 
         return false;
-    } else if is_a(node, pg_sys::NodeTag::T_Query) {
-        let query = PgBox::from_pg(node as *mut pg_sys::Query);
+    } else if unsafe { is_a(node, pg_sys::NodeTag::T_Query) } {
+        let query = unsafe { PgBox::from_pg(node as *mut pg_sys::Query) };
 
         // The query is a masking subquery
         // we don't need to apply the masks on it !
@@ -330,24 +340,26 @@ unsafe extern "C-unwind" fn rewrite_walker(
             return false;
         }
         // Continue parsing the tree
-        return pg_sys::query_tree_walker(
-            node as *mut pg_sys::Query,
-            Some(rewrite_walker),
-            context_ptr,
-            pg_sys::QTW_EXAMINE_RTES as i32,
-        );
-    } else if is_a(node, pg_sys::NodeTag::T_InsertStmt)
-        || is_a(node, pg_sys::NodeTag::T_DeleteStmt)
-        || is_a(node, pg_sys::NodeTag::T_UpdateStmt)
-        || is_a(node, pg_sys::NodeTag::T_TruncateStmt)
-        || is_a(node, pg_sys::NodeTag::T_CreateStmt)
-        || is_a(node, pg_sys::NodeTag::T_DropStmt)
-        || is_a(node, pg_sys::NodeTag::T_SecLabelStmt)
+        return unsafe {
+            pg_sys::query_tree_walker(
+                node as *mut pg_sys::Query,
+                Some(rewrite_walker),
+                context_ptr,
+                pg_sys::QTW_EXAMINE_RTES as i32,
+            )
+        };
+    } else if unsafe { is_a(node, pg_sys::NodeTag::T_InsertStmt) }
+        || unsafe { is_a(node, pg_sys::NodeTag::T_DeleteStmt) }
+        || unsafe { is_a(node, pg_sys::NodeTag::T_UpdateStmt) }
+        || unsafe { is_a(node, pg_sys::NodeTag::T_TruncateStmt) }
+        || unsafe { is_a(node, pg_sys::NodeTag::T_CreateStmt) }
+        || unsafe { is_a(node, pg_sys::NodeTag::T_DropStmt) }
+        || unsafe { is_a(node, pg_sys::NodeTag::T_SecLabelStmt) }
     {
         error::insufficient_privilege("role is masked".to_string()).ereport();
     }
 
-    pg_sys::expression_tree_walker(node, Some(rewrite_walker), context_ptr)
+    unsafe { pg_sys::expression_tree_walker(node, Some(rewrite_walker), context_ptr) }
 }
 
 #[cfg(any(test, feature = "pg_test"))]

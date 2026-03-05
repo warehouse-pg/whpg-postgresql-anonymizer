@@ -59,7 +59,7 @@ pub unsafe fn strVal(v: SchemaValue) -> *const c_char {
 #[allow(non_snake_case)]
 #[cfg(feature = "pg14")]
 pub unsafe fn strVal(v: SchemaValue) -> *const c_char {
-    v.val.str_
+    unsafe { v.val.str_ }
 }
 
 ///
@@ -83,13 +83,15 @@ pub unsafe fn parse_analyze_varparams(
     arg_numParams: *mut i32,
     arg_queryEnv: *mut pg_sys::QueryEnvironment,
 ) -> *mut pg_sys::Query {
-    pg_sys::parse_analyze_varparams(
-        arg_parseTree,
-        arg_sourceText,
-        arg_paramTypes,
-        arg_numParams,
-        arg_queryEnv,
-    )
+    unsafe {
+        pg_sys::parse_analyze_varparams(
+            arg_parseTree,
+            arg_sourceText,
+            arg_paramTypes,
+            arg_numParams,
+            arg_queryEnv,
+        )
+    }
 }
 
 #[allow(non_snake_case)]
@@ -101,11 +103,13 @@ pub unsafe fn parse_analyze_varparams(
     arg_numParams: *mut i32,
     arg_queryEnv: *mut pg_sys::QueryEnvironment,
 ) -> *mut pg_sys::Query {
-    pg_sys::parse_analyze(
-        arg_parseTree,
-        arg_sourceText,
-        *arg_paramTypes,
-        *arg_numParams,
-        arg_queryEnv,
-    )
+    unsafe {
+        pg_sys::parse_analyze(
+            arg_parseTree,
+            arg_sourceText,
+            *arg_paramTypes,
+            *arg_numParams,
+            arg_queryEnv,
+        )
+    }
 }

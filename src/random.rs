@@ -1,11 +1,11 @@
+use fake::Fake;
 use fake::faker::chrono::raw::*;
 use fake::faker::number::raw::*;
 use fake::locales::EN;
-use fake::Fake;
 
+use pgrx::Range;
 #[allow(unused_imports)]
 use pgrx::prelude::*;
-use pgrx::Range;
 use rand::Rng;
 use std::str::FromStr;
 
@@ -174,7 +174,7 @@ pub fn random_gps_coordinates() -> pgrx::pg_sys::Point {
     // This rounding method has problems with big and tiny numbers. For GPS
     // coordinates, it shouldn't matter since it's clamped between (-180° and
     // 180°) and GPS don't have infinite precision. It also has lots of rounding
-    // errors but we don't care since we're adding noise.
+    // errors but we don't care since we're creating random points.
     let x = (rand::thread_rng().gen_range(-90.0..90.0) * 1e6_f64).round() / 1e6;
     let y = (rand::thread_rng().gen_range(-180.00..180.0) * 1e6_f64).round() / 1e6;
     pgrx::pg_sys::Point { x, y }

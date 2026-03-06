@@ -77,7 +77,7 @@ dataset will remain meaningful.
 
 * `anon.noisy_gps_coordinates(origin, radius, is_metric)` returns GPS
   coordinates located in a radius (default `10.0`) around a point. The radius can
-  be expressed in meters (default) or miles.
+  be expressed in kimometers (default) or miles.
 
   ```sql
   CREATE TABLE customer( .... , gps_location geometry(Point, 4326));

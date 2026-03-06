@@ -75,6 +75,20 @@ dataset will remain meaningful.
   timestamp, or a time. If interval = '2 days', the return value will be the
   original value randomly shifted by +/- 2 days
 
+* `anon.noisy_gps_coordinates(origin, radius, is_metric)` returns GPS
+  coordinates located in a radius (default `10.0`) around a point. The radius can
+  be expressed in kimometers (default) or miles.
+
+  ```sql
+  CREATE TABLE customer( .... , gps_location geometry(Point, 4326));
+
+  SECURITY LABEL FOR anon ON COLUMN customer.gps_location
+  IS 'MASKED WITH FUNCTION ST_SetSRID(
+        noisy_gps_coordinates(gps_location::point, 10.0, true)::geometry,
+        4326
+  )';
+  ```
+
 **WARNING** : The `noise()` masking functions are vulnerable to a form of
 repeat attack, especially with [Dynamic Masking]. A masked user can guess
 an original value by requesting its masked value multiple times and then simply
@@ -103,6 +117,7 @@ data :
 * `anon.random_zip()` returns a 5-digit code
 * `anon.random_phone(p)` returns a 8-digit phone with `p` as a prefix
 * `anon.random_hash(seed)` returns a hash of a random string for a given seed
+* `anon.random_gps_coordinates()` returns random GPS coordinates
 
 ### Random between
 

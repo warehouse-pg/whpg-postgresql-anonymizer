@@ -15,6 +15,7 @@ mod label_providers;
 mod log;
 mod macros;
 mod masking;
+mod noise;
 mod random;
 pub mod re;
 mod replica_masking;
@@ -68,6 +69,7 @@ mod anon {
     //------------------------------------------------------------------------
     use crate::dummy;
     use crate::impexp;
+    use crate::noise;
     use fake::Fake;
     use fake::locales::*;
 
@@ -300,6 +302,22 @@ mod anon {
     #[pg_extern(parallel_restricted)]
     pub fn random_string(r: Range<i32>) -> Option<String> {
         random::string(r)
+    }
+
+    // GPS coordinates
+
+    #[pg_extern()]
+    pub fn noisy_gps_coordinates(
+        origin: pgrx::pg_sys::Point,
+        radius: default!(f64, "10.0"),
+        is_metric: default!(bool, "true"),
+    ) -> pgrx::pg_sys::Point {
+        noise::noisy_gps_coordinates(origin, radius, is_metric)
+    }
+
+    #[pg_extern()]
+    pub fn random_gps_coordinates() -> pgrx::pg_sys::Point {
+        random::random_gps_coordinates()
     }
 
     //------------------------------------------------------------------------

@@ -181,6 +181,19 @@ pub fn random_gps_coordinates() -> pgrx::pg_sys::Point {
 }
 
 //----------------------------------------------------------------------------
+// Points
+//----------------------------------------------------------------------------
+
+pub fn random_point_in_box(rect: pgrx::pg_sys::BOX) -> pgrx::pg_sys::Point {
+    // Any two opposite corners can be supplied on input of a box, but the values
+    // will be reordered by PostgreSQL as needed to store the upper right and lower
+    // left corners, in that order.
+    let x = rand::thread_rng().gen_range(rect.low.x..rect.high.x);
+    let y = rand::thread_rng().gen_range(rect.low.y..rect.high.y);
+    pgrx::pg_sys::Point { x, y }
+}
+
+//----------------------------------------------------------------------------
 // Tests
 //----------------------------------------------------------------------------
 

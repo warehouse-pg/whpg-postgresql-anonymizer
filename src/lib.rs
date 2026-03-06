@@ -320,6 +320,13 @@ mod anon {
         random::random_gps_coordinates()
     }
 
+    // Points
+
+    #[pg_extern]
+    pub fn random_point_in_box(rect: pgrx::pg_sys::BOX) -> pgrx::pg_sys::Point {
+        random::random_point_in_box(rect)
+    }
+
     //------------------------------------------------------------------------
     // Masking engine
     //------------------------------------------------------------------------

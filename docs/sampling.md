@@ -4,7 +4,7 @@ Sampling
 Principle
 -------------------------------------------------------------------------------
 
-The GDPR introduces the concept of "[data minimisation]" which means that the
+The GDPR introduces the concept of "[data minimization]" which means that the
 collection of personal information must be limited to what is directly relevant
 and necessary to accomplish a specified purpose.
 
@@ -22,8 +22,8 @@ be way faster.
 
 With PostgreSQL Anonymizer, you can use 2 different sampling methods :
 
-* [Sampling with TABLESAMPLE](#sampling_with_tablesample)
-* [Sampling with RLS Policies](#sampling_with_rls_policies)
+* [Sampling with TABLESAMPLE](#sampling-with-tablesample)
+* [Sampling with RLS Policies](#sampling-with-rls-policies)
 
 You can also [Truncate Tables for the masked users] !
 
@@ -146,7 +146,7 @@ the best one.
 Truncate Tables for the masked users
 -------------------------------------------------------------------------------
 
-In certain situations, you can also erase complety a table instead of just
+In certain situations, you can also erase completely a table instead of just
 masking some of the columns.
 
 For instance, let's say that masked users should not see anything in the

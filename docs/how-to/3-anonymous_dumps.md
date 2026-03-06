@@ -1,10 +1,12 @@
-# 3- Anonymous Dumps
+3- Anonymous Dumps
+==================
 
 > In many situation, what we want is simply to export the anonymized
 > data into another database (for testing or to produce statistics).
 > This is what **pg_dump_anon** does!
 
-## The Story
+The Story
+---------
 
 Paul has a website and a comment section where customers can express
 their views.
@@ -14,16 +16,19 @@ agency asked for a SQL export (dump) of the current website database.
 Paul wants to \"clean\" the database export and remove any personal
 information contained in the comment section.
 
-## How it works
+How it works
+------------
 
-![](img/anon_dump.png)
+![Anon Dump image](img/anon_dump.png)
 
-## Learning Objective
+Learning Objective
+------------------
 
--   Extract the anonymized data from the database
--   Write a custom masking function to handle a JSON field.
+- Extract the anonymized data from the database
+- Write a custom masking function to handle a JSON field.
 
-## Load the data
+Load the data
+-------------
 
 ``` run-postgres
 DROP TABLE IF EXISTS website_comment CASCADE;
@@ -46,7 +51,7 @@ COPY website_comment
 FROM '/tmp/website_comment.tsv'
 ```
 
----
+------------------------------------------------------------------------
 
 ``` run-postgres
 SELECT
@@ -56,7 +61,8 @@ FROM website_comment
 ORDER BY id ASC
 ```
 
-## Activate the extension
+Activate the extension
+----------------------
 
 ``` run-postgres
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
@@ -64,7 +70,8 @@ SELECT anon.init();
 SELECT setseed(0);
 ```
 
-## Masking a JSON column
+Masking a JSON column
+---------------------
 
 The \"comment\" field is filled with personal information and the fact
 the field does not have a standard schema makes our tasks harder.
@@ -153,7 +160,8 @@ export PGUSER=paul
 pg_dump_anon boutique --table=website_comment > /tmp/dump.sql
 ```
 
-## Exercises
+Exercises
+---------
 
 ### E301 - Dump the anonymized data into a new database
 
@@ -171,14 +179,15 @@ the fact that some values appear multiple times.
 Replace the `remove_content` function with a better one called
 `clean_comment` that will:
 
--   Remove the content key
--   Replace the \"name\" value with a fake last name
--   Replace the \"ip_address\" value with its MD5 signature
--   Nullify the \"email\" key
+- Remove the content key
+- Replace the \"name\" value with a fake last name
+- Replace the \"ip_address\" value with its MD5 signature
+- Nullify the \"email\" key
 
 > HINT: Look at the `jsonb_set()` and `jsonb_build_object()` functions
 
-## Solutions
+Solutions
+---------
 
 ### S301
 

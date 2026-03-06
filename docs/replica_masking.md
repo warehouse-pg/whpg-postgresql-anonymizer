@@ -175,7 +175,8 @@ database, which means:
 * The superuser of the subscriber instance and the owner of the subscriber
   database can disable Replica Masking at anytime. They can both access the
   original, just like the superuser and the owner of the publisher database.
-  Therefore, a third role should be created on the subscriber database to provide
+  Therefore, a third role should be created on the subscriber database to
+  provide
   unprivileged and read-only access to the data.
 
 * The replication role is also able to access the original data at any time.

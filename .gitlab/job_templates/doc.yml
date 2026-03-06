@@ -16,10 +16,10 @@ variables:
 ##
 "lint-markdown":
   stage: lint
-  image: ruby:alpine
+  image: dalibo/buildpack-rust:trixie
   script:
-    - gem install mdl
-    - mdl docs/*.md *.md
+    - uvx rumdl check docs/*.md *.md
+    - uvx prek run
 
 ##
 ## T E S T
@@ -48,4 +48,3 @@ demo:
     paths:
       - demo/*.out
     expire_in: 1 day
-

@@ -71,9 +71,7 @@ __NOTES:__
 Anonymizing an SQL file
 -----------------------------------------------------------------------------
 
-![](images/anon-Files.drawio.png)
-
-[Install with docker]: INSTALL.md#install-with-docker
+![Anon Files image](images/anon-Files.drawio.png)
 
 > In previous versions of the documentation, this method was also called
 > « anonymizing black box ».
@@ -86,13 +84,13 @@ to that `/dump.sh` script and it will return an anonymized dump.
 
 Here's an example in 4 steps:
 
-_Step 1:_  Dump your original data (for instance `dump.sql`)
+_Step 1:_ Dump your original data (for instance `dump.sql`)
 
 ```console
 pg_dump --format=plain [...] my_db > dump.sql
 ```
 
-Note this method only works with plain sql format (`-Fp`). You **cannot**
+Note this method only works with plain sql format (`-Fp`). You __cannot__
 use the custom format (`-Fc`) and the directory format (`-Fd`) here.
 
 If you want to maintain the owners and grants, you need export them with
@@ -102,7 +100,7 @@ If you want to maintain the owners and grants, you need export them with
 (pg_dumpall -Fp [...] --roles-only && pg_dump -Fp [...] my_db ) > dump.sql
 ```
 
-_Step 2:_  Write your masking rules in a separate file (for instance `rules.sql`)
+_Step 2:_ Write your masking rules in a separate file (for instance `rules.sql`)
 
 ```sql
 RESET search_path;
@@ -113,7 +111,7 @@ SECURITY LABEL FOR anon ON COLUMN people.lastname
 -- etc.
 ```
 
-_Step 3:_  Pass the dump and the rules through the docker image and receive an
+_Step 3:_ Pass the dump and the rules through the docker image and receive an
 anonymized dump !
 
 ```console
@@ -193,7 +191,7 @@ a secret value (`anon.shift`) to pseudonymize the primary key. The secret value
 can be initialized randomly with `anon.set_shift()` or defined with
 `anon.set_shift(INT)`.
 
-**WARNING**: Remember that [Pseudonymization is not Anonymization] !
+__WARNING__: Remember that [Pseudonymization is not Anonymization] !
 
 [Pseudonymization is not Anonymization]: https://postgresql-anonymizer.readthedocs.io/en/stable/masking_functions/#pseudonymization
 
@@ -203,4 +201,4 @@ DEPRECATED : pg_dump_anon.sh and pg_dump_anon
 
 In version 0.x, the anonymous dumps were done with a shell script named
 `pg_dump_anon.sh`. In version 1.x it was done with a golang script named
-`pg_dump_anon`. **Both commands are now deprecated.**
+`pg_dump_anon`. __Both commands are now deprecated.__

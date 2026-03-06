@@ -102,7 +102,3 @@ Simply remove the security label like this:
 ```sql
 SECURITY LABEL FOR anon ON ROLE bob IS NULL;
 ```
-
-
-[Transparent Dynamic Masking]: dynamic_masking.md
-

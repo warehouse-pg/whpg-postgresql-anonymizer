@@ -1,4 +1,5 @@
-# 4 - Generalization
+4 - Generalization
+==================
 
 > The main idea of generalization is to \"blur\" the original data. For
 > example, instead of saying \"Mister X was born on July 25, 1989\", we
@@ -6,7 +7,8 @@
 > true, but it is less precise and it can\'t be used to reidentify the
 > subject.
 
-## The Story
+The Story
+---------
 
 Paul hired dozens of employees over the years. He kept a record of their
 hair color, size and medical condition.
@@ -14,18 +16,21 @@ hair color, size and medical condition.
 Paul wants to extract weird stats from these details. He provides
 generalized views to Pierre.
 
-## How it works
+How it works
+------------
 
-![](./img/anon_generalized.png)
+![Anon Generalized image](./img/anon_generalized.png)
 
-## Learning Objective
+Learning Objective
+------------------
 
 In this section, we will learn:
 
--   The difference between masking and generalization
--   The concept of \"K-anonymity\"
+- The difference between masking and generalization
+- The concept of \"K-anonymity\"
 
-## The \"employee\" table
+The \"employee\" table
+----------------------
 
 
 ``` { .run-postgres parse_query=False }
@@ -75,7 +80,8 @@ FROM employee
 LIMIT 3;
 ```
 
-## Data suppression
+Data suppression
+----------------
 
 Paul wants to find if there\'s a correlation between asthma and the eyes
 color.
@@ -108,7 +114,8 @@ GROUP BY eyes;
 
 Pierre just proved that asthma is caused by green eyes.
 
-## K-Anonymity
+K-Anonymity
+-----------
 
 The \'asthma\' and \'eyes\' are considered as indirect identifiers.
 
@@ -131,7 +138,8 @@ least 2 records for a dataset.
 In other words, it means that each individual in the view cannot be
 distinguished from at least 1 (k-1) other individual.
 
-## Range and Generalization functions
+Range and Generalization functions
+----------------------------------
 
 ``` run-postgres
 DROP MATERIALIZED VIEW IF EXISTS v_staff_per_month;
@@ -181,7 +189,8 @@ individual can be identified directly by his/her first and last dates.
 
 Note that the security label provider is `k_anonymity` and not `anon`.
 
-## Exercises
+Exercises
+---------
 
 ### E401 - Simplify `v_staff_per_month` and decrease granularity
 
@@ -199,7 +208,8 @@ How many people worked for Paul for each year between 2018 and 2021?
 
 What is the k-anonymity of 'v_staff_per_month_years'?
 
-## Solutions
+Solutions
+---------
 
 ### S401
 
@@ -220,7 +230,7 @@ FROM employee;
 '[]' will include the upper bound
 :::
 
-----
+------------------------------------------------------------------------
 
 ``` run-postgres
 SELECT *

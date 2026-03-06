@@ -11,6 +11,7 @@ There are multiple ways to install the extension :
 
 * [Install on RedHat / Rocky Linux / Alma Linux]
 * [Install on Debian / Ubuntu]
+* [Install on SUSE]
 * [Install with Ansible]
 * [Install with PGXN]
 * [Install from source]
@@ -31,6 +32,7 @@ If you're having any problem, check the [Troubleshooting] section.
 
 [Install on RedHat / Rocky Linux / Alma Linux]: #install-on-redhat-rocky-linux-alma-linux
 [Install on Debian / Ubuntu]: #install-on-debian-ubuntu
+[Install on SUSE]: #install-on-suse
 [Install with Ansible]: #install-with-ansible
 [Install with PGXN]: #install-with-pgxn
 [Install from source]: #install-from-source
@@ -144,6 +146,50 @@ ALTER DATABASE foo SET session_preload_libraries = 'anon';
 
 > The setting will be applied for the next sessions,
 > i.e. **You need to reconnect to the database for the change to visible**
+
+_Step 3:_  Close your session and open a new one. Create the extension.
+
+```sql
+CREATE EXTENSION anon;
+SELECT anon.init();
+```
+
+All new connections to the database can now use the extension.
+
+Install on SUSE
+------------------------------------------------------------------------------
+
+This procedure works with the official PostgreSQL packages from the
+[Postgres Zypper Repository].
+
+[Postgres Zypper Repository]: https://zypp.postgresql.org/
+
+_Step 0:_ Download the latest version from the [PostgreSQL Anonymizer Package Registry]
+
+[PostgreSQL Anonymizer Package Registry]: https://gitlab.com/dalibo/postgresql_anonymizer/-/packages
+
+Rename the downloaded file as `postgresql_anonymizer_16.rpm`
+
+(Replace `16` with the major version of your PostgreSQL instance.)
+
+_Step 1:_ Deploy
+
+```console
+sudo zypper install postgresql_anonymizer_16.rpm
+```
+
+_Step 2:_  Load the extension.
+
+```sql
+ALTER DATABASE foo SET session_preload_libraries = 'anon';
+```
+
+(If you're already loading extensions that way, just add `anon` to the current list)
+
+> The setting will be applied for the next sessions,
+> i.e. **You need to reconnect to the database for the change to visible**
+
+
 
 _Step 3:_  Close your session and open a new one. Create the extension.
 

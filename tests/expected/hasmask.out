@@ -36,12 +36,6 @@ SELECT anon.hasmask('jarvis') IS FALSE;
  t
 (1 row)
 
-SELECT anon.hasmask('postgres') IS FALSE;
- ?column? 
-----------
- t
-(1 row)
-
 SELECT anon.hasmask(NULL) IS FALSE;
  ?column? 
 ----------

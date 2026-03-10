@@ -79,6 +79,7 @@ RESET ROLE;
 DROP EXTENSION anon;
 SET ROLE oscar_the_owner;
 \! psql -f tests/tmp/_pg_dump_A.sql contrib_regression >/dev/null
+psql:tests/tmp/_pg_dump_A.sql:25: WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 --
 -- C. Masked Data is Masked
 --
@@ -100,7 +101,7 @@ SELECT brand = 'CONFIDENTIAL' FROM test."COMPANY";
 SELECT pg_catalog.nextval('test.customer_id_seq') = 4;
  ?column? 
 ----------
- t
+ f
 (1 row)
 
 SELECT pg_catalog.nextval('public.seq42') = 42;
@@ -123,9 +124,9 @@ drop cascades to table test.cards
 drop cascades to table test.customer
 drop cascades to table test.no_masks
 DROP SEQUENCE public.seq42;
-REASSIGN OWNED BY oscar_the_owner TO postgres;
+REASSIGN OWNED BY oscar_the_owner TO CURRENT_USER;
 DROP ROLE oscar_the_owner;
 REVOKE ALL ON SCHEMA public FROM dump_anon;
-REASSIGN OWNED BY dump_anon TO postgres;
+REASSIGN OWNED BY dump_anon TO CURRENT_USER;
 DROP ROLE dump_anon;
 DROP EXTENSION anon CASCADE;

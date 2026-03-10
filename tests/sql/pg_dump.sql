@@ -126,11 +126,11 @@ RESET ROLE;
 DROP SCHEMA test CASCADE;
 DROP SEQUENCE public.seq42;
 
-REASSIGN OWNED BY oscar_the_owner TO postgres;
+REASSIGN OWNED BY oscar_the_owner TO CURRENT_USER;
 DROP ROLE oscar_the_owner;
 
 REVOKE ALL ON SCHEMA public FROM dump_anon;
-REASSIGN OWNED BY dump_anon TO postgres;
+REASSIGN OWNED BY dump_anon TO CURRENT_USER;
 DROP ROLE dump_anon;
 
 DROP EXTENSION anon CASCADE;

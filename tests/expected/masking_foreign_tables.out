@@ -43,7 +43,7 @@ NOTICE:  The previous priviledges of 'skynet' are not restored. You need to gran
 
 --  CLEAN
 DROP EXTENSION anon CASCADE;
-REASSIGN OWNED BY skynet TO postgres;
+REASSIGN OWNED BY skynet TO CURRENT_USER;
 DROP OWNED BY skynet CASCADE;
 DROP ROLE skynet;
 DROP FOREIGN TABLE passwd;

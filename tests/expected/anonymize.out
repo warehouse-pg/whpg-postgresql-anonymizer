@@ -13,9 +13,9 @@ CREATE TABLE employee (
   id INT PRIMARY KEY,
   firstname TEXT,
   lastname TEXT,
-  phone TEXT UNIQUE,
-  ssn TEXT UNIQUE,
-  iban TEXT UNIQUE,
+  phone TEXT,
+  ssn TEXT,
+  iban TEXT,
   linkedin_url TEXT
 );
 INSERT INTO employee

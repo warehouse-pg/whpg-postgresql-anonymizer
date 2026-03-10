@@ -37,7 +37,7 @@ SELECT anon.stop_dynamic_masking();
 
 DROP EXTENSION anon CASCADE;
 
-REASSIGN OWNED BY skynet TO postgres;
+REASSIGN OWNED BY skynet TO CURRENT_USER;
 DROP OWNED BY skynet CASCADE;
 DROP ROLE skynet;
 DROP FOREIGN TABLE passwd;

@@ -50,22 +50,14 @@ SELECT anon.mask_update();
 (1 row)
 
 -- Jimmy reads the phone book
+-- Warehouse-PG doesn't not support dynamic masking
 \! PGPASSWORD=CHANGEME psql contrib_regression -U jimmy_mcnulty -c 'SELECT * FROM phone'
-  phone_owner   |                           phone_number                           
-----------------+------------------------------------------------------------------
- Roberto Conley | 1c807c29e41f1427077052c70a7d6e50e7ae881363937176a3b79536d6c3dd06
- Evelyn Raymond | 90eba4cd848f3f9c1c42d29142d00311e4dabcc5ec6c9d246a1a88d8eff79c99
- Jenna Walters  | 2ff3e01ff2c5b76d5921ad323ad9d334e3257eb407293941b60c7ab38d90a392
-(3 rows)
-
+ERROR:  function cannot execute on a QE slice because it accesses relation "anon.first_name"  (seg0 slice1 127.0.1.1:7002 pid=3042367)
+CONTEXT:  SQL function "pseudo_first_name" during startup
 -- Jimmy joins table to get the call history
 \! PGPASSWORD=CHANGEME psql contrib_regression -U jimmy_mcnulty -c 'SELECT p1.phone_owner as "from", p2.phone_owner as "to", c.call_start_time FROM phonecall c JOIN phone p1 ON c.call_sender = p1.phone_number JOIN phone p2 ON c.call_receiver = p2.phone_number'
-      from      |       to       |           call_start_time           
-----------------+----------------+-------------------------------------
- Jenna Walters  | Roberto Conley | Mon May 17 04:22:51.859137 2004 PDT
- Evelyn Raymond | Jenna Walters  | Mon May 17 02:41:01.859137 2004 PDT
-(2 rows)
-
+ERROR:  function cannot execute on a QE slice because it accesses relation "anon.first_name"  (seg0 slice1 127.0.1.1:7002 pid=3042381)
+CONTEXT:  SQL function "pseudo_first_name" during startup
 -- Jimmy tries to find the salt :-)
 SET ROLE jimmy_mcnulty;
 -- SHOULD FAIL
@@ -112,7 +104,7 @@ NOTICE:  The previous priviledges of 'jimmy_mcnulty' are not restored. You need 
 DROP TABLE phonecall CASCADE;
 DROP TABLE phone CASCADE;
 DROP EXTENSION anon CASCADE;
-REASSIGN OWNED BY jimmy_mcnulty TO postgres;
+REASSIGN OWNED BY jimmy_mcnulty TO CURRENT_USER;
 DROP OWNED BY jimmy_mcnulty CASCADE;
 DROP ROLE jimmy_mcnulty;
 -- Bug #259

@@ -58,6 +58,7 @@ SECURITY LABEL FOR anon ON ROLE jimmy_mcnulty IS 'MASKED';
 SELECT anon.mask_update();
 
 -- Jimmy reads the phone book
+-- Warehouse-PG doesn't not support dynamic masking
 \! PGPASSWORD=CHANGEME psql contrib_regression -U jimmy_mcnulty -c 'SELECT * FROM phone'
 
 -- Jimmy joins table to get the call history
@@ -104,7 +105,7 @@ DROP TABLE phone CASCADE;
 
 DROP EXTENSION anon CASCADE;
 
-REASSIGN OWNED BY jimmy_mcnulty TO postgres;
+REASSIGN OWNED BY jimmy_mcnulty TO CURRENT_USER;
 DROP OWNED BY jimmy_mcnulty CASCADE;
 DROP ROLE jimmy_mcnulty;
 

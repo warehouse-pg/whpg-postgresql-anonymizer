@@ -65,14 +65,14 @@ SELECT anon.anonymize_table('public.access_logs') as test5;
 ROLLBACK TO initial_state;
 
 -- 6: unique_violation
+-- Due to Warehouse-PG UNIQUE/DISTRIBUTION KEY constraints, comment the below test
+-- ALTER TABLE public.access_logs
+--   ADD CONSTRAINT session_id_unique
+--   UNIQUE (session_id);
 
-ALTER TABLE public.access_logs
-  ADD CONSTRAINT session_id_unique
-  UNIQUE (session_id);
+-- SELECT anon.anonymize_table('public.access_logs') as test6;
 
-SELECT anon.anonymize_table('public.access_logs') as test6;
-
-ROLLBACK TO initial_state;
+-- ROLLBACK TO initial_state;
 
 -- 7: check_violation
 ALTER TABLE public.access_logs

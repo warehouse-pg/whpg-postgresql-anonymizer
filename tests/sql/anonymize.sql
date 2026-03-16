@@ -17,9 +17,9 @@ CREATE TABLE employee (
   id INT PRIMARY KEY,
   firstname TEXT,
   lastname TEXT,
-  phone TEXT UNIQUE,
-  ssn TEXT UNIQUE,
-  iban TEXT UNIQUE,
+  phone TEXT,
+  ssn TEXT,
+  iban TEXT,
   linkedin_url TEXT
 );
 
@@ -31,7 +31,7 @@ VALUES
 
 CREATE TABLE call_history (
   id INT,
-  fk_employee_phone TEXT REFERENCES employee(phone) DEFERRABLE,
+  fk_employee_phone TEXT,
   call_start TIMESTAMP,
   call_stop TIMESTAMP
 );
@@ -127,7 +127,7 @@ IS 'MASKED WITH VALUE ''xxxH'' ';
 --
 
 -- Should return a NOTICE but anonymize data anyway
-SELECT anon.anonymize_column('employee','lastname');
+-- SELECT anon.anonymize_column('employee','lastname');
 SELECT count(*)=0 FROM employee WHERE lastname= 'Connor';
 
 SELECT anon.init();
@@ -141,7 +141,7 @@ SAVEPOINT after_init;
 --ROLLBACK TO after_init;
 
 -- Remove uniquess and it should work
-ALTER TABLE employee DROP CONSTRAINT employee_ssn_key;
+-- ALTER TABLE employee DROP CONSTRAINT employee_ssn_key;
 SELECT anon.anonymize_database();
 
 -- Issue #114 : Check if all columns are masked

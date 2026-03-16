@@ -1,3 +1,4 @@
+SET optimizer = off;
 -- complain if script is sourced in psql, rather than via CREATE EXTENSION
 --\echo Use "CREATE EXTENSION anon" to load this file. \quit
 
@@ -780,13 +781,6 @@ BEGIN
   -- load the csv file
   EXECUTE 'COPY ' || dest_table
       || ' FROM ' || quote_literal(csv_file);
-
-  -- update the oid sequence (if any)
-  SELECT pg_catalog.pg_get_serial_sequence(dest_table::TEXT,'oid')
-  INTO sequence
-  FROM pg_catalog.pg_attribute
-  WHERE attname ='oid'
-  AND attrelid = dest_table;
 
   IF sequence IS NOT NULL
   THEN
@@ -3012,7 +3006,7 @@ BEGIN
   SELECT string_agg(attname,',')
   INTO identifiers
   FROM anon.pg_identifiers
-  WHERE relname::REGCLASS = relid;
+  WHERE attrelid = relid;
 
   IF identifiers IS NULL THEN
     RAISE WARNING 'There is no identifier declared for relation ''%''.',

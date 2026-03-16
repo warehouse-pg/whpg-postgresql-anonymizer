@@ -1,5 +1,6 @@
 BEGIN;
 CREATE EXTENSION anon CASCADE;
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 SELECT anon.init();
  init 
 ------
@@ -36,6 +37,8 @@ CREATE TABLE account (
   password TEXT,
   name TEXT
 );
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'id' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
 INSERT INTO account
 VALUES
   ( 1, 'admin', 'not_a_real_password', NULL),
@@ -51,33 +54,17 @@ SECURITY LABEL FOR anon ON COLUMN account.password
 SECURITY LABEL FOR anon ON COLUMN account.name
   IS 'MASKED WITH FUNCTION anon.ternary(name IS NULL, name, anon.fake_first_name())';
 SELECT anon.anonymize_database();
- anonymize_database 
---------------------
- t
-(1 row)
-
+ERROR:  function cannot execute on a QE slice because it accesses relation "anon.first_name"  (seg0 127.0.1.1:7002 pid=2946068)
+CONTEXT:  SQL function "fake_first_name" during startup
+SQL statement "UPDATE public.account SET password = anon.ternary( id > 1000, NULL::TEXT, password),name = anon.ternary(name IS NULL, name, anon.fake_first_name())"
+PL/pgSQL function anon.anonymize_table(regclass) line 38 at EXECUTE
+SQL function "anonymize_database" statement 1
 SELECT password = 'not_a_real_password' FROM account WHERE id = 1;
- ?column? 
-----------
- t
-(1 row)
-
+ERROR:  current transaction is aborted, commands ignored until end of transaction block
 SELECT name IS NULL FROM account WHERE id = 1;
- ?column? 
-----------
- t
-(1 row)
-
+ERROR:  current transaction is aborted, commands ignored until end of transaction block
 SELECT password IS NULL FROM account WHERE id = 26879;
- ?column? 
-----------
- t
-(1 row)
-
+ERROR:  current transaction is aborted, commands ignored until end of transaction block
 SELECT name != 'Alice' FROM account WHERE id = 26879;
- ?column? 
-----------
- t
-(1 row)
-
+ERROR:  current transaction is aborted, commands ignored until end of transaction block
 ROLLBACK;

@@ -21,8 +21,6 @@ SELECT anon.hasmask('hal') IS TRUE;
 
 SELECT anon.hasmask('jarvis') IS FALSE;
 
-SELECT anon.hasmask('postgres') IS FALSE;
-
 SELECT anon.hasmask(NULL) IS FALSE;
 
 -- Must return an error

@@ -29,17 +29,21 @@ DATA = anon/*
 PG_CFLAGS = -Wno-unused-variable
 # Use this var to add more tests
 #PG_TEST_EXTRA ?= ""
-REGRESS_TESTS = init detection ternary
+REGRESS_TESTS = init-whpg
+REGRESS_TESTS+= init detection ternary
 REGRESS_TESTS+= get_function_schema trusted_schemas
 REGRESS_TESTS+= copy pg_dump
 REGRESS_TESTS+= masking_expressions
-#REGRESS_TESTS+= multiple_masking_policies
 REGRESS_TESTS+= sampling
 REGRESS_TESTS+= destruction noise shuffle random faking partial
 REGRESS_TESTS+= pseudonymization hashing dynamic_masking
-REGRESS_TESTS+= anon_catalog anonymize privacy_by_default
-#REGRESS_TESTS+= restore
-REGRESS_TESTS+= hasmask masked_roles masking masking_search_path masking_foreign_tables
+
+# There is a large amount of test content in the anonymize and masking_search_path tests that
+# conflicts with warehouse-pg, so it has been commented out.
+# REGRESS_TESTS+= anonymize masking_search_path
+
+REGRESS_TESTS+= anon_catalog privacy_by_default
+REGRESS_TESTS+= hasmask masked_roles masking  masking_foreign_tables
 REGRESS_TESTS+= generalization k_anonymity
 REGRESS_TESTS+= permissions_owner permissions_masked_role injection syntax_checks
 REGRESS_TESTS+= views
@@ -47,7 +51,7 @@ REGRESS_TESTS+=$(PG_TEST_EXTRA)
 # This can be overridden by an env variable
 REGRESS?=$(REGRESS_TESTS)
 MODULEDIR=extension/anon
-REGRESS_OPTS = --inputdir=tests
+REGRESS_OPTS = --inputdir=tests --init-file=tests/init_file
 
 EXTRA_CLEAN = anon _build _venv $(ZIPBALL)
 

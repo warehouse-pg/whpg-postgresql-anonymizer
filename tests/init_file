@@ -1,0 +1,22 @@
+# WHPG specific warning and notice ignore
+# Most of patterens are extracted from warehouse-pg/src/test/regress/init_file
+
+-- start_matchignore
+m/^(?:HINT|NOTICE):\s+.+\'DISTRIBUTED BY\' clause.*/
+m/^NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause */
+
+m/^NOTICE:  no privileges could be revoked/
+m/^WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced/
+
+s/\w+:\d+ pid=\d+/host:port pid=processid/
+
+# Ignore ORCA missing statistics warnings
+m/^HINT:\s+For non-partitioned tables, run analyze.*/
+m/^NOTICE:\s+One or more columns in the following table\(s\) do not have statistics:.*/
+
+-- end_matchignore
+
+
+-- start_matchsubs
+s/\w+:\d+ pid=\d+/host:port pid=processid/
+-- end_matchsubs

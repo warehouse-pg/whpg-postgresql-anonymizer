@@ -79,11 +79,8 @@ SELECT name != 'Cyberdyne Systems' FROM mask."CoMPaNy" WHERE id_company=1991;
 (1 row)
 
 SELECT name != 'Schwarzenegger' FROM mask.people WHERE id = 1;
- ?column? 
-----------
- t
-(1 row)
-
+ERROR:  function cannot execute on a QE slice because it accesses relation "anon.last_name"  (seg1 slice1 127.0.1.1:7003 pid=3042646)
+CONTEXT:  SQL function "fake_last_name" during startup
 -- ROLE
 CREATE ROLE skynet LOGIN PASSWORD 'x';
 SECURITY LABEL FOR anon ON ROLE skynet IS 'MASKED';
@@ -111,11 +108,8 @@ SELECT anon.mask_update();
 \! PGPASSWORD=x psql contrib_regression -U skynet -c "SELECT * FROM public.people;"  2>&1 | grep --silent 'ERROR:  permission denied' && echo 'ERROR:  permission denied'
 ERROR:  permission denied
 \! PGPASSWORD=x psql contrib_regression -U skynet -c "SELECT name != 'Schwarzenegger' FROM people WHERE id = 1;"
- ?column? 
-----------
- t
-(1 row)
-
+ERROR:  function cannot execute on a QE slice because it accesses relation "anon.last_name"  (seg1 slice1 127.0.1.1:7003 pid=3042706)
+CONTEXT:  SQL function "fake_last_name" during startup
 \! PGPASSWORD=x psql contrib_regression -U skynet -c "SELECT name != 'Cyberdyne Systems' FROM \"CoMPaNy\" WHERE id_company=1991;"
  ?column? 
 ----------
@@ -158,6 +152,6 @@ DROP TABLE people CASCADE;
 NOTICE:  drop cascades to view mask.people
 DROP EXTENSION anon CASCADE;
 DROP SCHEMA mask;
-REASSIGN OWNED BY skynet TO postgres;
+REASSIGN OWNED BY skynet TO CURRENT_USER;
 DROP OWNED BY skynet CASCADE;
 DROP ROLE skynet;

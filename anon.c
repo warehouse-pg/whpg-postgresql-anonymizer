@@ -1147,11 +1147,13 @@ pa_rewrite(Query * query, char * policy)
       rte->rellockmode = 0;
     }
   }
-  PG_FINALLY();
+  PG_CATCH();
   {
-    pa_rewrite_depth--;
+    return;
   }
   PG_END_TRY();
+
+  pa_rewrite_depth--;
 }
 
 /*

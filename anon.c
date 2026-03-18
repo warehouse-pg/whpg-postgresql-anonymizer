@@ -48,6 +48,9 @@ PG_MODULE_MAGIC;
 static post_parse_analyze_hook_type prev_post_parse_analyze_hook = NULL;
 static ProcessUtility_hook_type prev_ProcessUtility_hook = NULL;
 
+/* Recursion protection for pa_rewrite */
+static int pa_rewrite_depth = 0;
+
 /*
  * External Functions
  */
@@ -992,12 +995,26 @@ pa_ProcessUtility_hook( PlannedStmt *pstmt,
 #endif
 {
   char * policy = NULL;
+  bool   need_depth_decrease = false;
 
   if (IsTransactionState()) {
 
     policy = pa_get_masking_policy(GetUserId());
-    if ( guc_anon_transparent_dynamic_masking && policy)
+    if ( guc_anon_transparent_dynamic_masking && policy) {
+        /*
+         * For COPY TO statements, increase pa_rewrite_depth before rewriting
+         * to prevent pa_rewrite() from processing the masking subquery again
+         * (which would cause double masking).
+         */
+        if (IsA(pstmt->utilityStmt, CopyStmt)) {
+            CopyStmt *copystmt = (CopyStmt *) pstmt->utilityStmt;
+            if (!copystmt->is_from) {
+                pa_rewrite_depth++;
+                need_depth_decrease = true;
+            }
+        }
         pa_rewrite_utility(pstmt,policy);
+    }
   }
 
 #if PG_VERSION_NUM >= 140000
@@ -1017,10 +1034,9 @@ pa_ProcessUtility_hook( PlannedStmt *pstmt,
       standard_ProcessUtility(pstmt, queryString, context, params, queryEnv, dest, completionTag);
 #endif
 
+  if (need_depth_decrease)
+      pa_rewrite_depth--;
 }
-
-/* Recursion protection for pa_rewrite */
-static int pa_rewrite_depth = 0;
 
 /*
  * pa_table_has_masking_rules

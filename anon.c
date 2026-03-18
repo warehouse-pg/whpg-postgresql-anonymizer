@@ -995,6 +995,7 @@ pa_ProcessUtility_hook( PlannedStmt *pstmt,
 #endif
 {
   char * policy = NULL;
+  bool   did_rewrite = false;
 
   if (IsTransactionState()) {
 
@@ -1007,6 +1008,8 @@ pa_ProcessUtility_hook( PlannedStmt *pstmt,
          * should not interfere.
          */
         pa_rewrite_depth++;
+        did_rewrite = true;
+        ereport(DEBUG1, (errmsg_internal("pa_ProcessUtility_hook: pa_rewrite_depth++ = %d", pa_rewrite_depth)));
         pa_rewrite_utility(pstmt,policy);
     }
   }
@@ -1028,8 +1031,10 @@ pa_ProcessUtility_hook( PlannedStmt *pstmt,
       standard_ProcessUtility(pstmt, queryString, context, params, queryEnv, dest, completionTag);
 #endif
 
-  if (policy)
+  if (did_rewrite) {
       pa_rewrite_depth--;
+      ereport(DEBUG1, (errmsg_internal("pa_ProcessUtility_hook: pa_rewrite_depth-- = %d", pa_rewrite_depth)));
+  }
 }
 
 /*
@@ -1081,6 +1086,7 @@ pa_rewrite(Query * query, char * policy)
   ListCell   *lc;
 
   /* Recursion protection - avoid infinite loop when building masking subquery */
+  ereport(DEBUG1, (errmsg_internal("pa_rewrite: checking pa_rewrite_depth = %d", pa_rewrite_depth)));
   if (pa_rewrite_depth > 0)
     return;
 

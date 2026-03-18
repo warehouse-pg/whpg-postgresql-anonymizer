@@ -1019,17 +1019,139 @@ pa_ProcessUtility_hook( PlannedStmt *pstmt,
 
 }
 
+/* Recursion protection for pa_rewrite */
+static int pa_rewrite_depth = 0;
+
+/*
+ * pa_table_has_masking_rules
+ *   Check if a table has any masking rules defined for the given policy
+ */
+static bool
+pa_table_has_masking_rules(Oid relid, char * policy)
+{
+  Relation    rel;
+  TupleDesc   reldesc;
+  int         i;
+  bool        has_rules = false;
+
+  rel = relation_open(relid, AccessShareLock);
+  reldesc = RelationGetDescr(rel);
+
+  for (i = 0; i < reldesc->natts; i++)
+  {
+    FormData_pg_attribute * att;
+    ObjectAddress columnobject;
+    char * seclabel = NULL;
+
+    att = TupleDescAttr(reldesc, i);
+    if (att->attisdropped)
+      continue;
+
+    ObjectAddressSubSet(columnobject, RelationRelationId, relid, att->attnum);
+    seclabel = GetSecurityLabel(&columnobject, policy);
+
+    if (seclabel != NULL)
+    {
+      has_rules = true;
+      break;
+    }
+  }
+
+  relation_close(rel, NoLock);
+  return has_rules;
+}
+
 /*
  * pa_rewrite
+ *   Rewrite a query to apply masking rules on tables
  */
 static void
 pa_rewrite(Query * query, char * policy)
 {
-/*
-      ereport(ERROR,
-        (errcode(ERRCODE_INSUFFICIENT_PRIVILEGE),
-        errmsg("NOT IMPLEMENTED YET")));
-*/
+  ListCell   *lc;
+
+  /* Recursion protection - avoid infinite loop when building masking subquery */
+  if (pa_rewrite_depth > 0)
+    return;
+
+  /* Only handle SELECT queries */
+  if (query->commandType != CMD_SELECT)
+    return;
+
+  pa_rewrite_depth++;
+
+  PG_TRY();
+  {
+    foreach(lc, query->rtable)
+    {
+      RangeTblEntry  *rte = (RangeTblEntry *) lfirst(lc);
+      Oid             relid;
+      Oid             relnamespace;
+      const char     *query_format = "SELECT %s FROM %s.%s";
+      StringInfoData  query_string;
+      List           *raw_parsetree_list;
+
+      /* Only process base relations */
+      if (rte->rtekind != RTE_RELATION)
+        continue;
+
+      relid = rte->relid;
+
+      /* Skip if relation is invalid */
+      if (!OidIsValid(relid))
+        continue;
+
+      /* Check if this table has masking rules */
+      if (!pa_table_has_masking_rules(relid, policy))
+        continue;
+
+      relnamespace = get_rel_namespace(relid);
+
+      ereport(DEBUG1,
+        (errmsg_internal("Rewriting query for table %s.%s",
+                         get_namespace_name(relnamespace),
+                         get_rel_name(relid))));
+
+      /* Build the masking subquery */
+      initStringInfo(&query_string);
+      appendStringInfo(&query_string,
+                       query_format,
+                       pa_masking_expressions_for_table(relid, policy),
+                       quote_identifier(get_namespace_name(relnamespace)),
+                       quote_identifier(get_rel_name(relid)));
+
+      ereport(DEBUG1, (errmsg_internal("Masking subquery: %s", query_string.data)));
+
+      raw_parsetree_list = pg_parse_query(query_string.data);
+
+      /* Replace RTE_RELATION with RTE_SUBQUERY */
+      rte->rtekind = RTE_SUBQUERY;
+#if PG_VERSION_NUM >= 150000
+      rte->subquery = parse_analyze_fixedparams(
+                        linitial_node(RawStmt, raw_parsetree_list),
+                        query_string.data,
+                        NULL, 0, NULL);
+#elif PG_VERSION_NUM >= 100000
+      rte->subquery = parse_analyze(
+                        linitial_node(RawStmt, raw_parsetree_list),
+                        query_string.data,
+                        NULL, 0, NULL);
+#else
+      rte->subquery = parse_analyze(
+                        linitial(raw_parsetree_list),
+                        query_string.data,
+                        NULL, 0);
+#endif
+      rte->relid = InvalidOid;
+      rte->relkind = 0;
+      rte->rellockmode = 0;
+    }
+  }
+  PG_FINALLY();
+  {
+    pa_rewrite_depth--;
+  }
+  PG_END_TRY();
 }
 
 /*

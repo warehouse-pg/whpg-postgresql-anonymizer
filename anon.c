@@ -995,24 +995,18 @@ pa_ProcessUtility_hook( PlannedStmt *pstmt,
 #endif
 {
   char * policy = NULL;
-  bool   need_depth_decrease = false;
 
   if (IsTransactionState()) {
 
     policy = pa_get_masking_policy(GetUserId());
     if ( guc_anon_transparent_dynamic_masking && policy) {
         /*
-         * For COPY TO statements, increase pa_rewrite_depth before rewriting
-         * to prevent pa_rewrite() from processing the masking subquery again
-         * (which would cause double masking).
+         * Increase pa_rewrite_depth to prevent pa_rewrite() from processing
+         * any subqueries triggered by utility statements. pa_rewrite_utility()
+         * handles masking for utility statements (like COPY), so pa_rewrite()
+         * should not interfere.
          */
-        if (IsA(pstmt->utilityStmt, CopyStmt)) {
-            CopyStmt *copystmt = (CopyStmt *) pstmt->utilityStmt;
-            if (!copystmt->is_from) {
-                pa_rewrite_depth++;
-                need_depth_decrease = true;
-            }
-        }
+        pa_rewrite_depth++;
         pa_rewrite_utility(pstmt,policy);
     }
   }
@@ -1034,7 +1028,7 @@ pa_ProcessUtility_hook( PlannedStmt *pstmt,
       standard_ProcessUtility(pstmt, queryString, context, params, queryEnv, dest, completionTag);
 #endif
 
-  if (need_depth_decrease)
+  if (policy)
       pa_rewrite_depth--;
 }
 

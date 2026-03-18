@@ -1149,7 +1149,8 @@ pa_rewrite(Query * query, char * policy)
   }
   PG_CATCH();
   {
-    return;
+    pa_rewrite_depth--;
+    PG_RE_THROW();
   }
   PG_END_TRY();
 

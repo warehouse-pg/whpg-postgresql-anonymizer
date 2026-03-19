@@ -1142,22 +1142,10 @@ pa_rewrite(Query * query, char * policy)
 
       /* Replace RTE_RELATION with RTE_SUBQUERY */
       rte->rtekind = RTE_SUBQUERY;
-#if PG_VERSION_NUM >= 150000
-      rte->subquery = parse_analyze_fixedparams(
-                        linitial_node(RawStmt, raw_parsetree_list),
-                        query_string.data,
-                        NULL, 0, NULL);
-#elif PG_VERSION_NUM >= 100000
       rte->subquery = parse_analyze(
                         linitial_node(RawStmt, raw_parsetree_list),
                         query_string.data,
                         NULL, 0, NULL);
-#else
-      rte->subquery = parse_analyze(
-                        linitial(raw_parsetree_list),
-                        query_string.data,
-                        NULL, 0);
-#endif
       rte->relid = InvalidOid;
       rte->relkind = 0;
       rte->rellockmode = 0;

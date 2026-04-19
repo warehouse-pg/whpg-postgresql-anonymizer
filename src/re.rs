@@ -198,11 +198,13 @@ mod tests {
     fn test_regex_masked_with_function() {
         assert!(capture_function("MASKED WITH FUNCTION public.foo()").is_some());
         assert!(capture_function(" masked  WITH funCTION bar(0,$$y$$) ").is_some());
-        assert!(capture_function(
-            " masked  WITH funCTION bar(0,
+        assert!(
+            capture_function(
+                " masked  WITH funCTION bar(0,
                                                                     $$y$$) "
-        )
-        .is_some());
+            )
+            .is_some()
+        );
         assert!(capture_function("MASKED WITH FUNCTION").is_none());
         assert!(capture_function("MASKED WITH public.foo()").is_none());
     }

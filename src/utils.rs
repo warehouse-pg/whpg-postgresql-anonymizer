@@ -5,9 +5,9 @@ use crate::compat;
 use crate::error;
 use crate::macros;
 use pgrx::prelude::*;
-use std::ffi::c_char;
 use std::ffi::CStr;
 use std::ffi::CString;
+use std::ffi::c_char;
 
 //----------------------------------------------------------------------------
 // Public functions

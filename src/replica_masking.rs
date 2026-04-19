@@ -5,8 +5,8 @@ use crate::guc;
 use crate::log;
 use crate::masking;
 use crate::utils;
-use pgrx::prelude::*;
 use pgrx::PgRelation;
+use pgrx::prelude::*;
 
 /// Return the SQL assignments which will mask the data in a trigger
 ///

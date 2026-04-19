@@ -6,8 +6,8 @@ use crate::guc;
 use crate::re;
 use crate::utils;
 use md5::{Digest, Md5};
-use pgrx::prelude::*;
 use pgrx::PgRelation;
+use pgrx::prelude::*;
 use std::ffi::CStr;
 use std::ffi::CString;
 use std::os::raw::c_char;
@@ -412,8 +412,8 @@ pub fn value_for_att(
     when: Option<String>,
     policy: String,
 ) -> (String, bool) {
-    use crate::rule::column::Column;
     use crate::rule::RuleError;
+    use crate::rule::column::Column;
 
     let attname = utils::quote_name_data(&att.attname);
 
@@ -739,7 +739,10 @@ mod tests {
         let att_login = desc.get(1).unwrap();
 
         let (val1, masked1) = value_for_att(&relation, att_email, when.clone(), "anon".into());
-        assert_eq!(val1, "CASE WHEN CAST(NOT is_admin AS BOOL) THEN CAST(anon.fake_email() AS text) ELSE email END");
+        assert_eq!(
+            val1,
+            "CASE WHEN CAST(NOT is_admin AS BOOL) THEN CAST(anon.fake_email() AS text) ELSE email END"
+        );
         assert!(masked1);
 
         let (val2, masked2) = value_for_att(&relation, att_login, when.clone(), "anon".into());

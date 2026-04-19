@@ -1,6 +1,6 @@
+use pgrx::PgSqlErrorCode::*;
 #[allow(unused_imports)]
 use pgrx::prelude::*;
-use pgrx::PgSqlErrorCode::*;
 
 #[derive(Clone)]
 pub struct AnonError {

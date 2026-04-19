@@ -15,9 +15,11 @@ spec:
         (e.g. `pg13`, pg16`, etc.).
     pgrx_image_tag:
       type: string
-      default: pgrx-0.17.0
+      # We need to build against the oldest GLIBC available, so we're currenty using a rockylinux8 image
+      default: "@sha256:58985b488f1a1173c5f6de24da1e7c1033654fc154dbbae06846a8b6add06a15"
       description: |
-        Version of docker image used to build and test the extension
+        Version of docker image used to build and test the extension.
+        Prefixed with ':' or '@'
 
 ---
 
@@ -34,7 +36,7 @@ spec:
 #
 "build-$[[ inputs.pgver ]]":
   stage: build
-  image: registry.gitlab.com/dalibo/postgresql_anonymizer:$[[ inputs.pgrx_image_tag ]]
+  image: dalibo/buildpack-rust-postgres$[[ inputs.pgrx_image_tag ]]
   variables:
     PGVER: $[[ inputs.pgver ]]
     ALWAYS: $[[ inputs.always ]]
@@ -67,7 +69,7 @@ spec:
   stage: build
   tags:
     - arm
-  image: registry.gitlab.com/dalibo/postgresql_anonymizer:$[[ inputs.pgrx_image_tag ]]
+  image: dalibo/buildpack-rust-postgres$[[ inputs.pgrx_image_tag ]]
   variables:
     PGVER: $[[ inputs.pgver ]]
     ALWAYS: $[[ inputs.always ]]
@@ -103,7 +105,7 @@ spec:
   stage: test
   dependencies:
     - build-$[[ inputs.pgver ]]
-  image: registry.gitlab.com/dalibo/postgresql_anonymizer:$[[ inputs.pgrx_image_tag ]]
+  image: dalibo/buildpack-rust-postgres$[[ inputs.pgrx_image_tag ]]
   variables:
     PGVER: $[[ inputs.pgver ]]
     ALWAYS: $[[ inputs.always ]]

@@ -5,6 +5,7 @@ The extension provides functions to implement 8 main anonymization strategies:
 
 * [Destruction]
 * [Adding Noise]
+* [Local Differential Privacy (LDP)]
 * [Randomization]
 * [Faking]
 * [Advanced Faking]
@@ -19,6 +20,7 @@ The extension provides functions to implement 8 main anonymization strategies:
 
 [Destruction]: #destruction
 [Adding Noise]: #adding-noise
+[Local Differential Privacy (LDP)]: #local-differential-privacy-ldp
 [Randomization]: #randomization
 [Faking]: #faking
 [Advanced Faking]: #advanced-faking
@@ -102,6 +104,59 @@ They should be avoided when using [Dynamic Masking].
 [Dynamic Masking]: dynamic_masking.md
 
 
+
+Local Differential Privacy (LDP)
+------------------------------------------------------------------------------
+
+**Local Differential Privacy** is a stronger approach to adding noise. Unlike
+the `noise()` functions above, LDP provides a formal mathematical guarantee:
+given the output, an observer cannot determine the original value with high
+confidence, no matter what auxiliary information they have. The strength of
+this guarantee is controlled by a parameter called **epsilon** -- a smaller
+epsilon means stronger privacy but less accuracy.
+
+This is particularly useful for **survey data** and **categorical values**
+(e.g. ratings, age brackets, answer choices) where you want to collect
+aggregate statistics while protecting individual responses.
+
+### GRRM (Generalized Randomized Response Mechanism)
+
+The GRRM method works on categorical values represented as integers from 1 to
+`max_v`. Each value is either kept truthfully or replaced with a uniformly
+random alternative:
+
+```sql
+-- Perturb a rating (1-5) with epsilon = 1.0
+SELECT anon.ldp_grrm(3, 1.0, 5);
+```
+
+You can also specify the privacy level using a "kept percentage" (PTTT) instead
+of epsilon. A kept percentage of 0.65 means roughly 65% of the differential
+probability is allocated to the true value:
+
+```sql
+SELECT anon.ldp_grrm_pttt(3, 0.65, 5);
+```
+
+To use this as a masking rule:
+
+```sql
+SECURITY LABEL FOR anon
+  ON COLUMN survey.satisfaction_rating
+  IS 'MASKED WITH FUNCTION anon.ldp_grrm(satisfaction_rating, 1.0, 5)';
+```
+
+### Inspecting the privacy parameters
+
+You can check the probabilities implied by your choice of epsilon:
+
+```sql
+-- Probability of keeping the true value
+SELECT anon.ldp_truth_probability(1.0, 5);
+
+-- Probability of each specific lie value
+SELECT anon.ldp_lie_probability(1.0, 5);
+```
 
 
 Randomization

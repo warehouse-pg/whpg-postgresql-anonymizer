@@ -17,6 +17,7 @@ mod macros;
 mod masking;
 mod noise;
 mod random;
+mod ldp;
 pub mod re;
 mod replica_masking;
 mod rule;

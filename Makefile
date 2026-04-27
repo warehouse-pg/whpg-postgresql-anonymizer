@@ -78,6 +78,7 @@ REGRESS_TESTS+= image_blur
 REGRESS_TESTs+= impexp
 REGRESS_TESTS+= injection
 REGRESS_TESTS+= k_anonymity
+REGRESS_TESTS+= ldp
 REGRESS_TESTS+= masking_cursors
 REGRESS_TESTS+= masking_foreign_tables
 REGRESS_TESTS+= masking_prepared_statements

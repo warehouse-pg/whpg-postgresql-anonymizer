@@ -16,7 +16,7 @@ fn epsilon_from_pttt(pttt: f64, max_v: i32) -> Result<f64, String> {
 }
 
 /// Apply LDP GRRM using epsilon parameter (TIMING-ATTACK RESISTANT)
-/// 
+///
 /// Uses branchless bitwise operations to ensure constant-time execution
 /// regardless of whether the true value is kept or modified.
 #[pg_extern(schema = "anon")]
@@ -34,22 +34,22 @@ fn ldp_grrm(value: i32, epsilon: f64, max_v: i32) -> i32 {
     let threshold = q - p;
 
     let mut rng = rand::thread_rng();
-    
+
     // Generate random value for keep/modify decision
     let rand_val: f64 = rng.r#gen();
-    
+
     // ALWAYS compute the lie value (constant time)
     // Generate offset in range [1, max_v) to ensure lie != truth
     let offset: i32 = rng.gen_range(1..max_v);
     let lie = ((value - 1 + offset) % max_v) + 1;
-    
+
     // BRANCHLESS selection using bitwise operations
     // keep = 1 if we should keep truth, 0 otherwise
     let keep = (rand_val <= threshold) as i32;
-    
+
     // mask = 0xFFFFFFFF (-1) if keep, 0x00000000 (0) if not keep
     let mask = -keep;
-    
+
     // Branchless select: (value AND mask) OR (lie AND NOT mask)
     // If keep: (value & -1) | (lie & 0) = value
     // If not keep: (value & 0) | (lie & -1) = lie
@@ -63,7 +63,7 @@ fn ldp_grrm_pttt(value: i32, kept_percentage: f64, max_v: i32) -> i32 {
         Ok(eps) => eps,
         Err(e) => error!("{}", e),
     };
-    
+
     ldp_grrm(value, epsilon, max_v)
 }
 

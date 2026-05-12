@@ -310,8 +310,10 @@ oci_push: #: push the docker image to the registry
 DOCKER_TAG?=latest
 DOCKER_IMAGE?=registry.gitlab.com/dalibo/postgresql_anonymizer:$(DOCKER_TAG)
 
+DOCKER_BUILD_ARG := --build-arg ANON_MINOR_VERSION=${ANON_MINOR_VERSION}
+
 ifneq ($(DOCKER_PG_MAJOR_VERSION),)
-DOCKER_BUILD_ARG := --build-arg DOCKER_PG_MAJOR_VERSION=$(DOCKER_PG_MAJOR_VERSION)
+DOCKER_BUILD_ARG += --build-arg DOCKER_PG_MAJOR_VERSION=$(DOCKER_PG_MAJOR_VERSION)
 endif
 
 PGRX_VERSION?=0.17.0

@@ -1,7 +1,11 @@
 
 # This instructions must be declared before any FROM
 # You can override it and build your own image based another version
-# like this: `PG_MAJOR_VERSION=17 make docker_image`
+# like this:
+#
+#     PG_MAJOR_VERSION=17 ANON_MINOR_VERSION=3.1.0 make docker_image
+#
+
 ARG DOCKER_PG_MAJOR_VERSION=17
 
 FROM postgres:$DOCKER_PG_MAJOR_VERSION
@@ -17,9 +21,10 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # Install anon extension
-ARG ANON_VERSION=latest
-RUN wget https://gitlab.com/api/v4/projects/7709206/packages/generic/deb/$ANON_VERSION/postgresql_anonymizer_pg$DOCKER_PG_MAJOR_VERSION-$ANON_VERSION.amd64.deb \
- && dpkg -i postgresql_anonymizer_pg$DOCKER_PG_MAJOR_VERSION-$ANON_VERSION.amd64.deb
+ARG ANON_MINOR_VERSION
+ARG DEB=postgresql_anonymizer_${DOCKER_PG_MAJOR_VERSION}_${ANON_MINOR_VERSION}_amd64.deb
+RUN wget https://gitlab.com/api/v4/projects/7709206/packages/generic/release-assets/${ANON_MINOR_VERSION}/${DEB} \
+ && dpkg -i ${DEB}
 
 # init script
 RUN mkdir -p /docker-entrypoint-initdb.d

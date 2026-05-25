@@ -1,3 +1,4 @@
+use crate::compat;
 use crate::error;
 use crate::guc;
 use crate::log;
@@ -284,13 +285,13 @@ fn pa_rewrite_utility(pstmt: &PgBox<pg_sys::PlannedStmt>) {
             PgList::<pg_sys::Node>::from_pg(copystmt.attlist)
         };
         for node in att_nodes.iter_ptr() {
-            let attname = unsafe {
-                // SAFETY : a Postgres pg_sys::List, and by extension PgList,
-                // won't contain null pointer
-                pgrx::node_to_string(node).unwrap()
-            };
-            attributes.push(attname.to_string());
+            // SAFETY: an att_node is never a null pointer
+            let attname_val = unsafe { PgBox::from_pg(node as *mut compat::ColumnValue) };
+            let attname_c_ptr = unsafe { compat::strVal(*attname_val) };
+            let attname_str = utils::quote_identifier(attname_c_ptr);
+            attributes.push(attname_str.to_string());
         }
+
         if attributes.is_empty() {
             attributes = vec!["*".into()];
         }

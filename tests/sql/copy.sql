@@ -4,7 +4,7 @@ CREATE EXTENSION anon;
 
 CREATE TABLE "Phone" (
   "phone_Owner"  TEXT,
-  phone_number TEXT
+  "phone number" TEXT
 );
 
 INSERT INTO "Phone" VALUES
@@ -47,8 +47,8 @@ IS 'MASKED WITH VALUE $$CONFIDENTIAL$$ ';
 
 SECURITY LABEL FOR anon ON SCHEMA pg_catalog IS 'TRUSTED';
 
-SECURITY LABEL FOR anon ON COLUMN "Phone".phone_number
-IS 'MASKED WITH FUNCTION pg_catalog.substring(pg_catalog.md5(phone_number),0,12)';
+SECURITY LABEL FOR anon ON COLUMN "Phone"."phone number"
+IS 'MASKED WITH FUNCTION pg_catalog.substring(pg_catalog.md5("phone number"),0,12)';
 
 SET anon.transparent_dynamic_masking TO true;
 
@@ -60,9 +60,9 @@ COPY public."Phone" TO stdout;
 
 COPY public."Phone" ("phone_Owner") TO stdout;
 
-COPY public."Phone" (phone_number) TO stdout;
+COPY public."Phone" ("phone number") TO stdout;
 
-COPY public."Phone" (phone_number, "phone_Owner") TO stdout;
+COPY public."Phone" ("phone number", "phone_Owner") TO stdout;
 
 COPY (SELECT * FROM "Phone") TO stdout;
 
@@ -79,5 +79,27 @@ SECURITY LABEL FOR anon ON COLUMN public.person.name
 SET ROLE jimmy;
 
 COPY public.person TO stdout;
+
+CREATE TABLE "Super-Weird Column Names !!!" AS
+SELECT
+  'DONT' AS "col with  multiple   spaces",
+  'DO' AS " leading_space",
+  'THIS' AS "trailing_space ",
+  'AT' AS "123abc!!!!",
+  'HOME' AS "col""with""quotes"
+;
+
+SECURITY LABEL FOR anon ON COLUMN "Super-Weird Column Names !!!"."col with  multiple   spaces"
+  IS 'MASKED WITH VALUE NULL';
+SECURITY LABEL FOR anon ON COLUMN "Super-Weird Column Names !!!"." leading_space"
+  IS 'MASKED WITH VALUE NULL';
+SECURITY LABEL FOR anon ON COLUMN "Super-Weird Column Names !!!"."trailing_space "
+  IS 'MASKED WITH VALUE NULL';
+SECURITY LABEL FOR anon ON COLUMN "Super-Weird Column Names !!!"."123abc!!!!"
+  IS 'MASKED WITH VALUE NULL';
+SECURITY LABEL FOR anon ON COLUMN "Super-Weird Column Names !!!"."col""with""quotes"
+  IS 'MASKED WITH VALUE NULL';
+
+COPY "Super-Weird Column Names !!!" TO stdout;
 
 ROLLBACK;

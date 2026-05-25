@@ -47,6 +47,8 @@ pub use pgrx::pg_sys::String as SchemaValue;
 #[cfg(feature = "pg14")]
 pub use pgrx::pg_sys::Value as SchemaValue;
 
+pub use SchemaValue as ColumnValue;
+
 ///
 /// strVal macro
 ///

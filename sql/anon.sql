@@ -834,7 +834,7 @@ DECLARE
   identifiers TEXT;
   result INTEGER;
 BEGIN
-  SELECT string_agg(attname,',')
+  SELECT pg_catalog.string_agg(pg_catalog.quote_ident(attname),',')
   INTO identifiers
   FROM anon.pg_identifiers
   WHERE relname::REGCLASS = relid;

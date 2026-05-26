@@ -624,7 +624,9 @@ GRANT SELECT ON anon.pg_masking_rules TO PUBLIC;
 --
 -- Unmask all the role at once
 --
-CREATE OR REPLACE FUNCTION anon.remove_masks_for_all_columns()
+CREATE OR REPLACE FUNCTION anon.remove_masks_for_all_columns(
+  policy TEXT DEFAULT 'anon'
+)
 RETURNS BOOLEAN AS
 $$
 DECLARE
@@ -633,7 +635,8 @@ BEGIN
   FOR r IN SELECT relnamespace, relname, attname
            FROM anon.pg_masking_rules
   LOOP
-    EXECUTE format('SECURITY LABEL FOR anon ON COLUMN %I.%I.%I IS NULL',
+    EXECUTE format('SECURITY LABEL FOR %I ON COLUMN %I.%I.%I IS NULL',
+                    policy,
                     r.relnamespace,
                     r.relname,
                     r.attname

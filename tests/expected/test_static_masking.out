@@ -289,6 +289,34 @@ SELECT COUNT(*)=0 FROM anon.pg_masking_rules;
  t
 (1 row)
 
+-- Remove all masking rules with a policy
+ROLLBACK TO after_init;
+SELECT anon.remove_masks_for_all_columns('anon');
+ remove_masks_for_all_columns 
+------------------------------
+ t
+(1 row)
+
+SELECT COUNT(*)=0 FROM anon.pg_masking_rules;
+ ?column? 
+----------
+ t
+(1 row)
+
+-- Remove all masking rules with an empty policy
+ROLLBACK TO after_init;
+SELECT anon.remove_masks_for_all_columns('devtests');
+ remove_masks_for_all_columns 
+------------------------------
+ t
+(1 row)
+
+SELECT COUNT(*)!=0 FROM anon.pg_masking_rules;
+ ?column? 
+----------
+ t
+(1 row)
+
 -- FIX #497 - Masking a column with quotes
 ROLLBACK TO after_init;
 SELECT anon.anonymize_table('"Users"');

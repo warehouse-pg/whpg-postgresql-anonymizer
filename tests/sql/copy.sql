@@ -80,6 +80,11 @@ SET ROLE jimmy;
 
 COPY public.person TO stdout;
 
+--
+-- Issue #634
+--
+RESET ROLE;
+
 CREATE TABLE "Super-Weird Column Names !!!" AS
 SELECT
   'DONT' AS "col with  multiple   spaces",
@@ -99,6 +104,10 @@ SECURITY LABEL FOR anon ON COLUMN "Super-Weird Column Names !!!"."123abc!!!!"
   IS 'MASKED WITH VALUE NULL';
 SECURITY LABEL FOR anon ON COLUMN "Super-Weird Column Names !!!"."col""with""quotes"
   IS 'MASKED WITH VALUE NULL';
+
+GRANT SELECT ON TABLE "Super-Weird Column Names !!!" TO jimmy;
+
+SET ROLE jimmy;
 
 COPY "Super-Weird Column Names !!!" TO stdout;
 

@@ -33,6 +33,7 @@ cloud service providers, development frameworks and PostgreSQL forks:
 <a href="#" class="card"><img src="docs/images/logos/postgrespro.png"></a>
 <a href="#" class="card"><img src="docs/images/logos/redhat.png"></a>
 <a href="#" class="card"><img src="docs/images/logos/rocky.png"></a>
+<a href="#" class="card"><img src="docs/images/logos/suse.png"></a>
 <a href="#" class="card"><img src="docs/images/logos/ubuntu.png"></a>
 <a href="#" class="card"><img src="docs/images/logos/yandex.png"></a>
 <a href="#" class="card"><img src="docs/images/logos/yugabyte.png"></a>

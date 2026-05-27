@@ -239,7 +239,7 @@ BEGIN
     RETURN FALSE;
   END IF;
 
-  EXECUTE format('UPDATE %I SET %I = %I + (2 * random() - 1 ) * ''%s''::INTERVAL',
+  EXECUTE format('UPDATE %I SET %I = %I + (2 * random() - 1 ) * %L::INTERVAL',
                   noise_table,
                   noise_column,
                   noise_column,

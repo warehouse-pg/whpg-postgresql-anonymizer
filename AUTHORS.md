@@ -16,6 +16,8 @@ help of many contributors.
 Contributors
 -------------------------------------------------------------------------------
 
+* Buut: Security report
+* Adem Bencheikh Lehocine: Differential Privacy
 * Daniel Bakker: Security reports
 * Ludovic Gilbon: Documentation
 * Alex Akeno: Bug fix

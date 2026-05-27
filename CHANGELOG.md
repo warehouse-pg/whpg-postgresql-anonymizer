@@ -3,6 +3,23 @@ CHANGELOG
 
 <!-- git log --oneline $(git describe --tags --abbrev=0 @^)..@ -->
 
+20260527 : 3.1.0 - Local Differential Privacy
+-------------------------------------------------------------------------------
+
+* [k-anonymity] sanitize column names (see CVE-2026-9617) (thanks to Buut)
+* [noise] properly sanitize anon.add_noise_on_datetime_column
+* [core] Add a policy param to remove_all_masking_rules
+* [dump] Support weird column names (thanks to Zsolt2)
+* [docker] Bump to pg18
+* [docker] Fix bad version (thanks to MonsieurTain)
+* [dp] Add LDP GRRM integration for Local Differential Privacy (Adem Bencheikh Lehocine)
+* [random] Add a function to generate a random Point in a Box (benoit lobreau)
+* [noise] Add GPS coordinate anonymisation functions (benoit lobreau)
+* [core] Massive amount of clippy fixes
+* [core] Upgrade to Rust 2024
+* [core] Upgrade from pgrx 0.16.1 to 0.18.0
+
+
 20260220 : 3.0.13 - Simplified Continous Delivery
 -------------------------------------------------------------------------------
 

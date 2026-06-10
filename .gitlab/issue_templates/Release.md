@@ -2,6 +2,8 @@
 * [ ] Check that **all** CI jobs run without errors on the `latest` branch
 * [ ] Close all remaining issues on the current milestone (if it's a major version)
 * [ ] Close the current milestone and open the next one (if it's a major version)
+* [ ] Create a Release MR
+* [ ] Run `cargo audit --fix` to update dependencies
 * [ ] Update the [Changelog]
 * [ ] Update the [AUTHORS.md] list
 * [ ] Write the announcement in [NEWS.md] (if it's a major version)

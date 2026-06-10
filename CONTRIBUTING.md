@@ -99,6 +99,7 @@ We also highly recommend installing `uv` !
 
 ``` console
 cargo install uv
+cargo install cargo-audit --features=fix
 ```
 
 Alternatively you use the docker image we built for that, simply by running:

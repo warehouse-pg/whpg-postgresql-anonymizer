@@ -21,6 +21,7 @@ workflow:
     - if: $CI_COMMIT_TAG
 
 include:
+  - local: .gitlab/job_templates/audit.yml
   - local: .gitlab/job_templates/doc.yml
   - local: .gitlab/job_templates/smoke_tests.yml
   ## Default PG version is ALWAYS built and tested

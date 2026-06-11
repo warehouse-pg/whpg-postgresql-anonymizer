@@ -68,7 +68,7 @@ dependencies = [
 
 [[package]]
 name = "anon"
-version = "3.0.13"
+version = "3.2.0-dev"
 dependencies = [
  "c_str_macro",
  "chrono",

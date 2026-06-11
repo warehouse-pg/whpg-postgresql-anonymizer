@@ -1,3 +1,4 @@
+use crate::log;
 use pgrx::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -51,11 +52,7 @@ impl From<&str> for SupportedObjects {
 
 /// Craft a seclabel from the provided information
 fn to_seclabel(profile: &str, kind: SupportedObjects, name: &str, label: &str) -> String {
-    let random = if cfg!(debug_assertions) {
-        fastrand::u128(..).to_string()
-    } else {
-        "test".into()
-    };
+    let random = fastrand::u128(..).to_string();
 
     format!(
         "SECURITY LABEL FOR {} ON {} {} IS $label_{}$ {} $label_{}$;",
@@ -518,7 +515,7 @@ pub fn import_role_rules(rules: pgrx::JsonB, provider: &str) {
     for (role_name, role_data) in &roles {
         let query = to_seclabel(provider, SupportedObjects::Role, role_name, role_data);
 
-        info!("{query:}");
+        log::debug1!("{query:}");
         Spi::run(&query).expect("Failed to create seclabel");
     }
 }
@@ -534,7 +531,7 @@ pub fn import_database_rules(rules: pgrx::JsonB, provider: &str) {
         .expect("No current database");
 
     for query in database.to_seclabels(current_database.as_ref(), provider) {
-        info!("{query:}");
+        log::debug1!("{query:}");
         Spi::run(&query).expect("Failed to create seclabel");
     }
 }

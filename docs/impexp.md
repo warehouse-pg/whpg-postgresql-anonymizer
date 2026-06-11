@@ -142,15 +142,11 @@ $$, 'impexp'
 The command outputs the `SECURITY LABEL` statements that where executed.
 
 ```text
-INFO:  SECURITY LABEL FOR impexp ON ROLE anna IS $$ MASKED $$;
  import_roles_rules
 --------------------
 
 (1 row)
 ```
-
-Note: This label is simplified for the example, in a production build the label
-would containe random label (`label_295103987224690337673989110229554009196`).
 
 For a database the json follows this schema:
 
@@ -214,25 +210,13 @@ $$, 'impexp'
 );
 ```
 
-The command outputs the `SECURITY LABEL` statements that where executed.
+The rules are now visible in the `pg_masking_rules` view:
 
-```text
-INFO:  SECURITY LABEL FOR impexp ON FUNCTION pg_catalog.md5(text) IS ↵
-$$ TRUSTED $$;
-INFO:  SECURITY LABEL FOR impexp ON SCHEMA test IS $$ TRUSTED $$;
-INFO:  SECURITY LABEL FOR impexp ON TABLE "test"."t1" IS $$ MASKED WHEN ↵
-c > 10 $$;
-INFO:  SECURITY LABEL FOR impexp ON COLUMN "test"."t1"."t" IS $$ MASKED ↵
-WITH FUNCTION pg_catalog.md5(t) $$;
-INFO:  SECURITY LABEL FOR impexp ON COLUMN "test"."t2"."t" IS $$ MASKED ↵
-WITH VALUE NULL $$;
-INFO:  SECURITY LABEL FOR impexp ON VIEW "test"."v" IS $$ MASKED WHEN ↵
-c > 10 $$;
-INFO:  SECURITY LABEL FOR impexp ON COLUMN "test"."v"."t" IS $$ MASKED ↵
-WITH FUNCTION pg_catalog.md5(t) $$;
-FUNCTION pg_catalog.md5(t)';
- import_database_rules
------------------------
-
-(1 row)
+``` sql
+SELECT relname,masking_filter
+FROM anon.pg_masking_rules
+WHERE relname ='t1';
+ relname |  masking_filter
+---------+-------------------
+ t1      | pg_catalog.md5(t)
 ```

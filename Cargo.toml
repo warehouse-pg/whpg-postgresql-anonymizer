@@ -1,6 +1,6 @@
 [package]
 name = "anon"
-version = "3.2.0-dev"
+version = "3.1.1"
 edition = "2024"
 
 [lib]

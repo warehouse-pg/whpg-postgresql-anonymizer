@@ -16,6 +16,7 @@ help of many contributors.
 Contributors
 -------------------------------------------------------------------------------
 
+* Mehmet Ince: Security report
 * Buut: Security report
 * Adem Bencheikh Lehocine: Differential Privacy
 * Daniel Bakker: Security reports

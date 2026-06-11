@@ -3,6 +3,21 @@ CHANGELOG
 
 <!-- git log --oneline $(git describe --tags --abbrev=0 @^)..@ -->
 
+20260527 : 3.1.1 - Security Release
+-------------------------------------------------------------------------------
+
+* [impexp] remove conditional randomization (thanks to Mehmet Ince)
+* [CI] Adding CSV files on ARM packages
+* [lint] exclude_rule 'MD013'
+* [meta] uv is now strongly recommended
+
+This release brings a fix for a SQL Injection threat (CVE-2026-11945). All
+users should upgrade as soon as possible. See [issue 643] for more details.
+
+[issue 643]: https://gitlab.com/dalibo/postgresql_anonymizer/-/work_items/643
+
+
+
 20260527 : 3.1.0 - Local Differential Privacy
 -------------------------------------------------------------------------------
 

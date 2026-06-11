@@ -75,6 +75,7 @@ spec:
     ALWAYS: $[[ inputs.always ]]
     ARCH: arm64
   script:
+    - make
     - make test
     - make deb rpm
   rules:

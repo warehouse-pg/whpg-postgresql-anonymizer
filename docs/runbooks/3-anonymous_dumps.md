@@ -25,7 +25,7 @@ information contained in the comment section.
 How it works
 -------------------------------------------------------------------------------
 
-![](../images/anon-Dump.drawio.png)
+![Anon Dump image](../images/anon-Dump.drawio.png)
 
 Learning Objective
 -------------------------------------------------------------------------------
@@ -185,8 +185,9 @@ export PGHOST=localhost
 pg_dump -U anon_dumper boutique --table=website_comment > /tmp/dump.sql
 ```
 
-Exercises
--------------------------------------------------------------------------------
+## Exercises
+
+---
 
 ### E301 - Dump the anonymized data into a new database
 
@@ -217,8 +218,9 @@ this field while maintaining the fact that some values appear multiple times.
 and then use function `jsonb_set` replace the `meta` key
 
 
-Solutions
--------------------------------------------------------------------------------
+## Solutions
+
+---
 
 ### S301
 

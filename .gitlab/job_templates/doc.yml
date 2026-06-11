@@ -14,12 +14,17 @@ variables:
 ##
 ## L I N T
 ##
+"pre-commit":
+  stage: lint
+  image: dalibo/buildpack-rust:trixie
+  script:
+    - uvx prek run
+
 "lint-markdown":
   stage: lint
-  image: ruby:alpine
+  image: dalibo/buildpack-rust:trixie
   script:
-    - gem install mdl
-    - mdl docs/*.md *.md
+    - make lint-md
 
 ##
 ## T E S T
@@ -48,4 +53,3 @@ demo:
     paths:
       - demo/*.out
     expire_in: 1 day
-

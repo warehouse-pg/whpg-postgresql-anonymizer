@@ -15,11 +15,10 @@ repos:
         entry: codespell
         language: system
         types: [file]
-  - repo: https://github.com/markdownlint/markdownlint
-    rev: v0.13.0
+  - repo: https://github.com/rvben/rumdl-pre-commit
+    rev: v0.2.13
     hooks:
-      - id: markdownlint
-        exclude: docs/(dev|how-to|tutorials|runbooks)
+      - id: rumdl-fmt  # Auto-format and fail if issues remain
   - repo: local
     hooks:
       - id: rustfmt

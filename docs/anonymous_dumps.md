@@ -71,9 +71,7 @@ __NOTES:__
 Anonymizing an SQL file
 -----------------------------------------------------------------------------
 
-![](images/anon-Files.drawio.png)
-
-[Install with docker]: INSTALL.md#install-with-docker
+![Anon Files image](images/anon-Files.drawio.png)
 
 > In previous versions of the documentation, this method was also called
 > « anonymizing black box ».
@@ -86,7 +84,7 @@ to that `/dump.sh` script and it will return an anonymized dump.
 
 Here's an example in 4 steps:
 
-_Step 1:_  Dump your original data (for instance `dump.sql`)
+_Step 1:_ Dump your original data (for instance `dump.sql`)
 
 ```console
 pg_dump --format=plain [...] my_db > dump.sql
@@ -102,7 +100,7 @@ If you want to maintain the owners and grants, you need export them with
 (pg_dumpall -Fp [...] --roles-only && pg_dump -Fp [...] my_db ) > dump.sql
 ```
 
-_Step 2:_  Write your masking rules in a separate file (for instance `rules.sql`)
+_Step 2:_ Write your masking rules in a separate file (for instance `rules.sql`)
 
 ```sql
 RESET search_path;
@@ -113,7 +111,7 @@ SECURITY LABEL FOR anon ON COLUMN people.lastname
 -- etc.
 ```
 
-_Step 3:_  Pass the dump and the rules through the docker image and receive an
+_Step 3:_ Pass the dump and the rules through the docker image and receive an
 anonymized dump !
 
 ```console

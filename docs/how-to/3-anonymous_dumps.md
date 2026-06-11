@@ -16,12 +16,12 @@ information contained in the comment section.
 
 ## How it works
 
-![](img/anon_dump.png)
+![Anon Dump image](img/anon_dump.png)
 
 ## Learning Objective
 
--   Extract the anonymized data from the database
--   Write a custom masking function to handle a JSON field.
+- Extract the anonymized data from the database
+- Write a custom masking function to handle a JSON field.
 
 ## Load the data
 
@@ -46,7 +46,7 @@ COPY website_comment
 FROM '/tmp/website_comment.tsv'
 ```
 
----
+------------------------------------------------------------------------
 
 ``` run-postgres
 SELECT
@@ -171,10 +171,10 @@ the fact that some values appear multiple times.
 Replace the `remove_content` function with a better one called
 `clean_comment` that will:
 
--   Remove the content key
--   Replace the \"name\" value with a fake last name
--   Replace the \"ip_address\" value with its MD5 signature
--   Nullify the \"email\" key
+- Remove the content key
+- Replace the \"name\" value with a fake last name
+- Replace the \"ip_address\" value with its MD5 signature
+- Nullify the \"email\" key
 
 > HINT: Look at the `jsonb_set()` and `jsonb_build_object()` functions
 

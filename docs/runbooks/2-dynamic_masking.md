@@ -16,9 +16,9 @@ authentic data.
 Requirements
 -------------------------------------------------------------------------------
 
-**Please check out the [intro] of this tutorial if you haven't read it yet**
+Please check out the [intro] of this tutorial if you haven't read it yet
 
-[intro]: tutorials/0-intro/
+[intro]: ../tutorials/0-intro/
 
 The Story
 -------------------------------------------------------------------------------
@@ -33,7 +33,7 @@ Paul has 2 employees:
 How it works
 -------------------------------------------------------------------------------
 
-![](../images/anon-Dynamic.drawio.png)
+![Anon Dynamic image](../images/anon-Dynamic.drawio.png)
 
 Objectives
 -------------------------------------------------------------------------------
@@ -47,7 +47,7 @@ In this section, we will learn:
 The `company` table
 -------------------------------------------------------------------------------
 
-``` { .run-postgres parse_query=False }
+```text { .run-postgres parse_query=False }
 
 DROP TABLE IF EXISTS supplier CASCADE;
 
@@ -76,7 +76,7 @@ SELECT * FROM company;
 The `supplier` table
 -------------------------------------------------------------------------------
 
-``` { .run-postgres parse_query=False }
+```text { .run-postgres parse_query=False }
 CREATE TABLE supplier (
     id SERIAL PRIMARY KEY,
     fk_company_id INT REFERENCES company(id),
@@ -115,7 +115,7 @@ Dynamic Masking
 
 ### Activate the masking engine
 
-``` { .run-postgres parse_query=False }
+```text { .run-postgres parse_query=False }
 ALTER DATABASE boutique
   SET anon.transparent_dynamic_masking TO true;
 ```
@@ -131,7 +131,7 @@ GRANT pg_read_all_data to pierre;
 
 Now connect as Pierre and try to read the supplier table:
 
-``` { .run-postgres user=pierre}
+```text { .run-postgres user=pierre}
 SELECT * FROM supplier;
 ```
 
@@ -152,19 +152,20 @@ SECURITY LABEL FOR anon ON COLUMN supplier.contact
 
 Now connect as Pierre and try to read the supplier table again:
 
-``` { .run-postgres user=pierre}
+```text { .run-postgres user=pierre}
 SELECT * FROM supplier;
 ```
 
----
+-------------------------------------------------------------------------------
 
 Now connect as Jack and try to read the real data:
 
-``` { .run-postgres user=jack }
+```text { .run-postgres user=jack }
 SELECT * FROM supplier;
 ```
 
-Exercises
+## Exercises
+
 -------------------------------------------------------------------------------
 
 ### E201 - Guess who is the CEO of "Johnny's Shoe Store"
@@ -198,8 +199,8 @@ identity of their employees...
 [random functions] !
 
 [documentation]: https://postgresql-anonymizer.readthedocs.io/en/stable/
-[faking functions]: masking_functions#faking
-[random functions]: masking_functions#randomization
+[faking functions]: ../masking_functions#faking
+[random functions]: ../masking_functions#randomization
 
 Connect as Pierre and check that he cannot view the real company info.
 
@@ -222,14 +223,15 @@ function.**
 **Write a new masking rule over the `name` field by using a
 [pseudonymizing function].**
 
-[pseudonymizing function]: masking_functions#pseudonymization
+[pseudonymizing function]: ../masking_functions#pseudonymization
 
-Solutions
+## Solutions
+
 -------------------------------------------------------------------------------
 
 ### S201
 
-``` { .run-postgres user=pierre }
+```text { .run-postgres user=pierre }
 SELECT s.id, s.contact, s.job_title, c.name
 FROM supplier s
 JOIN company c ON s.fk_company_id = c.id;
@@ -248,19 +250,19 @@ IS 'MASKED WITH FUNCTION anon.random_string(10)';
 
 Now connect as Pierre and read the table again:
 
-``` { .run-postgres user=pierre }
+```text { .run-postgres user=pierre }
 SELECT * FROM company;
 ```
 
 Pierre will see different "fake data" every time he reads the table:
 
-``` { .run-postgres user=pierre }
+```text { .run-postgres user=pierre }
 SELECT * FROM company;
 ```
 
 Jack still sees the real data
 
-``` { .run-postgres user=jack }
+```text { .run-postgres user=jack }
 SELECT * FROM company;
 ```
 
@@ -279,11 +281,11 @@ SECURITY LABEL FOR  anon ON COLUMN company.name
 
 Connect as Pierre and read the table multiple times:
 
-``` { .run-postgres user=pierre }
+```text { .run-postgres user=pierre }
 SELECT * FROM company;
 ```
 
-``` { .run-postgres user=pierre }
+```text { .run-postgres user=pierre }
 SELECT * FROM company;
 ```
 

@@ -15,6 +15,8 @@ Here's a list of **open-source** projects with similar goals. AS the PostgreSQL
 Anonymizer extension is often compared to some of them, we try to maintain the
 feature matrix below:
 
+<!-- rumdl-disable MD033 -->
+
 |  Name                   | rules<br>syntax | static<br>masking | dynamic<br>masking | backup<br>masking | replica<br>masking | FDW<br>masking |
 | ----------------------- | --------------- | ----------------- | ------------------ | ----------------- | ------------------ | -------------- |
 | [PostgreSQL Anonymizer] | SQL             |       ✅          |        ✅          |    ✅             |   ✅               |   ✅           |

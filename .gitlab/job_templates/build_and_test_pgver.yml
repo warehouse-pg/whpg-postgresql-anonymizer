@@ -42,7 +42,7 @@ spec:
     ALWAYS: $[[ inputs.always ]]
   script:
     # lint only for the default PG version
-    - test -z "${ALWAYS}" || make lint
+    - test -z "${ALWAYS}" || make lint-rs
     # Build the extension package
     - make
     # Launch a postgres instance and run the unit tests

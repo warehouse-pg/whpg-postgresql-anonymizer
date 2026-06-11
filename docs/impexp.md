@@ -111,7 +111,7 @@ SELECT jsonb_pretty(x) FROM anon.export_current_database_rules('impexp') AS F(x)
 ```
 
 If no masking policy is provided, `anon` is the default. In this case all the
-masking policies will be exported, including thoses added by the extension
+masking policies will be exported, including those added by the extension
 (functions in the `pg_catalog` or `anon` schema).
 
 Import
@@ -123,7 +123,7 @@ objects must exist beforehand with the correct type.
 A masking rule is a string.
 
 The role rules are imported with `anon.import_roles_rules(rule, provider)`.
-where `provier` is the masking policy and defaults to `anon` and  `rule` is a
+where `provider` is the masking policy and defaults to `anon` and `rule` is a
 json string composed of a hashmap where:
 
 * each key is a role name;
@@ -150,21 +150,21 @@ The command outputs the `SECURITY LABEL` statements that where executed.
 
 For a database the json follows this schema:
 
-* `mask`: an optionnal key, it contains the masking rule
+* `mask`: an optional key, it contains the masking rule
 * `schemas`:
-   * `mask`: an optionnal key, it contains the masking rule
-   * `functions`: an optionnal key, it contains a hasmap where:
-      * each key is a valid function name, function with duplicate names should
-        include the parameter list;
-      * each object is a masking rule.
-   * `tables`|`views`|`foreign tables`: optionnal keys key, each can contain
-     a hasmap where:
-      * each key is a valid relation name of the specified kind;
-      * each object contains:
-         * `mask`: an optionnal key, it contains the masking rule;
-         * `columns`: a hashmap of columns where:
-            * each key is a valid column name;
-            * each object is a masking rule.
+    * `mask`: an optional key, it contains the masking rule
+    * `functions`: an optional key, it contains a hasmap where:
+        * each key is a valid function name, function with duplicate names should
+    include the parameter list;
+        * each object is a masking rule.
+    * `tables`|`views`|`foreign tables`: optional keys key, each can contain
+    a hasmap where:
+        * each key is a valid relation name of the specified kind;
+        * each object contains:
+            * `mask`: an optional key, it contains the masking rule;
+            * `columns`: a hashmap of columns where:
+                * each key is a valid column name;
+                * each object is a masking rule.
 
 The security labels are created in the current database and the provided masking
 policy (or `anon` otherwise) with the `anon.import_database_rules(rules,

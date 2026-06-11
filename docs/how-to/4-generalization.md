@@ -16,19 +16,19 @@ generalized views to Pierre.
 
 ## How it works
 
-![](./img/anon_generalized.png)
+![Anon Generalized image](./img/anon_generalized.png)
 
 ## Learning Objective
 
 In this section, we will learn:
 
--   The difference between masking and generalization
--   The concept of \"K-anonymity\"
+- The difference between masking and generalization
+- The concept of \"K-anonymity\"
 
 ## The \"employee\" table
 
 
-``` { .run-postgres parse_query=False }
+```text { .run-postgres parse_query=False }
 DROP TABLE IF EXISTS employee CASCADE;
 
 CREATE TABLE employee (
@@ -220,7 +220,7 @@ FROM employee;
 '[]' will include the upper bound
 :::
 
-----
+------------------------------------------------------------------------
 
 ``` run-postgres
 SELECT *

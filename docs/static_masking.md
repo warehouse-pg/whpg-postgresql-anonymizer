@@ -190,7 +190,7 @@ Important considerations:
   Monitor your system resources when increasing this value.
 * **Worker Availability**: The actual number of workers used may be limited by
   PostgreSQL's `max_worker_processes` configuration.
-* **Logs**: In this first version of parallel static masking, dynmic background
+* **Logs**: In this first version of parallel static masking, dynamic background
   workers are used. So there is no communication between main and background
   process. That's why errors are logged into the PostgreSQL log file, but not
   in stdout. If anonymize_database_parallel response is False, then check pg logs.
@@ -210,7 +210,7 @@ Shuffling
 
 This is useful for foreign keys because referential integrity will be kept.
 
-**IMPORTANT:**  `shuffle_column()` is not a [masking function] because it works
+**IMPORTANT:** `shuffle_column()` is not a [masking function] because it works
 "vertically" : it will modify all the values of a column at once.
 
 [masking function]: masking_functions.md

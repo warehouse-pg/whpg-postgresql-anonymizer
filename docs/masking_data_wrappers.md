@@ -16,7 +16,7 @@ Of course the remote data source can be another PostgreSQL instance !
 Example
 --------------------------------------------------------------------------------
 
-Here's a basic CSV file containing  application logs
+Here's a basic CSV file containing application logs
 
 ``` bash
 $ cat /tmp/app.log
@@ -77,5 +77,3 @@ SET ROLE some_masked_user;
 
 COPY files.app_log TO '/tmp/anonymized_app.log'
 ```
-
-

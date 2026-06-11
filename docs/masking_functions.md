@@ -81,15 +81,15 @@ dataset will remain meaningful.
   coordinates located in a radius (default `10.0`) around a point. The radius can
   be expressed in kimometers (default) or miles.
 
-  ```sql
-  CREATE TABLE customer( .... , gps_location geometry(Point, 4326));
+    ```sql
+    CREATE TABLE customer( .... , gps_location geometry(Point, 4326));
 
-  SECURITY LABEL FOR anon ON COLUMN customer.gps_location
-  IS 'MASKED WITH FUNCTION ST_SetSRID(
+    SECURITY LABEL FOR anon ON COLUMN customer.gps_location
+    IS 'MASKED WITH FUNCTION ST_SetSRID(
         noisy_gps_coordinates(gps_location::point, 10.0, true)::geometry,
         4326
-  )';
-  ```
+    )';
+    ```
 
 **WARNING** : The `noise()` masking functions are vulnerable to a form of
 repeat attack, especially with [Dynamic Masking]. A masked user can guess
@@ -244,7 +244,7 @@ There a function for each subtype of range:
 * `anon.random_in_tstzrange('[2022-10-01,2022-10-31]')` returns a
   TIMESTAMP WITH TIMEZONE in october 2022
 
-**NOTE:**  It is not possible to get a random value from a RANGE with an
+**NOTE:** It is not possible to get a random value from a RANGE with an
 infinite bound. For example `anon.random_in_int4range('[2022,)')` returns NULL.
 
 
@@ -262,7 +262,7 @@ based on a sequence.
 Each call to these functions will return a incremented value much like the
 [nextval()] function.
 
-[netval()]: https://www.postgresql.org/docs/current/functions-sequence.html
+[nextval()]: https://www.postgresql.org/docs/current/functions-sequence.html
 
 At any time, you can reset the current sequence value with a new value.
 For instance:
@@ -548,7 +548,7 @@ Hashing is another pseudonymization technique (see **WARNING** above). In
 practice it is sometimes useful to generate a determinist hash of the original
 data.
 
-For instance, when a pair of  primary key / foreign key is a "natural key",
+For instance, when a pair of primary key / foreign key is a "natural key",
 it may contain actual information ( like a customer number containing a birth
 date or something similar).
 
@@ -558,17 +558,17 @@ relatively unusual source data. Therefore, the
 * `anon.digest(value,salt,algorithm)` lets you choose a salt, and a hash algorithm
   from a pre-defined list
 
-* `anon.hash(value)`  will return a text hash of the value using a secret salt
+* `anon.hash(value)` will return a text hash of the value using a secret salt
   (defined by the `anon.salt` parameter) and hash algorithm (defined by the
   `anon.algorithm` parameter). The default value of `anon.algorithm` is
   `sha256` and possible values are: md5, sha224, sha256, sha384 or sha512.
   The default value of `anon.salt` is an empty string. You can modify these
   values with:
 
-  ```sql
-  ALTER DATABASE foo SET anon.salt TO 'xsfnjefnjsnfjsnf';
-  ALTER DATABASE foo SET anon.algorithm TO 'sha384';
-  ```
+    ```sql
+    ALTER DATABASE foo SET anon.salt TO 'xsfnjefnjsnfjsnf';
+    ALTER DATABASE foo SET anon.algorithm TO 'sha384';
+    ```
 
 Keep in mind that hashing is a form a [Pseudonymization]. This means that the
 data can be "de-anonymized" using the hashed value and the masking function. If an

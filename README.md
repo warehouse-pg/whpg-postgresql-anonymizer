@@ -39,7 +39,9 @@ cloud service providers, development frameworks and PostgreSQL forks:
 <a href="#" class="card"><img src="docs/images/logos/yugabyte.png"></a>
 </div>
 
-See the [INSTALL](install) section for more details.
+See the [INSTALL] section for more details.
+
+[INSTALL]: https://postgresql-anonymizer.readthedocs.io/en/latest/INSTALL/
 
 Principles
 ------------------------------------------------------------------------------
@@ -69,7 +71,7 @@ instance without using an external tool is crucial to limit the exposure and
 the risks of data leak.
 
 In addition, various [Masking Functions] are available : randomization, faking,
-partial scrambling, shuffling, noise or even your own custom function!
+partial scrambling, shuffling, noise, generalization or even your own custom function!
 
 Finally, the extension offers a panel of [detection] functions that will try to
 guess which columns need to be anonymized.
@@ -84,7 +86,6 @@ guess which columns need to be anonymized.
 [Masking Functions]: https://postgresql-anonymizer.readthedocs.io/en/stable/masking_functions/
 [Masking Views]: https://postgresql-anonymizer.readthedocs.io/en/stable/masking_views/
 [Masking Data Wrappers]: https://postgresql-anonymizer.readthedocs.io/en/stable/masking_data_wrappers/
-[generalization]: https://postgresql-anonymizer.readthedocs.io/en/stable/masking_views/#generalization
 [detection]: https://postgresql-anonymizer.readthedocs.io/en/stable/detection/
 
 
@@ -215,4 +216,4 @@ You can also [open a public issue] on gitlab
 If you need enterprise support or if you want to sponsor the project, send us
 a message at <contact@dalibo.com>.
 
-[open an public issue]: https://gitlab.com/dalibo/postgresql_anonymizer/issues
+[open a public issue]: https://gitlab.com/dalibo/postgresql_anonymizer/issues

@@ -350,7 +350,13 @@ docker_init: #: start a docker container
 ## L I N T
 ##
 
-lint:
+
+lint: lint-rs lint-md
+
+lint-md:
+	uvx rumdl check
+
+lint-rs:
 	cargo clippy --release -- -Dwarnings
 
 ##

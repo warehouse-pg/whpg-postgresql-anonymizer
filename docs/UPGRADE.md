@@ -1,4 +1,5 @@
-Upgrade
+# Upgrade
+
 ==============================================================================
 
 
@@ -7,7 +8,8 @@ The operation `ALTER EXTENSION ... UPDATE ...` is not supported.
 
 You need to drop and recreate the extension after every upgrade.
 
-Upgrade to version 3.0 and further versions
+## Upgrade to version 3.0 and further versions
+
 -------------------------------------------------------------------------------
 
 ### PostgreSQL 13 is not supported anymore
@@ -34,7 +36,8 @@ If you wrote SQL requests using the `anon.pg_masking_rules` view, you must
 replace them with `anon.user_rules` view and adapt accordingly.
 
 
-Upgrade to version 2.0 and further versions
+## Upgrade to version 2.0 and further versions
+
 -------------------------------------------------------------------------------
 
 With version 2, the entire core library was rewritten in Rust. This is a major
@@ -52,7 +55,8 @@ version 1.3 should work with version 2.0 !
     `dnf install https://yum.dalibo.org/labs/dalibo-labs-4-1.noarch.rpm`
 
 
-Upgrade to version 1.3 and further versions
+## Upgrade to version 1.3 and further versions
+
 -------------------------------------------------------------------------------
 
 Starting with version 1.3, the extension enforces a series of security checks

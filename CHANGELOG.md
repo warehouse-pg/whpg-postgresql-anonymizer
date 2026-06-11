@@ -35,7 +35,7 @@ users should upgrade as soon as possible. See [issue 643] for more details.
 * [core] Upgrade from pgrx 0.16.1 to 0.18.0
 
 
-20260220 : 3.0.13 - Simplified Continous Delivery
+20260220 : 3.0.13 - Simplified Continuous Delivery
 -------------------------------------------------------------------------------
 
 ( tags from 3.0.6 to 3.0.12 were used for CI testing and are skipped )
@@ -114,7 +114,8 @@ users should upgrade as soon as possible. See [issue 643] for more details.
 * [pseudo] Introduce new shift/xor functions
 * [pseudo] Prevent masked users from brute forcing the pseudonymizing functions
 * [doc] Install from source: fixed typo in PGVER variable (pkhartsk)
-* [tdm] FIX #553 - Respect the FROM ONLY clause for masked users (thanks to MonsieurTain)
+* [tdm] FIX #553 - Respect the FROM ONLY clause for masked users
+  (thanks to MonsieurTain)
 * [doc] Add missing semicolon in quickstart (Marcus Olsson)
 * [doc] Corrects typo (mardub)
 
@@ -293,7 +294,7 @@ users should upgrade as soon as possible. See [issue 643] for more details.
 * [doc] Database-level settings are visible only in future sessions
 * [dynamic] Disable permission check for the masking subquery
 * [random] random_string(0) must return an empty string (José Pedro Saraiva)
-* RawParseMode_RAW_PARSE_DEFAULT  is deprecated
+* RawParseMode_RAW_PARSE_DEFAULT is deprecated
 * Build on ARM64 (José Pedro Saraiva)
 * Transparent Dynamic Masking
 
@@ -550,7 +551,8 @@ __Changes:__
 * [core] Simplify the main masking event trigger
 * [doc] Warning about backups consistency
 * [tests] noise tests can hit extreme values
-* [noise] Fix numeric_value_out_of_range and datetime_field_overflow errors (@sebastien-helbert)
+* [noise] Fix numeric_value_out_of_range and datetime_field_overflow errors
+  (@sebastien-helbert)
 * [docker] add postgresql faker
 * [pseudo] FIX #254: masked roles can use pseudo functions
 * [doc] missing URL for source install (@Krysztophe)
@@ -626,7 +628,7 @@ __Changes:__
 * [doc] FIX #168: how to alter a masked column (Rodrigo Otsuka)
 * [doc] FIX #174: How to anonymize 2 columns simultaneously (Nicolas Peltier)
 * [rules] FIX #181: handle all chars in MASKED WITH VALUES (Matthieu Larcher)
-* [in-place] Refactor anonymize_database to improve perfs  (Sébastien Helbert)
+* [in-place] Refactor anonymize_database to improve perfs (Sébastien Helbert)
 * [core] Add support of partitioned tables (Dmitry Fomin)
 * [core] Add support of foreign tables (Paul Bonaud)
 * [core] Add schemaname in `pg_masking_rules`
@@ -681,7 +683,7 @@ __Changes:__
 * [random] new masking function: `anon.random_in(ARRAY['yes','no','maybe'])`
 * [in-place] defer all deferrable constraints
 * [doc] how to dump roles when using the black box method
-* [dump] FIX #146: export sequences data  (Joe Auty)
+* [dump] FIX #146: export sequences data (Joe Auty)
 * [doc] `anon.shuffle()` is not a masking function
 * [dump] FIX #129: `--file` option not working (Yann Robin)
 * [dump] use arrays for argument lists
@@ -745,9 +747,7 @@ __Changes:__
 
 * Introduce the Generalization method with 6 functions that transforms dates
   and numeric values into ranges of value.
-
 * Introduce a k-anonymity assessment function.
-
 * [faking] Add `anon.lorem_ipsum()` to generate classic lorem ipsum texts
 * [destruction] New syntax `MASKED WITH VALUE ...`
 * [doc] Install on Ubuntu 18.04 (many thanks to Jan Birk )
@@ -805,30 +805,30 @@ __Changes:__
 * Anonymous dumps : Export the entire anonymized database with
   the new `dump()` function. For instance:
 
-  ```console
-  psql -q -t -A -c 'SELECT anon.dump()' the_database
-  ```
+    ```console
+    psql -q -t -A -c 'SELECT anon.dump()' the_database
+    ```
 
 * Dynamic Masking : new functions `start_dynamic_masking()` and
   `stop_dynamic_masking()`
 
 * shuffle an entire column with the new function :
 
-  ```sql
-  SELECT anon.shuffle_column('employees','salary', 'id');
-  ```
+    ```sql
+    SELECT anon.shuffle_column('employees','salary', 'id');
+    ```
 
 * Add +/-33% of noise to a column with:
 
-  ```sql
-  SELECT anon.numeric_noise_on_column('employee','salary',0.33);
-  ```
+    ```sql
+    SELECT anon.numeric_noise_on_column('employee','salary',0.33);
+    ```
 
 * Add +/-10 years of noise to a date with :
 
-  ```sql
-  SELECT anon.datetime_noise_on_column('employee','birthday','10 years');
-  ```
+    ```sql
+    SELECT anon.datetime_noise_on_column('employee','birthday','10 years');
+    ```
 
 * Renamed faking functions for clarity
 
@@ -851,15 +851,15 @@ __Changes:__
 
 * Declare a masked column with:
 
-  ```sql
-  COMMENT ON COLUMN people.name IS 'MASKED WITH FUNCTION anon.random_last_name()';
-  ```
+    ```sql
+    COMMENT ON COLUMN people.name IS 'MASKED WITH FUNCTION anon.random_last_name()';
+    ```
 
 * Declare a masked role with :
 
-  ```sql
-  COMMENT ON ROLE untrusted_user IS 'MASKED';
-  ```
+    ```sql
+    COMMENT ON ROLE untrusted_user IS 'MASKED';
+    ```
 
 ### New functions for partial scrambling
 

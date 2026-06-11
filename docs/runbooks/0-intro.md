@@ -1,8 +1,10 @@
 ---
+
 run-sql:
-  - dbname: boutique
-  - user: paul
-  - parse_query: False
+
+- dbname: boutique
+- user: paul
+- parse_query: False
 ...
 
 
@@ -37,9 +39,9 @@ data.
 
 Using the simple example above, we will learn:
 
--   How to write masking rules
--   The difference between static and dynamic masking
--   Implementing advanced masking techniques
+- How to write masking rules
+- The difference between static and dynamic masking
+- Implementing advanced masking techniques
 
 
 ## About GDPR
@@ -49,8 +51,8 @@ general concepts of anonymization.
 
 For more information about it, please refer to the talk below:
 
--   [Anonymisation, Au-delà du RGPD](https://www.youtube.com/watch?v=KGSlp4UygdU) (Video / French)
--   [Anonymization, Beyond GDPR](https://public.dalibo.com/exports/conferences/_archives/_2019/20191016_anonymisation_beyond_GDPR/anonymisation_beyond_gdpr.pdf)
+- [Anonymisation, Au-delà du RGPD](https://www.youtube.com/watch?v=KGSlp4UygdU) (Video / French)
+- [Anonymization, Beyond GDPR](https://public.dalibo.com/exports/conferences/_archives/_2019/20191016_anonymisation_beyond_GDPR/anonymisation_beyond_gdpr.pdf)
     (PDF / english)
 
 
@@ -58,12 +60,12 @@ For more information about it, please refer to the talk below:
 
 In order to make this workshop, you will need:
 
--   A Linux VM ( preferably `Debian 12 bookworm` or `Ubuntu 24.04`)
--   A PostgreSQL instance ( preferably `PostgreSQL 17` )
--   The PostgreSQL Anonymizer (anon) extension, installed and
+- A Linux VM ( preferably `Debian 12 bookworm` or `Ubuntu 24.04`)
+- A PostgreSQL instance ( preferably `PostgreSQL 17` )
+- The PostgreSQL Anonymizer (anon) extension, installed and
     initialized by a superuser
--   A database named "boutique" owned by a **superuser** called "paul"
--   A role "pierre" and a role "jack", both allowed to connect to
+- A database named "boutique" owned by a **superuser** called "paul"
+- A role "pierre" and a role "jack", both allowed to connect to
     the database "boutique"
 
 Check out the [INSTALL] section to learn how to install
@@ -71,10 +73,8 @@ the [PostgreSQL Anonymizer] extension:
 
 [INSTALL]: https://postgresql-anonymizer.readthedocs.io/en/stable/INSTALL/
 
-!!! tip
-
-    A simple way to deploy a workshop environment is to install [Docker Desktop]
-    and download the image below:
+A simple way to deploy a workshop environment is to install [Docker Desktop]
+and download the image below:
 
 
 ``` console
@@ -103,7 +103,7 @@ docker exec -it anon_tuto psql -U postgres
 
 We will with 3 different users:
 
-``` { .run-postgres user=postgres dbname=postgres show_result=false }
+```text { .run-postgres user=postgres dbname=postgres show_result=false }
 CREATE ROLE paul LOGIN SUPERUSER PASSWORD 'CHANGEME';
 
 CREATE ROLE pierre LOGIN PASSWORD 'CHANGEME';
@@ -137,13 +137,13 @@ chmod 0600 ~/.pgpass
 
 We will work on a database called "boutique":
 
-``` { .run-postgres user=postgres dbname=postgres }
+```text { .run-postgres user=postgres dbname=postgres }
 CREATE DATABASE boutique OWNER paul;
 ```
 
 We need to activate the `anon` library inside that database:
 
-``` { .run-postgres user=postgres dbname=postgres }
+```text { .run-postgres user=postgres dbname=postgres }
 ALTER DATABASE boutique
   SET session_preload_libraries = 'anon';
 ```

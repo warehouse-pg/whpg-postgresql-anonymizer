@@ -10,12 +10,11 @@ AS
 $$
 WITH RECURSIVE
     is_masked_oid AS (
-        SELECT
-            c.oid AS relid,       -- Table OID
-            a.attnum AS attnum    -- Column Attribute Number
-        FROM anon.pg_masking_rules mr
-        INNER JOIN pg_class c ON c.relname = mr.relname
-        INNER JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = mr.attname
+        SELECT sl.objoid AS relid,            -- Table OID
+               sl.objsubid::integer AS attnum -- Column Attribute Number
+         FROM pg_seclabel sl
+        WHERE sl.provider = 'anon'
+          AND sl.objsubid > 0
     ),
     children AS (
 

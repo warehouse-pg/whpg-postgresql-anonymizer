@@ -49,6 +49,9 @@ $$
   SET search_path=''
 ;
 
+SECURITY LABEL FOR anon ON FUNCTION anon.digest(TEXT, TEXT, TEXT)
+  IS 'RESTRICTED';
+
 --
 -- Return a hash value for a seed
 --
@@ -73,5 +76,8 @@ $$
   SECURITY DEFINER
   SET search_path = ''
 ;
+
+SECURITY LABEL FOR anon ON FUNCTION anon.hash(TEXT)
+  IS 'RESTRICTED';
 
 RESET search_path;

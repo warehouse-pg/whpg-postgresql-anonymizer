@@ -3,6 +3,13 @@ CHANGELOG
 
 <!-- git log --oneline $(git describe --tags --abbrev=0 @^)..@ -->
 
+20260629 : 3.1.3 - Missing ARM builds
+-------------------------------------------------------------------------------
+
+* [CI] Re-run the ARM build jobs
+* [meta] update the release process
+
+
 20260629 : 3.1.2 - Security Release
 -------------------------------------------------------------------------------
 

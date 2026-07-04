@@ -10,6 +10,7 @@ The installation process is composed of 4 basic steps:
 There are multiple ways to install the extension :
 
 * [Install on RedHat / Rocky Linux]
+* [Install on Fedora]
 * [Install on Debian / Ubuntu]
 * [Install on SUSE]
 * [Install with Ansible]
@@ -31,6 +32,7 @@ See [Load the extension] for more details.
 If you're having any problem, check the [Troubleshooting] section.
 
 [Install on RedHat / Rocky Linux]: #install-on-redhat-rocky-linux-alma-linux
+[Install on Fedora]: #install-on-fedora
 [Install on Debian / Ubuntu]: #install-on-debian-ubuntu
 [Install on SUSE]: #install-on-suse
 [Install with Ansible]: #install-with-ansible
@@ -97,6 +99,47 @@ ALTER DATABASE foo SET session_preload_libraries = 'anon';
 > i.e. **You need to reconnect to the database for the change to visible**
 
 
+
+_Step 3:_ Close your session and open a new one. Create the extension.
+
+```sql
+CREATE EXTENSION anon;
+SELECT anon.init();
+```
+
+All new connections to the database can now use the extension.
+
+Install on Fedora
+------------------------------------------------------------------------------
+
+The extension is packaged natively for Fedora, so there is no repository to
+add.
+
+_Step 1:_ Deploy
+
+```console
+sudo dnf install postgresql16-anonymizer
+```
+
+This also pulls in the matching `postgresql16-server` package. Fedora packages
+the extension for PostgreSQL 16 only, under versioned package names; this is
+independent of the default PostgreSQL version of your Fedora release (Fedora 44
+ships PostgreSQL 18). For another major version, use
+[our own RPM packages](#install-on-redhat-rocky-linux-alma-linux) or install
+[from source](#install-from-source).
+
+!!! note
+
+    Fedora ships the version that was current when the release was built, so
+    it may lag behind the latest upstream release. For a more recent version,
+    install [our own RPM packages](#install-on-redhat-rocky-linux-alma-linux)
+    or [from source](#install-from-source).
+
+_Step 2:_ Load the extension.
+
+```sql
+ALTER DATABASE foo SET session_preload_libraries = 'anon';
+```
 
 _Step 3:_ Close your session and open a new one. Create the extension.
 

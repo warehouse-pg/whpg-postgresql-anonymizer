@@ -29,6 +29,8 @@ pub static ANON_TRANSPARENT_DYNAMIC_MASKING: GucSetting<bool> = GucSetting::<boo
 
 pub static ANON_STATIC_MASKING: GucSetting<bool> = GucSetting::<bool>::new(true);
 
+pub static ANON_STATIC_MASKING_DROP_INDEXES: GucSetting<bool> = GucSetting::<bool>::new(false);
+
 pub static ANON_MAX_BG_WORKERS: GucSetting<i32> = GucSetting::<i32>::new(4);
 
 // The GUC vars below are not used in the Rust code
@@ -110,6 +112,15 @@ pub fn register_gucs() {
         c"Static Masking engine",
         c"",
         &ANON_STATIC_MASKING,
+        GucContext::Suset,
+        GucFlags::default(),
+    );
+
+    GucRegistry::define_bool_guc(
+        c"anon.static_masking.drop_indexes",
+        c"Drop secondary indexes during static masking and rebuild them afterwards",
+        c"",
+        &ANON_STATIC_MASKING_DROP_INDEXES,
         GucContext::Suset,
         GucFlags::default(),
     );

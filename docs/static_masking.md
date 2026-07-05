@@ -200,6 +200,58 @@ Important considerations:
   remain unchanged. In such situation, check the logs to find which tables were
   not anonymized, and retry to apply the masking rules with anon.anonymize_table().
 
+Faster masking by dropping indexes
+------------------------------------------------------------------------------
+
+!!! warning "Beta"
+
+    This option is still considered **beta** for now: please consider opening an
+    issue if you run into any bug.
+
+Static masking keeps every secondary index up to date while it rewrites the
+masked rows, which is often the slowest part on a large, heavily-indexed table.
+When `anon.static_masking.drop_indexes` is enabled, `anonymize_table()` (and
+therefore `anonymize_database()`) drops a table's plain secondary indexes before
+masking it and rebuilds them afterwards, which is usually much faster than
+maintaining them row by row:
+
+```sql
+SET anon.static_masking.drop_indexes = on;
+SELECT anon.anonymize_database();
+```
+
+The parameter is `off` by default and only affects performance, never the
+masking result. Enable it for large tables carrying several secondary indexes;
+on a primary-key-only table there is nothing to drop and it makes no difference.
+
+Important considerations:
+
+* **Atomicity**: the drop, the masking and the rebuild run in the same
+  transaction, so a failure restores the indexes along with the data.
+* **Indexes kept in place**: unique, constraint (primary key, unique, exclusion),
+  replica-identity, clustered, non-default-tablespace, invalid and partitioned
+  indexes are never dropped, along with indexes carrying a custom per-column
+  statistics target. A partitioned table's indexes cannot be dropped
+  individually, so the option does nothing for it directly. Only standalone
+  indexes on the leaf partitions you mask benefit.
+* **Tablespace**: a dropped index is rebuilt where it was, on the database's
+  default tablespace, so a non-empty `default_tablespace` never silently moves
+  it (indexes on a non-default tablespace are kept, as noted above).
+* **Deferrable constraints**: a table involved in a deferrable constraint, on
+  either side, is skipped entirely with a `NOTICE`. Masking emits
+  `SET CONSTRAINTS ALL DEFERRED`, which forbids `CREATE INDEX` on that table in
+  the same transaction.
+* **Locking**: this option raises the table lock for the masking from
+  `ROW EXCLUSIVE` to `ACCESS EXCLUSIVE`, so it also blocks concurrent reads.
+* **Parallel masking**: a session-level `SET` is not seen by the background
+  workers of `anonymize_database_parallel()`; set it with `ALTER DATABASE` or
+  `ALTER SYSTEM` for those. Those workers disable nested parallelism, so the
+  index rebuild runs single-threaded there; keep `max_worker_processes` above
+  the number of `jobs`. `anonymize_column()` is not affected.
+* **Statistics**: rebuilding an index does not restore the statistics `ANALYZE`
+  may have gathered on an expression index. Run `ANALYZE` after masking with this
+  option (good practice anyway once the data has changed).
+
 Shuffling
 ------------------------------------------------------------------------------
 

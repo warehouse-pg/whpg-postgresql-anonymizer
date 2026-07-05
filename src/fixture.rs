@@ -447,6 +447,35 @@ pub fn create_table_employee_with_masked_column() -> pg_sys::Oid {
 }
 
 #[allow(dead_code)]
+pub fn create_table_book_with_masked_column() -> pg_sys::Oid {
+    Spi::run(
+        "
+        DROP TABLE IF EXISTS book;
+        CREATE TABLE book (
+        id INT PRIMARY KEY,
+        title TEXT,
+        author TEXT
+        );
+
+        INSERT INTO book
+        VALUES
+        (1,'Dune','Herbert'),
+        (2,'Solaris','Lem')
+        ;
+
+        CREATE INDEX book_author_idx ON book(author);
+
+        SECURITY LABEL FOR anon ON COLUMN book.title
+        IS 'MASKED WITH VALUE ''REDACTED''';
+    ",
+    )
+    .unwrap();
+    Spi::get_one::<pg_sys::Oid>("SELECT 'book'::REGCLASS::OID")
+        .unwrap()
+        .expect("should be an OID")
+}
+
+#[allow(dead_code)]
 pub fn create_table_call_history_with_masked_column() -> pg_sys::Oid {
     Spi::run(
         "

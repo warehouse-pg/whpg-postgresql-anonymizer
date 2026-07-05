@@ -50,6 +50,8 @@ CREATE TABLE profile (
 INSERT INTO profile
 SELECT i, (i % 2) + 1,'personal data A '|| i, 'personal data B '|| i, 'personal data C '|| i, 'personal data D '|| i,'personal data E '|| i, 'personal data F '|| i, 'personal data G '|| i, 'personal data H '|| i
 FROM GENERATE_SERIES(1, 50000) i;
+-- Issue #262 : a droppable secondary index, to exercise the drop/rebuild path
+CREATE INDEX profile_dataa_idx ON profile(personalDataA);
 CREATE TABLE "Users" AS SELECT 'foo@bar.com' AS "Email";
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 SECURITY LABEL FOR anon ON SCHEMA pg_catalog IS 'TRUSTED';
@@ -97,6 +99,9 @@ SELECT anon.init();
 (1 row)
 
 COMMIT;
+-- Issue #262 : exercise the index drop/rebuild under parallel masking. Background
+-- workers do not inherit a session SET, so the option is set at database level.
+ALTER DATABASE contrib_regression SET anon.static_masking.drop_indexes TO on;
 SELECT anon.anonymize_database_parallel(2);
 NOTICE:  relation "temp_oids" already exists, skipping
 NOTICE:  relation "temp_related_oids" already exists, skipping
@@ -167,6 +172,15 @@ SELECT count(*)=0 check_personalDataH FROM profile WHERE personalDataH != 'xxxH'
  t
 (1 row)
 
+-- Issue #262 : the secondary index was dropped then rebuilt, not lost
+SELECT count(*)=1 as check_index_rebuilt
+FROM pg_indexes WHERE tablename='profile' AND indexname='profile_dataa_idx';
+ check_index_rebuilt 
+---------------------
+ t
+(1 row)
+
+ALTER DATABASE contrib_regression RESET anon.static_masking.drop_indexes;
 DROP TABLE stock;
 DROP TABLE employee cascade;
 NOTICE:  drop cascades to 2 other objects

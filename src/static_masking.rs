@@ -66,6 +66,113 @@ fn table_assignments(relid: pg_sys::Oid, policy: String) -> Option<String> {
     Some(assignments.join(", ").to_string())
 }
 
+/// Return the DROP INDEX / CREATE INDEX statements to drop then rebuild the
+/// droppable indexes of a relation, or None when there are no droppable indexes
+///
+fn droppable_indexes_ddl(relid: pg_sys::Oid) -> Option<(String, String)> {
+    // We only drop plain secondary indexes: unique, constraint, replica identity,
+    // invalid, partitioned, clustered, non-default-tablespace and custom-statistics
+    // indexes are kept, because dropping them would change the table semantics or
+    // lose an attribute pg_get_indexdef() does not restore. Index comments, also
+    // omitted by pg_get_indexdef(), are re-applied after the rebuild.
+    let query = "
+        SELECT format('DROP INDEX %s', i.indexrelid::regclass),
+               pg_catalog.pg_get_indexdef(i.indexrelid)
+               || CASE WHEN pg_catalog.obj_description(i.indexrelid, 'pg_class') IS NOT NULL
+                       THEN format('; COMMENT ON INDEX %s IS %L',
+                                   i.indexrelid::regclass,
+                                   pg_catalog.obj_description(i.indexrelid, 'pg_class'))
+                       ELSE '' END
+        FROM pg_catalog.pg_index i
+        JOIN pg_catalog.pg_class c ON c.oid = i.indexrelid
+        WHERE i.indrelid = $1
+          AND c.relkind = 'i'
+          AND i.indisvalid
+          AND NOT i.indisunique
+          AND NOT i.indisreplident
+          AND NOT i.indisclustered
+          AND c.reltablespace = 0
+          AND NOT EXISTS (SELECT FROM pg_catalog.pg_constraint
+                          WHERE conindid = i.indexrelid)
+          AND NOT EXISTS (SELECT FROM pg_catalog.pg_inherits
+                          WHERE inhrelid = i.indexrelid)
+          AND NOT EXISTS (SELECT FROM pg_catalog.pg_attribute
+                          WHERE attrelid = i.indexrelid
+                            AND COALESCE(attstattarget, -1) <> -1)
+        ORDER BY i.indexrelid";
+
+    let ddl: Vec<(String, String)> = Spi::connect(|client| {
+        let mut ddl = Vec::new();
+        for row in client.select(query, None, &[relid.into()])? {
+            let drop_stmt = row
+                .get::<String>(1)?
+                .expect("DROP statement should not be null");
+            let create_stmt = row
+                .get::<String>(2)?
+                .expect("CREATE statement should not be null");
+            ddl.push((drop_stmt, create_stmt));
+        }
+        Ok::<_, spi::Error>(ddl)
+    })
+    .expect("Failed to collect the droppable indexes");
+
+    if ddl.is_empty() {
+        return None;
+    }
+
+    let drops = ddl
+        .iter()
+        .map(|(d, _)| d.as_str())
+        .collect::<Vec<_>>()
+        .join(";\n");
+    // The droppable indexes all have reltablespace = 0 (they live on the
+    // database's default tablespace). pg_get_indexdef() emits no TABLESPACE
+    // clause, so the rebuild follows default_tablespace, and a non-empty value
+    // would silently move them; force it to '' to rebuild them in place.
+    let creates = std::iter::once("SET LOCAL default_tablespace = ''")
+        .chain(ddl.iter().map(|(_, c)| c.as_str()))
+        .collect::<Vec<_>>()
+        .join(";\n");
+    Some((drops, creates))
+}
+
+/// Check if the relation has a deferrable constraint. Masking such a table
+/// emits SET CONSTRAINTS ALL DEFERRED, which queues trigger events that forbid
+/// CREATE INDEX in the same transaction, so we skip the optimization
+///
+fn relation_has_deferrable_constraint(relid: pg_sys::Oid) -> bool {
+    let query = "
+        SELECT EXISTS (
+            SELECT FROM pg_catalog.pg_constraint
+            WHERE condeferrable AND $1 IN (conrelid, confrelid)
+        )";
+    Spi::connect(|client| {
+        client
+            .select(query, None, &[relid.into()])?
+            .first()
+            .get_one::<bool>()
+    })
+    .expect("Failed to check for deferrable constraints")
+    .unwrap_or(false)
+}
+
+/// Return the DROP INDEX / CREATE INDEX statements to run around the masking of
+/// a relation, or None when the option is off or the optimization does not apply
+///
+fn indexes_to_drop_and_rebuild(relid: pg_sys::Oid, tablename: &str) -> Option<(String, String)> {
+    if !guc::ANON_STATIC_MASKING_DROP_INDEXES.get() {
+        return None;
+    }
+    if relation_has_deferrable_constraint(relid) {
+        notice!(
+            "Table {} has a deferrable constraint, skipping the index drop",
+            tablename
+        );
+        return None;
+    }
+    droppable_indexes_ddl(relid)
+}
+
 /// Apply a masking policy to a column
 pub fn anonymize_column(relid: pg_sys::Oid, colname: String, policy: String) -> Option<bool> {
     use crate::rule::table::Table;
@@ -176,8 +283,19 @@ pub fn anonymize_table(relid: pg_sys::Oid, policy: String) -> Option<bool> {
         )
     };
 
-    log::debug1!("Anon: {sql}");
-    Spi::run(&sql).expect("Failed to anonymize table");
+    // Optionally drop the plain indexes before masking and rebuild them
+    // afterwards. The drop, mask and rebuild are concatenated into a single
+    // Spi::run: the masking `sql` is already multi-statement, and running them
+    // as one statement string keeps them in the caller's single transaction, so
+    // a failed mask rolls the DROP back as well.
+    let indexes = indexes_to_drop_and_rebuild(relid, &tablename);
+    let full_sql = match &indexes {
+        Some((drops, creates)) => format!("{drops};\n{sql};\n{creates}"),
+        None => sql.clone(),
+    };
+
+    log::debug1!("Anon: {full_sql}");
+    Spi::run(&full_sql).expect("Failed to anonymize table");
 
     Some(true)
 }
@@ -261,6 +379,13 @@ pub extern "C-unwind" fn bgw_anon(pid: pg_sys::Datum) {
     // Start a single transaction for all tables in the list.
     let result = BackgroundWorker::transaction(|| {
         Spi::connect_mut(|client| {
+            // This worker is already one of several parallel jobs, so disable
+            // nested parallelism: a parallel index build during the rebuild done
+            // by anon.static_masking.drop_indexes would compete with the sibling
+            // workers for max_worker_processes and can deadlock. A session SET
+            // overrides any ALTER DATABASE/SYSTEM value and lasts for the whole
+            // life of the worker.
+            client.update("SET max_parallel_maintenance_workers = 0", None, &[])?;
             // Set all deferrable constraints to be checked at the end of the transaction.
             client.update("SET CONSTRAINTS ALL DEFERRED", None, &[])?;
             Ok::<(), pgrx::spi::Error>(())
@@ -404,6 +529,38 @@ mod tests {
             table_assignments(relid, anon),
             Some("\"Email\" = CAST(anon.fake_email() AS text)".into())
         );
+    }
+
+    #[pg_test]
+    fn test_droppable_indexes_ddl_keeps_constraints() {
+        let relid = fixture::create_table_employee_with_masked_column();
+        assert_eq!(None, droppable_indexes_ddl(relid));
+    }
+
+    #[pg_test]
+    fn test_relation_has_deferrable_constraint() {
+        let employee = fixture::create_table_employee_with_masked_column();
+        assert!(!relation_has_deferrable_constraint(employee));
+        fixture::create_table_call_history_with_masked_column();
+        assert!(relation_has_deferrable_constraint(employee));
+    }
+
+    #[pg_test]
+    fn test_droppable_indexes_ddl_selects_plain_index() {
+        let relid = fixture::create_table_book_with_masked_column();
+        let (drops, creates) = droppable_indexes_ddl(relid).unwrap();
+        assert!(drops.contains("DROP INDEX") && drops.contains("book_author_idx"));
+        assert!(creates.contains("CREATE INDEX book_author_idx"));
+        assert!(!drops.contains("book_pkey"));
+        // the rebuild pins default_tablespace so indexes keep their tablespace
+        assert!(creates.starts_with("SET LOCAL default_tablespace = ''"));
+    }
+
+    #[pg_test]
+    fn test_indexes_to_drop_and_rebuild_disabled() {
+        // book has a droppable index, so None here proves the option gate
+        let relid = fixture::create_table_book_with_masked_column();
+        assert_eq!(None, indexes_to_drop_and_rebuild(relid, "book"));
     }
 
     #[pg_test]

@@ -42,6 +42,9 @@ include:
   - local: .gitlab/job_templates/build_and_test_pgver.yml
     inputs:
       pgver: pg18
+  - local: .gitlab/job_templates/build_and_test_pgver.yml
+    inputs:
+      pgver: pg19
   ## automatic SAST from Gitlab.com
   - template: Security/SAST.gitlab-ci.yml
   ## Tests coverage

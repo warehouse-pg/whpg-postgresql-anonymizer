@@ -32,7 +32,7 @@ pub unsafe fn register_hooks() {
     }
 
     #[pg_guard]
-    unsafe extern "C-unwind" fn post_parse_analyze_hook(
+    unsafe extern "C-unwind" fn post_parse_analyze_hook_impl(
         parse_state: *mut pg_sys::ParseState,
         query: *mut pg_sys::Query,
         jumble_state: *mut pg_sys::JumbleState,
@@ -42,6 +42,41 @@ pub unsafe fn register_hooks() {
             if let Some(prev_hook) = PREV_POST_PARSE_ANALYZE_HOOK {
                 pg_guard_ffi_boundary(|| prev_hook(parse_state, query, jumble_state));
             }
+        }
+    }
+
+    #[cfg(any(
+        feature = "pg14",
+        feature = "pg15",
+        feature = "pg16",
+        feature = "pg17",
+        feature = "pg18",
+    ))]
+    #[pg_guard]
+    unsafe extern "C-unwind" fn post_parse_analyze_hook(
+        parse_state: *mut pg_sys::ParseState,
+        query: *mut pg_sys::Query,
+        jumble_state: *mut pg_sys::JumbleState,
+    ) {
+        unsafe {
+            post_parse_analyze_hook_impl(parse_state, query, jumble_state);
+        }
+    }
+
+    // Postgres 19 changed the `JumbleState` argument to `*const`
+    #[cfg(feature = "pg19")]
+    #[pg_guard]
+    unsafe extern "C-unwind" fn post_parse_analyze_hook(
+        parse_state: *mut pg_sys::ParseState,
+        query: *mut pg_sys::Query,
+        jumble_state: *const pg_sys::JumbleState,
+    ) {
+        unsafe {
+            post_parse_analyze_hook_impl(
+                parse_state,
+                query,
+                jumble_state as *mut pg_sys::JumbleState,
+            );
         }
     }
 

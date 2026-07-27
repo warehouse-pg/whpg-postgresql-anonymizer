@@ -155,6 +155,5 @@ release_and_upload:
       done
     - |
       for file in ./target/release/*.txt ; do
-
         glab release upload ${CI_COMMIT_REF_NAME} $file --use-package-registry
       done

@@ -277,12 +277,45 @@ rpm deb: package
 	envsubst < nfpm.template.yaml > $(TARGET_DIR)/nfpm.yaml
 	cd $(TARGET_DIR) && nfpm package --packager $@
 
+TARGET_CHECKSUMS_FILE := $(TARGET_DIR)/postgresql_anonymizer_$(ANON_MINOR_VERSION)_$(ARCH)_checksums.txt
+
+checksums: $(TARGET_CHECKSUMS_FILE)
+
+$(TARGET_CHECKSUMS_FILE):
+	cd $(TARGET_DIR) && \
+	sha256sum *.rpm *.deb > $(notdir $@)
 
 # The `package` command needs pg_config from the target version
 # https://github.com/pgcentralfoundation/pgrx/issues/288
-
 package:
 	$(PGRX) package --pg-config $(PG_CONFIG)
+
+
+##
+## R E L E A S E
+##
+
+release: release_checksums release_urls
+
+RELEASE_CHECKSUMS_FILE := target/release/postgresql_anonymizer_$(ANON_MINOR_VERSION)_checksums.txt
+
+# Aggregate all the checksum file ( 2 per PGVER )
+release_checksums: $(RELEASE_CHECKSUMS_FILE)
+
+$(RELEASE_CHECKSUMS_FILE):
+	find target/release/ -type f -name '*_checksums.txt' -exec cat {} + > $@
+
+RELEASE_BASE_URL := https://gitlab.com/dalibo/postgresql_anonymizer/-/releases/$(ANON_MINOR_VERSION)/downloads/
+
+RELEASE_URLS_FILE := target/release/postgresql_anonymizer_$(ANON_MINOR_VERSION)_urls.txt
+
+# Derivate the URLs of all the packages
+release_urls: $(RELEASE_URLS_FILE)
+
+$(RELEASE_URLS_FILE): $(RELEASE_CHECKSUMS_FILE)
+	sed "s,.*  *,$(RELEASE_BASE_URL)," $^ > $@
+
+
 
 ##
 ## O C I

@@ -388,6 +388,38 @@ they are not `SECURITY DEFINER`.
 
 [search_path attacks]: https://www.cybertec-postgresql.com/en/abusing-security-definer-functions/
 
+### Fixing cargo audit errors
+
+The `audit` subcommand is launched in CI at each commit and may produce errors
+and/or warnings such as this one:
+
+``` console
+$ cargo audit
+[...]
+Crate:     anyhow
+Version:   1.0.102
+Warning:   unsound
+Title:     Unsoundness in `Error::downcast_mut()`
+Date:      2026-06-25
+ID:        RUSTSEC-2026-0190
+URL:       https://rustsec.org/advisories/RUSTSEC-2026-0190
+```
+
+In most situations, this can be fixed with a simple update:
+
+``` console
+cargo update
+git commit Cargo.lock -m "Update dependencies"
+```
+
+In more complex cases, it may be required to lock at the complete
+dependency tree in such of a major upgrade in the top-level crates.
+
+``` console
+cargo tree -i anyhow
+```
+
+
 
 Publishing a new Release
 --------------------------------------------------------------------------------

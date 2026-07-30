@@ -1,6 +1,6 @@
 # Welcome to Paul's Boutique !
 
-This is a 4 hours workshop that demonstrates various anonymization
+This is a 5 hours workshop that demonstrates various anonymization
 techniques using the [PostgreSQL
 Anonymizer](https://labs.dalibo.com/postgresql_anonymizer) extension.
 

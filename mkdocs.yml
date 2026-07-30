@@ -38,6 +38,7 @@ nav:
     - tutorials/2-dynamic_masking.md
     - tutorials/3-anonymous_dumps.md
     - tutorials/4-generalization.md
+    - tutorials/5-anonymized_replica.md
     - tutorials/9-conclusion.md
   - Tech Docs:
     - 'Concepts': concepts.md

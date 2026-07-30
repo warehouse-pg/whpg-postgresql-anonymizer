@@ -29,7 +29,9 @@ flavor = "mkdocs"
 [per-file-ignores]
 "NEWS.md" = [ "MD013", "MD024", "MD025", "MD053", ]
 ".gitlab/issue_templates/*.md" = [ "MD053", "MD057"]
-"docs/runbooks/*.md" = ["MD040"]
+# MD065 misfires on the pandoc-style YAML front matter (---/...) of the
+# runbooks, depending on unrelated content further down the file.
+"docs/runbooks/*.md" = ["MD040", "MD065"]
 
 [MD003]
 style = "consistent"

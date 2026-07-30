@@ -221,7 +221,7 @@ unsafe extern "C-unwind" fn rewrite_walker(
         log::debug1!("rte= {:?}", rte);
 
         // We do not mask catalog relations
-        if compat::IsCatalogRelationOid(rte.relid) {
+        if unsafe { pg_sys::IsCatalogRelationOid(rte.relid) } {
             return false;
         }
 

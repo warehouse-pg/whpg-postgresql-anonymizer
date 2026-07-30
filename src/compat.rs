@@ -65,15 +65,6 @@ pub unsafe fn strVal(v: SchemaValue) -> *const c_char {
 }
 
 ///
-/// IsCatalogRelationOid
-/// Remove this when catalog.c is available in PGRX
-///
-#[allow(non_snake_case)]
-pub fn IsCatalogRelationOid(relid: pg_sys::Oid) -> bool {
-    u32::from(relid) < pg_sys::FirstNormalObjectId
-}
-
-///
 /// parse_analyze_varparams
 ///
 #[allow(non_snake_case)]

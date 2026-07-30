@@ -7,7 +7,8 @@ export PGUSER=postgres
 {
 mkdir -p $PGDATA
 chown postgres $PGDATA
-gosu postgres initdb
+# Disposable one-shot instance: skip fsync for speed (never for production).
+gosu postgres initdb --no-sync
 gosu postgres pg_ctl start
 gosu postgres psql -c "ALTER SYSTEM SET session_preload_libraries = 'anon';"
 gosu postgres psql -c "SELECT pg_reload_conf();"

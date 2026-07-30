@@ -65,4 +65,3 @@ SELECT count(*)=2 FROM anon.user_rules WHERE objtype != 'database' AND provider 
 SELECT count(*)=4 FROM anon.user_rules WHERE provider = 'devtests';
 
 ROLLBACK;
-

@@ -2,6 +2,8 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 
+SET client_min_messages TO INFO;
+
 --
 -- This test illustrate why natural keys are a bad design practice.
 -- Do not try this at home

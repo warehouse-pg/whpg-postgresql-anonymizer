@@ -23,31 +23,31 @@ CREATE ROLE contrib_repli LOGIN REPLICATION;
 
 CREATE DATABASE contrib_regression_source;
 
-\! psql contrib_regression_source -c 'CREATE SCHEMA "MyApp";'
+\! psql --no-psqlrc contrib_regression_source -c 'CREATE SCHEMA "MyApp";'
 
-\! psql contrib_regression_source -c 'CREATE TABLE "MyApp".person( id SERIAL PRIMARY KEY, name TEXT, company TEXT );'
+\! psql --no-psqlrc contrib_regression_source -c 'CREATE TABLE "MyApp".person( id SERIAL PRIMARY KEY, name TEXT, company TEXT );'
 
-\! psql contrib_regression_source -c "INSERT INTO \"MyApp\".person VALUES (1, 'Alice', 'CompanyA');"
-\! psql contrib_regression_source -c "INSERT INTO \"MyApp\".person VALUES (2, 'Bob', 'CompanyB');"
-\! psql contrib_regression_source -c "INSERT INTO \"MyApp\".person VALUES (3, 'Charlie', 'CompanyC');"
-\! psql contrib_regression_source -c "INSERT INTO \"MyApp\".person VALUES (4, 'David', 'CompanyD');"
-\! psql contrib_regression_source -c "INSERT INTO \"MyApp\".person VALUES (5, 'Eve', 'CompanyE');"
+\! psql --no-psqlrc contrib_regression_source -c "INSERT INTO \"MyApp\".person VALUES (1, 'Alice', 'CompanyA');"
+\! psql --no-psqlrc contrib_regression_source -c "INSERT INTO \"MyApp\".person VALUES (2, 'Bob', 'CompanyB');"
+\! psql --no-psqlrc contrib_regression_source -c "INSERT INTO \"MyApp\".person VALUES (3, 'Charlie', 'CompanyC');"
+\! psql --no-psqlrc contrib_regression_source -c "INSERT INTO \"MyApp\".person VALUES (4, 'David', 'CompanyD');"
+\! psql --no-psqlrc contrib_regression_source -c "INSERT INTO \"MyApp\".person VALUES (5, 'Eve', 'CompanyE');"
 
 
-\! psql  contrib_regression_source -c 'GRANT USAGE  ON SCHEMA "MyApp" TO contrib_repli;'
-\! psql  contrib_regression_source -c 'GRANT SELECT ON ALL TABLES IN SCHEMA "MyApp" TO contrib_repli;'
+\! psql --no-psqlrc  contrib_regression_source -c 'GRANT USAGE  ON SCHEMA "MyApp" TO contrib_repli;'
+\! psql --no-psqlrc  contrib_regression_source -c 'GRANT SELECT ON ALL TABLES IN SCHEMA "MyApp" TO contrib_repli;'
 
 
 -- Creating a subscription that connects to the same database cluster will only
 -- succeed if the replication slot is not created as part of the same command.
 -- Otherwise, the CREATE SUBSCRIPTION call will hang forever.
-\! psql contrib_regression_source -c "SELECT slot_name FROM pg_create_logical_replication_slot('contrib_slot', 'pgoutput');"
+\! psql --no-psqlrc contrib_regression_source -c "SELECT slot_name FROM pg_create_logical_replication_slot('contrib_slot', 'pgoutput');"
 
 -- In CI, the command above may take a few seconds, leading to hanging jobs
 -- We pause for a while to be safe
 SELECT pg_sleep(10);
 
-\! psql contrib_regression_source -c 'CREATE PUBLICATION contrib_pub FOR TABLE "MyApp".person';
+\! psql --no-psqlrc contrib_regression_source -c 'CREATE PUBLICATION contrib_pub FOR TABLE "MyApp".person';
 
 
 -------------------------------------------------------------------------------
@@ -139,7 +139,7 @@ WHERE tgname = 'tg_anon_replica_masking_' || '"MyApp".phone'::REGCLASS::OID;
 -- Testing INSERT
 -------------------------------------------------------------------------------
 
-\! psql contrib_regression_source -c "INSERT INTO \"MyApp\".person(id,name, company) VALUES (999999,'John','CompanyF');"
+\! psql --no-psqlrc contrib_regression_source -c "INSERT INTO \"MyApp\".person(id,name, company) VALUES (999999,'John','CompanyF');"
 
 -- Synchronisation may a take a few milliseconds
 SELECT pg_sleep(2);
@@ -157,7 +157,7 @@ WHERE id=999999;
 -- DELETE
 -------------------------------------------------------------------------------
 
-\! psql contrib_regression_source -c 'DELETE FROM "MyApp".person WHERE id=1;'
+\! psql --no-psqlrc contrib_regression_source -c 'DELETE FROM "MyApp".person WHERE id=1;'
 
 -- Synchronisation may a take a few milliseconds
 SELECT pg_sleep(2);
@@ -168,7 +168,7 @@ SELECT COUNT(*)=0 FROM "MyApp".person WHERE id=1;
 -- UPDATE
 -------------------------------------------------------------------------------
 
-\! psql contrib_regression_source -c "UPDATE \"MyApp\".person SET name='Omar' WHERE company='CompanyB';"
+\! psql --no-psqlrc contrib_regression_source -c "UPDATE \"MyApp\".person SET name='Omar' WHERE company='CompanyB';"
 
 -- Synchronisation may a take a few milliseconds
 SELECT pg_sleep(2);
@@ -187,7 +187,7 @@ SELECT COUNT(*)=0
 FROM pg_trigger
 WHERE tgname LIKE 'tg_anon_replica_%';
 
-\! psql contrib_regression_source -c "INSERT INTO \"MyApp\".person(id,name,company) VALUES (88,'Alfred', 'CompanyG');"
+\! psql --no-psqlrc contrib_regression_source -c "INSERT INTO \"MyApp\".person(id,name,company) VALUES (88,'Alfred', 'CompanyG');"
 
 
 -- Synchronisation may a take a few milliseconds
@@ -203,7 +203,7 @@ DROP SCHEMA "MyApp" CASCADE;
 
 DROP SUBSCRIPTION contrib_sub;
 
-\! psql contrib_regression_source -c 'DROP PUBLICATION contrib_pub;'
+\! psql --no-psqlrc contrib_regression_source -c 'DROP PUBLICATION contrib_pub;'
 
 DROP DATABASE contrib_regression_source;
 

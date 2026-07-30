@@ -86,6 +86,6 @@ CREATE DATABASE "contrib_regression-demo-foo";
 
 ALTER DATABASE "contrib_regression-demo-foo" SET session_preload_libraries = 'anon';
 
-\! psql "contrib_regression-demo-foo" -c "CREATE EXTENSION anon;"
+\! psql --no-psqlrc "contrib_regression-demo-foo" -c "CREATE EXTENSION anon;"
 
 DROP DATABASE "contrib_regression-demo-foo";

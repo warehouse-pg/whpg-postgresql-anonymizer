@@ -55,4 +55,3 @@ SELECT ssn IS NOT NULL FROM views.early_employee LIMIT 1;
 
 
 ROLLBACK;
-

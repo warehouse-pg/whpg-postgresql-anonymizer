@@ -2,10 +2,11 @@
 *.profraw
 # pgxn
 _pgxn
-# unit tests
+# tests
 results/*
 tests/results/*
 tests/tmp/*
+tests/pg_regress/results
 # vim
 *.swp
 *.swo

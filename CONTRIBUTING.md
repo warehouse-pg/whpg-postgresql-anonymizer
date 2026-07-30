@@ -168,29 +168,24 @@ $$
 Adding new tests
 -------------------------------------------------------------------------------
 
-The functional tests are managed with `pg_regress`, a component of the [PGXS]
-extension framework. You can simply launch the tests with:
-
-```bash
-make
-make install
-make installcheck
-```
+The functional tests are managed with `make regress`.
 
 Adding a new test is not very intuitive. Here's a quick method to create a
 test named `foo`:
 
-1. Write your tests in `tests/sql/foo.sql`
-2. Run it with `make installcheck REGRESS=foo`
-3. Check the output in `results/foo.out`
-4. If the output is not the expected result, then return to step 1
-5. Else copy `results/foo.out` in `tests/expected`
-6. Open the `Makefile`, add `foo` in the `REGRESS_TESTS` variable
-7. Run `make installcheck`
+1. Create an empty output file `touch tests/pg_regress/expected/foo.out`
+2. Write your tests in `tests/pg_regress/sql/foo.sql`
+3. Run it with `make regress REGRESS_TEST=foo`
+4. Check the output in `tests/pg_regress/results/foo.out`
+5. If the output is not the expected result, then return to step 1
+6. Else copy `tests/pg_regress/results/foo.out` in `tests/pg_regress/expected`
+7. Run `make regress`
 
+You can test against a different version using
 
-[PGXS]: https://www.postgresql.org/docs/current/extend-pgxs.html
-
+``` console
+make regress PGVER=pg19
+```
 
 Testing with docker
 -------------------------------------------------------------------------------

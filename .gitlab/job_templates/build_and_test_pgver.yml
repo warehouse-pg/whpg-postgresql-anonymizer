@@ -46,9 +46,9 @@ spec:
     - test -z "${ALWAYS}" || make lint-rs
     # Build the extension package
     - make
-    # Launch a postgres instance and run the unit tests
-    # The functional tests will be launched later with pg_regress
+    # Launch a postgres instance and run the unit/functional tests
     - make test
+    - make regress || make regress_diff
     # At this point we can build the packages too
     - make deb rpm checksums
   rules:

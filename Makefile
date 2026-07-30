@@ -48,67 +48,42 @@ PGDATABASE?=contrib_regression
 ## PGXS tests
 ##
 
-# PGXS is used only for functional testing with `make installcheck`
-# For unit tests, we use `cargo` via `make test`
+# DO NOT USE THIS !
+# If you want to add new tests, push them directly into
+# the `tests/pg_regress` folder and launch them with `make regress`
 
 # /!\ The test files should not have the same name that source files located
 # in the `src` folder
 
+# !!! Migration in Progress !!!
+#
+# 1. mvtst() { git mv tests/sql/$1.sql tests/pg_regress/sql/; git mv tests/expected/$1.out tests/pg_regress/expected/; }
+# 2. mvtst foo
+#
 REGRESS_TESTS = 000-setup
-REGRESS_TESTS = initialize
-REGRESS_TESTS+= anon_catalog
-REGRESS_TESTS+= catalog_views
-REGRESS_TESTS+= copy
-REGRESS_TESTS+= test_custom_values
-REGRESS_TESTS+= destruction
-REGRESS_TESTS+= detection
-REGRESS_TESTS+= drop_objects
-REGRESS_TESTS+= dropped_columns
-REGRESS_TESTS+= dummy
-REGRESS_TESTS+= elevation_via_operator
+
+# Migration Failed
+# The tests below need to be adapted to work with `make regress`
 REGRESS_TESTS+= faking
 REGRESS_TESTS+= foreign_keys
-REGRESS_TESTS+= fdw
-REGRESS_TESTS+= generalization
-REGRESS_TESTS+= generated_columns
-REGRESS_TESTS+= get_function_schema
+REGRESS_TESTS+= initialize
 REGRESS_TESTS+= hashing
-REGRESS_TESTS+= identity
 REGRESS_TESTS+= image_blur
-REGRESS_TESTs+= impexp
-REGRESS_TESTS+= injection
-REGRESS_TESTS+= k_anonymity
-REGRESS_TESTS+= ldp
-REGRESS_TESTS+= masking_cursors
-REGRESS_TESTS+= masking_foreign_tables
-REGRESS_TESTS+= masking_prepared_statements
-REGRESS_TESTS+= multiple_masking_policies
-REGRESS_TESTS+= noise
-REGRESS_TESTS+= partial
 REGRESS_TESTS+= permissions_masked_role
 REGRESS_TESTS+= permissions_owner
 REGRESS_TESTS+= pg_dump
 REGRESS_TESTS+= privacy_by_default
 REGRESS_TESTS+= pseudonymization
-REGRESS_TESTS+= random_functions
-REGRESS_TESTS+= restricted
 REGRESS_TESTS+= rename_objects
-#REGRESS_TESTS+= restore
-REGRESS_TESTS+= rls
 REGRESS_TESTS+= sampling
-REGRESS_TESTS+= search_path
-REGRESS_TESTS+= shuffle
-REGRESS_TESTS+= syntax_checks
-REGRESS_TESTS+= ternary
-# The `test_` is here to avoid collision with the files in the `sql` folder
-# DO NOT rename the `tests/sql/test_*` files !
 REGRESS_TESTS+= test_replica_masking
 REGRESS_TESTS+= test_static_masking
 REGRESS_TESTS+= test_parallel_static_masking
-REGRESS_TESTS+= transparent_dynamic_masking
+REGRESS_TESTS+= ldp
+REGRESS_TESTS+= random_functions
+REGRESS_TESTS+= restricted
+REGRESS_TESTS+= ternary
 REGRESS_TESTS+= trusted_schemas
-REGRESS_TESTS+= views
-REGRESS_TESTS+= when
 
 # We try our best to write tests that produce the same output on all the 5
 # current Postgres major versions. But sometimes it's really hard to do and
@@ -120,15 +95,8 @@ REGRESS_TESTS+= when
 # * the _PG13- suffix means PostgreSQL 13 and all the major versions below
 
 REGRESS_TESTS_PG14 = elevation_via_security_definer_function_PG14-
-REGRESS_TESTS_PG15 =
-REGRESS_TESTS_PG16 =
-REGRESS_TESTS_PG17 =
 
 REGRESS_TESTS+=${REGRESS_TESTS_PG${PG_MAJOR_VERSION}}
-
-# Use this var to add more tests
-#PG_TEST_EXTRA ?= ""
-REGRESS_TESTS+=$(PG_TEST_EXTRA)
 
 # This can be overridden by an env variable
 REGRESS?=$(REGRESS_TESTS)
@@ -157,6 +125,23 @@ extension:
 install:
 	cp -r $(TARGET_SHAREDIR)/extension/* $(PG_SHAREDIR)/extension/
 	install $(TARGET_PKGLIBDIR)/$(LIB) $(PG_PKGLIBDIR)
+
+##
+## Regression tests
+##
+regress:
+	$(PGRX) regress $(PGVER) \
+	   --profile=$(TARGET) \
+	   --dbname=contrib_regression \
+	   --postgresql-conf session_preload_libraries='anon' \
+	   --postgresql-conf anon.masking_policies=devtests,analytics,impexp \
+	   --postgresql-conf client_min_messages=error \
+	   --psql-verbosity default \
+	   --resetdb \
+	   $(REGRESS_TEST)
+
+regress_diff:
+	diff tests/pg_regress/results tests/pg_regress/expected
 
 ##
 ## INSTALLCHECK

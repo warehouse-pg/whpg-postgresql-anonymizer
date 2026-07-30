@@ -2,6 +2,8 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 
+SET client_min_messages TO NOTICE;
+
 -- Sample Table
 CREATE TABLE a (
     i SERIAL,

@@ -76,4 +76,3 @@ SELECT (pg_catalog.nextval('anon.random_id_seq')%2147483647)::INT IS NOT NULL;
 SELECT anon.random_id_int() IS NOT NULL;
 
 ROLLBACK;
-

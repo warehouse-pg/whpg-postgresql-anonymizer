@@ -802,9 +802,10 @@ it is possible to blur this image using
 
 * `anon.image_blur(data,sigma)` returns a bytea
 * data type `bytea`: the image data
-* sigma type `numeric`: This parameter controls the amount of blurring.
+* sigma type `numeric` (default 10.0): This parameter controls the amount of blurring.
   A higher sigma value results in a more blurred image,
   while a lower sigma value results in a less blurred image.
+
 
 usage :
 
@@ -814,14 +815,9 @@ CREATE TABLE images (
     name TEXT NOT NULL,
     image_data BYTEA NOT NULL
 );
-create extension anon;
-SELECT anon.init();
 
 SECURITY LABEL FOR anon ON COLUMN images.image_data
 IS 'MASKED WITH FUNCTION anon.image_blur(image_data,1.0)';
-
-SELECT anon.anonymize_database();
-
 ```
 
 

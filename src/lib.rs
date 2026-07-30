@@ -386,19 +386,11 @@ mod anon {
     use crate::static_masking;
 
     //
-    // Here way need to declare manually the SQL mapping function for 2 reasons:
+    // Here way need to declare manually the SQL mapping function because
+    // currently (july 2024), PGRX does not support the REGCLASS type
     //
-    // 1. The PGRX does not handle default value for parameter in the SQL
-    //    functions. To maintain backward compat' when need to expose functions
-    //    without the `policy` parameter, where the default policy will be
-    //    "anon". We currently do that with multiple function signatures
-    //
-    // 2. Currently (july 2024), PGRX does not support the REGCLASS type
     //    https://github.com/pgcentralfoundation/pgrx/issues/1773
     //
-    // This is why we declare the SQL mapping functions
-    //
-
     #[pg_extern(sql = "
         CREATE FUNCTION anon.anonymize_column(tablename OID, colname TEXT, policy TEXT)
         RETURNS BOOLEAN
@@ -518,19 +510,9 @@ mod anon {
         masking::get_masking_policy(roleid)
     }
 
-    #[pg_extern(sql = "
-        CREATE FUNCTION anon.image_blur(data BYTEA)
-        RETURNS BYTEA
-        AS 'MODULE_PATHNAME', 'image_blur_without_sigma_wrapper'
-        LANGUAGE C STRICT;
-    ")]
-    pub fn image_blur_without_sigma(data: Vec<u8>) -> Vec<u8> {
-        image_blur(data, 10.0)
-    }
-
     use image::guess_format;
     #[pg_extern]
-    pub fn image_blur(data: Vec<u8>, sigma: f32) -> Vec<u8> {
+    pub fn image_blur(data: Vec<u8>, sigma: default!(f32, 10.0)) -> Vec<u8> {
         let format = guess_format(&data).expect("Failed to guess image format");
         let img = image::load_from_memory_with_format(&data, format).expect("Failed to load image");
         let mut output = std::io::Cursor::new(Vec::new());
@@ -817,7 +799,6 @@ mod tests {
         file.push("tests/sql/barcode1.jpg");
         let data = std::fs::read(file).unwrap();
         image_blur(data.clone(), 99.9);
-        image_blur_without_sigma(data.clone());
     }
 }
 

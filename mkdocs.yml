@@ -10,7 +10,9 @@ extra_css:
   - overrides/main.css
 nav:
   - 'Quick Start': index.md
+  - 'Support': 'support.md'
   - 'Install': 'INSTALL.md'
+  - 'Load': 'load.md'
   - 'Configure': 'configure.md'
   - Masking Rules:
     - 'Declare Masking rules': 'declare_masking_rules.md'

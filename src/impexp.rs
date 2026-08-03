@@ -536,8 +536,9 @@ pub fn import_database_rules(rules: pgrx::JsonB, provider: &str) {
     }
 }
 
-#[cfg(any(test, feature = "pg_test"))]
-#[pg_schema]
+// Plain #[test] units, no backend needed. Gating on `pg_test` as well would
+// compile the module without them and leave the imports below unused.
+#[cfg(test)]
 mod tests {
     use crate::impexp::*;
     use std::collections::HashMap;

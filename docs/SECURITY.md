@@ -15,8 +15,9 @@ Here's an overview of what users can do depending on the privileges they have:
 | Reset the extension                      |    Yes    |       |             |
 | Configure the extension                  |    Yes    |       |             |
 | Put a mask upon a role                   |    Yes    |       |             |
-| Start dynamic masking                    |    Yes    |       |             |
-| Stop  dynamic masking                    |    Yes    |       |             |
+| Enable dynamic masking                   |    Yes    |       |             |
+| Declare a trusted schema                 |    Yes    |       |             |
+| Declare a trusted function               |    Yes    |       |             |
 | Create a table                           |    Yes    |  Yes  |             |
 | Declare a masking rule                   |    Yes    |  Yes  |             |
 | Insert, delete, update a row             |    Yes    |  Yes  |             |
@@ -24,9 +25,16 @@ Here's an overview of what users can do depending on the privileges they have:
 | Select the real data                     |    Yes    |  Yes  |             |
 | Regular Dump                             |    Yes    |  Yes  |             |
 | Anonymous Dump                           |    Yes    |  Yes  |             |
-| Use the masking functions                |    Yes    |  Yes  |     Yes     |
+| Use the masking functions                |    Yes    |  Yes  |   Yes (1)   |
 | Select the masked data                   |    Yes    |  Yes  |     Yes     |
 | View the masking rules                   |    Yes    |  Yes  |     Yes     |
+
+**(1)** Except when transparent dynamic masking is enabled: a masked role is
+then denied any direct call to the `RESTRICTED` functions, namely
+`anon.pseudo_*()`, `anon.hash()`, `anon.digest()` and `anon.custom_value()`.
+These functions are deterministic, so a masked role able to call them could
+run them over candidate values and match the result against the masked data it
+reads, thus recovering the original values.
 
 
 

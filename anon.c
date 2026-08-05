@@ -109,8 +109,16 @@ Node *        pa_parse_expression(char * expr);
  */
 
 // https://github.com/taminomara/psql-hooks/blob/master/Detailed.md#post_parse_analyze_hook
+// PG19 added a const qualifier to the JumbleState argument of
+// post_parse_analyze_hook_type, so the argument type is version-gated.
+#if PG_VERSION_NUM >= 190000
+#define PA_JUMBLESTATE_ARG const JumbleState *jstate
+#else
+#define PA_JUMBLESTATE_ARG JumbleState *jstate
+#endif
+
 #if PG_VERSION_NUM >= 140000
-static void   pa_post_parse_analyze_hook(ParseState *pstate, Query *query, JumbleState *jstate);
+static void   pa_post_parse_analyze_hook(ParseState *pstate, Query *query, PA_JUMBLESTATE_ARG);
 #else
 static void   pa_post_parse_analyze_hook(ParseState *pstate, Query *query);
 #endif
@@ -933,7 +941,7 @@ pa_parse_expression(char * expr)
  */
 static void
 #if PG_VERSION_NUM >= 140000
-pa_post_parse_analyze_hook(ParseState *pstate, Query *query, JumbleState *jstate)
+pa_post_parse_analyze_hook(ParseState *pstate, Query *query, PA_JUMBLESTATE_ARG)
 #else
 pa_post_parse_analyze_hook(ParseState *pstate, Query *query)
 #endif

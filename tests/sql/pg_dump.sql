@@ -99,7 +99,12 @@ RESET ROLE;
 DROP EXTENSION anon;
 SET ROLE oscar_the_owner;
 
-\! psql -f tests/tmp/_pg_dump_A.sql contrib_regression >/dev/null
+-- WHPG19: pg_dump emits the PG18+ `\restrict`/`\unrestrict` psql guards twice,
+-- which makes the replay fail with "backslash commands are restricted" and
+-- "not currently in restricted mode". Strip the guards before replaying.
+-- The Greenplum FOREIGN KEY warning is filtered out because its `psql:file:LINE`
+-- prefix depends on the dump layout, which varies between pg_dump versions.
+\! sed -e '/^\\restrict /d' -e '/^\\unrestrict /d' tests/tmp/_pg_dump_A.sql | psql contrib_regression 2>&1 >/dev/null | grep -v 'referential integrity (FOREIGN KEY)' || true
 
 --
 -- C. Masked Data is Masked

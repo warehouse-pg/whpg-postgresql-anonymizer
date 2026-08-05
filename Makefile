@@ -43,7 +43,14 @@ REGRESS_TESTS+= pseudonymization hashing dynamic_masking
 # REGRESS_TESTS+= anonymize masking_search_path
 
 REGRESS_TESTS+= anon_catalog privacy_by_default
-REGRESS_TESTS+= hasmask masked_roles masking  masking_foreign_tables
+REGRESS_TESTS+= hasmask masked_roles masking
+# masking_foreign_tables is disabled on WHPG19: selecting from any file_fdw
+# foreign table segfaults the backend (SIGSEGV in CopyFromCSVOneRow ->
+# resetStringInfo) and takes the whole cluster down, aborting the rest of the
+# suite. Reproducible with a plain file_fdw table and no anon extension
+# installed, so this is a WHPG19 core/file_fdw defect, not an anon regression.
+# Re-enable once that is fixed upstream.
+# REGRESS_TESTS+= masking_foreign_tables
 REGRESS_TESTS+= generalization k_anonymity
 REGRESS_TESTS+= permissions_owner permissions_masked_role injection syntax_checks
 REGRESS_TESTS+= views

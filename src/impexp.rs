@@ -1,7 +1,10 @@
 use crate::log;
-use pgrx::prelude::*;
+use pgrx::{
+    prelude::*,
+    spi::{quote_identifier, quote_literal},
+};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// The list of supported Objects
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
@@ -55,7 +58,7 @@ fn to_seclabel(profile: &str, kind: SupportedObjects, name: &str, label: &str) -
     let random = fastrand::u128(..).to_string();
 
     format!(
-        "SECURITY LABEL FOR {} ON {} {} IS $label_{}$ {} $label_{}$;",
+        "SECURITY LABEL FOR {} ON {} {} IS $label_{}${}$label_{}$;",
         profile,
         kind.to_string().to_uppercase(),
         name,
@@ -73,7 +76,7 @@ struct SecLabelInfo {
     objtype: SupportedObjects,
     objsubname: Option<String>,
     objsubtype: Option<SupportedObjects>,
-    full_objname: String,
+    argtypes: Option<Vec<String>>,
     label: String,
 }
 
@@ -101,10 +104,9 @@ impl<'conn> From<spi::SpiHeapTupleData<'conn>> for SecLabelInfo {
             .get_by_name::<String, _>("objsubtype")
             .expect("Error while getting objsubtype from SpiTupleTable")
             .map(|v| SupportedObjects::from(v.as_ref()));
-        let full_objname: String = value
-            .get_by_name("full_objname")
-            .expect("Error while getting full_objname from SpiTupleTable")
-            .expect("Null value found for full_objname in anon.seclabels");
+        let argtypes: Option<Vec<String>> = value
+            .get_by_name("argtypes")
+            .expect("Error while getting argtypes from SpiTupleTable");
         let label: String = value
             .get_by_name("label")
             .expect("Error while getting label from SpiTupleTable")
@@ -116,7 +118,7 @@ impl<'conn> From<spi::SpiHeapTupleData<'conn>> for SecLabelInfo {
             objtype,
             objsubname,
             objsubtype,
-            full_objname,
+            argtypes,
             label,
         }
     }
@@ -157,7 +159,7 @@ impl DatabaseRules {
                     );
                 }
                 Function => {
-                    sc.add_function(sl.full_objname, sl.label);
+                    sc.add_function(sl.objname, sl.argtypes.unwrap_or_default(), sl.label);
                 }
                 _ => {
                     unreachable!(
@@ -196,7 +198,12 @@ impl DatabaseRules {
         let mut seclabels = Vec::new();
 
         if let Some(mask) = &self.mask {
-            seclabels.push(to_seclabel(profile, SupportedObjects::Database, name, mask));
+            seclabels.push(to_seclabel(
+                profile,
+                SupportedObjects::Database,
+                &quote_identifier(name),
+                mask,
+            ));
         }
 
         // Since this a hashmap, we need an explicit sort to have a predicatable order.
@@ -219,7 +226,7 @@ struct SchemaRules {
     #[serde(skip_serializing_if = "Option::is_none")]
     mask: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    functions: Option<HashMap<String, String>>,
+    functions: Option<HashMap<String, HashSet<FunctionRule>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     tables: Option<HashMap<String, RelationRules>>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -283,20 +290,27 @@ impl SchemaRules {
     }
 
     /// add a function to the schema
-    fn add_function(&mut self, objname: String, label: String) {
+    fn add_function(&mut self, objname: String, parameters: Vec<String>, label: String) {
         let functions = self.functions.get_or_insert_with(HashMap::new);
-        if functions.insert(objname.clone(), label).is_some() {
-            unreachable!("Function {objname} already exists in HashMap");
-        }
+
+        functions
+            .entry(objname.clone())
+            .and_modify(|func| {
+                if !func.insert(FunctionRule::new(parameters.clone(), label.clone())) {
+                    unreachable!("Function {objname} {parameters:?} already exists in HashSet");
+                }
+            })
+            .or_insert_with(|| HashSet::from([FunctionRule::new(parameters, label)]));
     }
 
     /// Generate an array of the seclabel of all the items inside the database
     /// plus the seclabel of the schema
     fn to_seclabels(&self, profile: &str, name: &str) -> Vec<String> {
         let mut seclabels = Vec::new();
+        let name = quote_identifier(name);
 
         if let Some(mask) = &self.mask {
-            seclabels.push(to_seclabel(profile, SupportedObjects::Schema, name, mask));
+            seclabels.push(to_seclabel(profile, SupportedObjects::Schema, &name, mask));
         }
 
         // Since we use hashmaps, we need an explicit sort them to have a predicatable order.
@@ -306,10 +320,11 @@ impl SchemaRules {
             let mut tables: Vec<_> = tables.iter().collect();
             tables.sort_by_key(|(key, _)| *key);
             for (relname, reldata) in &tables {
+                let relname = quote_identifier(relname);
                 seclabels.extend(reldata.to_seclabels(
                     profile,
                     SupportedObjects::Table,
-                    &format!("\"{}\".\"{}\"", name, relname)[..],
+                    &format!("{}.{}", name, relname)[..],
                 ));
             }
         }
@@ -318,10 +333,11 @@ impl SchemaRules {
             let mut views: Vec<_> = views.iter().collect();
             views.sort_by_key(|(key, _)| *key);
             for (relname, reldata) in &views {
+                let relname = quote_identifier(relname);
                 seclabels.extend(reldata.to_seclabels(
                     profile,
                     SupportedObjects::View,
-                    &format!("\"{}\".\"{}\"", name, relname)[..],
+                    &format!("{}.{}", name, relname)[..],
                 ));
             }
         }
@@ -330,10 +346,11 @@ impl SchemaRules {
             let mut ft: Vec<_> = ft.iter().collect();
             ft.sort_by_key(|(key, _)| *key);
             for (relname, reldata) in &ft {
+                let relname = quote_identifier(relname);
                 seclabels.extend(reldata.to_seclabels(
                     profile,
                     SupportedObjects::ForeignTable,
-                    &format!("\"{}\".\"{}\"", name, relname)[..],
+                    &format!("{}.{}", name, relname)[..],
                 ));
             }
         }
@@ -341,13 +358,30 @@ impl SchemaRules {
         if let Some(functions) = self.functions.as_ref() {
             let mut functions: Vec<_> = functions.iter().collect();
             functions.sort_by_key(|(key, _)| *key);
-            for (fnname, fndata) in &functions {
-                seclabels.push(to_seclabel(
-                    profile,
-                    SupportedObjects::Function,
-                    fnname.as_ref(),
-                    fndata,
-                ));
+            for (fnname, fnversions) in &functions {
+                let fnname = quote_identifier(fnname);
+                for fndata in fnversions.iter() {
+                    let parmlist = fndata
+                        .parameters
+                        .iter()
+                        .map(|parm| {
+                            Spi::get_one::<String>(&format!(
+                                "SELECT {}::regtype::text",
+                                quote_literal(parm)
+                            ))
+                            .expect("invalid type name in imported function rule")
+                            .expect("null type name in imported function rule")
+                        })
+                        .collect::<Vec<_>>()
+                        .join(", ");
+
+                    seclabels.push(to_seclabel(
+                        profile,
+                        SupportedObjects::Function,
+                        &format!("{}.{}({})", name, fnname, parmlist)[..],
+                        &fndata.mask,
+                    ));
+                }
             }
         }
 
@@ -367,7 +401,7 @@ struct RelationRules {
 }
 
 impl RelationRules {
-    /// Create an emptu relation
+    /// Create an empty relation
     fn new(rule: Option<String>) -> Self {
         Self {
             mask: rule,
@@ -393,15 +427,30 @@ impl RelationRules {
         let mut columns: Vec<_> = self.columns.iter().collect();
         columns.sort_by_key(|(key, _)| *key);
         for (colname, coldata) in &columns {
+            let colname = quote_identifier(colname);
             seclabels.push(to_seclabel(
                 profile,
                 SupportedObjects::Column,
-                &format!("{}.\"{}\"", name, colname)[..],
+                &format!("{}.{}", name, colname)[..],
                 coldata,
             ));
         }
 
         seclabels
+    }
+}
+
+#[derive(Debug, Clone, Eq, PartialEq, Hash, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FunctionRule {
+    parameters: Vec<String>,
+    mask: String,
+}
+
+impl FunctionRule {
+    /// Create an emptu relation
+    fn new(parameters: Vec<String>, mask: String) -> Self {
+        Self { parameters, mask }
     }
 }
 
@@ -463,7 +512,7 @@ fn get_rules_for_provider_in_current_database(
 
     let rows = client.select(
         "
-             SELECT objnamespace::text, objname::text, objtype, objsubname, objsubtype, full_objname, label
+             SELECT objnamespace::text, objname::text, objtype, objsubname, objsubtype, argtypes, label
                FROM anon.seclabels
               WHERE provider = $1
                 AND objnamespace IS NOT NULL
@@ -513,7 +562,12 @@ pub fn import_role_rules(rules: pgrx::JsonB, provider: &str) {
         serde_json::from_value(rules.0).expect("Serialization error");
 
     for (role_name, role_data) in &roles {
-        let query = to_seclabel(provider, SupportedObjects::Role, role_name, role_data);
+        let query = to_seclabel(
+            provider,
+            SupportedObjects::Role,
+            &quote_identifier(role_name),
+            role_data,
+        );
 
         log::debug1!("{query:}");
         Spi::run(&query).expect("Failed to create seclabel");
@@ -558,7 +612,7 @@ mod tests {
             objtype: SupportedObjects::Schema,
             objsubname: None,
             objsubtype: None,
-            full_objname: "public".into(),
+            argtypes: None,
             label: "TRUSTED".into(),
         })
         .unwrap();
@@ -568,7 +622,7 @@ mod tests {
             objtype: SupportedObjects::Table,
             objsubname: None,
             objsubtype: None,
-            full_objname: "public.t".into(),
+            argtypes: None,
             label: "TABLESAMPLE SYSTEM(44)".into(),
         })
         .unwrap();
@@ -578,7 +632,7 @@ mod tests {
             objtype: SupportedObjects::Table,
             objsubname: Some("c".into()),
             objsubtype: Some(SupportedObjects::Column),
-            full_objname: "public.t.c".into(),
+            argtypes: None,
             label: "MASKED WITH VALUE NULL".into(),
         })
         .unwrap();
@@ -588,7 +642,7 @@ mod tests {
             objtype: SupportedObjects::Table,
             objsubname: Some("c".into()),
             objsubtype: Some(SupportedObjects::Column),
-            full_objname: "public.t2.c".into(),
+            argtypes: None,
             label: "MASKED WITH VALUE NULL".into(),
         })
         .unwrap();
@@ -598,7 +652,7 @@ mod tests {
             objtype: SupportedObjects::Function,
             objsubname: None,
             objsubtype: None,
-            full_objname: "public.f()".into(),
+            argtypes: Some(Vec::new()),
             label: "TRUSTED".into(),
         })
         .unwrap();
@@ -608,7 +662,7 @@ mod tests {
             objtype: SupportedObjects::View,
             objsubname: Some("c".into()),
             objsubtype: Some(SupportedObjects::Column),
-            full_objname: "public.v.c".into(),
+            argtypes: None,
             label: "MASKED WITH VALUE NULL".into(),
         })
         .unwrap();
@@ -618,7 +672,7 @@ mod tests {
             objtype: SupportedObjects::ForeignTable,
             objsubname: Some("c".into()),
             objsubtype: Some(SupportedObjects::Column),
-            full_objname: "public.ft.c".into(),
+            argtypes: None,
             label: "MASKED WITH VALUE NULL".into(),
         })
         .unwrap();
@@ -629,7 +683,10 @@ mod tests {
                 "public".into(),
                 SchemaRules {
                     mask: Some("TRUSTED".into()),
-                    functions: Some(HashMap::from([("public.f()".into(), "TRUSTED".into())])),
+                    functions: Some(HashMap::from([(
+                        "f".into(),
+                        HashSet::from([FunctionRule::new(Vec::new(), "TRUSTED".into())]),
+                    )])),
                     tables: Some(HashMap::from([
                         (
                             "t".into(),
@@ -697,12 +754,12 @@ mod tests {
 
     #[test]
     #[should_panic(
-        expected = "internal error: entered unreachable code: Function fc1 already exists in HashMap"
+        expected = "internal error: entered unreachable code: Function fc1 [] already exists in HashSet"
     )]
     fn test_panic_schema_duplicate_routine() {
         let mut sc = SchemaRules::new(Some("TRUSTED".into()));
-        sc.add_function("fc1".into(), "TRUSTED".into());
-        sc.add_function("fc1".into(), "TRUSTED".into());
+        sc.add_function("fc1".into(), Vec::new(), "TRUSTED".into());
+        sc.add_function("fc1".into(), Vec::new(), "TRUSTED".into());
     }
 
     #[test]

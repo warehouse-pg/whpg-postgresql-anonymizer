@@ -900,6 +900,7 @@ CREATE OR REPLACE VIEW anon.seclabels AS
          nsp.oid AS objnamespaceoid,
          nsp.nspname AS objnamespace,
          (quote_ident(nsp.nspname::text) || '.'::text) || quote_ident(rel.relname::text) AS full_objname,
+         NULL::text[] AS argtypes,
          l.provider,
          l.label
     FROM pg_seclabel l
@@ -927,6 +928,7 @@ CREATE OR REPLACE VIEW anon.seclabels AS
          nsp.oid AS objnamespaceoid,
          nsp.nspname AS objnamespace,
          (quote_ident(nsp.nspname::text) || '.'::text) || quote_ident(rel.relname::text) || '.' || quote_ident(att.attname::text) AS full_objname,
+         NULL::text[] AS argtypes,
          l.provider,
          l.label
     FROM pg_seclabel l
@@ -951,6 +953,13 @@ CREATE OR REPLACE VIEW anon.seclabels AS
          nsp.oid AS objnamespaceoid,
          nsp.nspname AS objnamespace,
          quote_ident(nsp.nspname::text) || '.'::text || quote_ident(pro.proname::text) || '('::text || pg_get_function_identity_arguments(pro.oid) || ')'::text AS full_objname,
+         -- ordered argument types (WITH ORDINALITY keeps the parameter order,
+         -- which array_agg(unnest(...)) does not guarantee)
+         ARRAY(
+             SELECT a.t::regtype::text
+               FROM unnest(pro.proargtypes) WITH ORDINALITY AS a(t, ord)
+              ORDER BY a.ord
+         ) AS argtypes,
          l.provider,
          l.label
     FROM pg_seclabel l
@@ -971,6 +980,7 @@ CREATE OR REPLACE VIEW anon.seclabels AS
          nsp.oid AS objnamespaceoid,
          nsp.nspname AS objnamespace,
          quote_ident(nsp.nspname::text) AS full_objname,
+         NULL::text[] AS argtypes,
          l.provider,
          l.label
     FROM pg_seclabel l
@@ -990,6 +1000,7 @@ CREATE OR REPLACE VIEW anon.seclabels AS
         NULL::oid AS objnamespaceoid,
         NULL::name AS objnamespace,
         quote_ident(dat.datname::text) AS objname,
+        NULL::text[] AS argtypes,
         l.provider,
         l.label
    FROM pg_shseclabel l
@@ -1007,6 +1018,7 @@ CREATE OR REPLACE VIEW anon.seclabels AS
          NULL::oid AS objnamespaceoid,
          NULL::name AS objnamespace,
          quote_ident(rol.rolname::text) AS full_objname,
+         NULL::text[] AS argtypes,
          l.provider,
          l.label
     FROM pg_shseclabel l

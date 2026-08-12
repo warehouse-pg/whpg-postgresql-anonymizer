@@ -13,6 +13,21 @@ Rules can be imported and exported in jsonb format via the functions :
 
 Since roles are instance wide objects they must be managed separately.
 
+Compatibility of the import/export JSON schema between releases
+--------------------------------------------------------------------------------
+
+The JSON schema used for imports / exports can change between versions and may
+not be backward compatible. All the changes to the format are detailed in the
+CHANGELOG.
+
+It is recommended to re-export the rules after an upgrade.
+
+The migration path for export files is:
+
+* Import the rules in **anon** version N;
+* Upgrade **anon** from version N to N+1;
+* Export the rules using the new schema.
+
 Export
 --------------------------------------------------------------------------------
 
@@ -102,7 +117,14 @@ SELECT jsonb_pretty(x) FROM anon.export_current_database_rules('impexp') AS F(x)
          },                                                           +
          "pg_catalog": {                                              +
              "functions": {                                           +
-                 "pg_catalog.md5(text)": "TRUSTED"                    +
+                 "md5": [                                             +
+                     {                                                +
+                         "mask": "TRUSTED",                           +
+                         "parameters": [                              +
+                             "text"                                   +
+                         ]                                            +
+                     }                                                +
+                 ],                                                   +
              }                                                        +
          }                                                            +
      }                                                                +
@@ -128,6 +150,9 @@ json string composed of a hashmap where:
 
 * each key is a role name;
 * each object is a masking rule.
+
+All identifiers (object names and types) must preserve exact case because they
+are quoted during security label import to prevent SQL injection.
 
 ```sql
 SELECT * FROM anon.import_roles_rules(
@@ -156,7 +181,10 @@ For a database the json follows this schema:
     * `functions`: an optional key, it contains a hasmap where:
         * each key is a valid function name, function with duplicate names should
     include the parameter list;
-        * each object is a masking rule.
+        * each object is a set (a collection that doesn't allow duplicates):
+            * `parameters`: an array with all the parameter types in order of
+              apparition;
+            * `mask`: the masking rule;
     * `tables`|`views`|`foreign tables`: optional keys key, each can contain
     a hasmap where:
         * each key is a valid relation name of the specified kind;
@@ -201,7 +229,10 @@ $$
         },
         "pg_catalog": {
             "functions": {
-                "pg_catalog.md5(text)": "TRUSTED"
+                "md5": [{
+                  "parameters": ["text"],
+                  "mask": "TRUSTED"
+                }]
             }
         }
     }
@@ -213,10 +244,15 @@ $$, 'impexp'
 The rules are now visible in the `pg_masking_rules` view:
 
 ``` sql
-SELECT relname,masking_filter
-FROM anon.pg_masking_rules
-WHERE relname ='t1';
- relname |  masking_filter
----------+-------------------
- t1      | pg_catalog.md5(t)
+SELECT *
+  FROM anon.user_rules
+ WHERE full_objname LIKE '%t1';
 ```
+
+```text
+ provider | objtype | full_objname |        label
+----------+---------+--------------+----------------------
+ impexp   | table   | test.t1      |  MASKED WHEN c > 10
+(1 row)
+```
+

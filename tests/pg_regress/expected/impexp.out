@@ -59,7 +59,14 @@ SELECT jsonb_pretty(x) FROM anon.export_current_database_rules('impexp') AS F(x)
          },                                                           +
          "pg_catalog": {                                              +
              "functions": {                                           +
-                 "pg_catalog.md5(text)": "TRUSTED"                    +
+                 "md5": [                                             +
+                     {                                                +
+                         "mask": "TRUSTED",                           +
+                         "parameters": [                              +
+                             "text"                                   +
+                         ]                                            +
+                     }                                                +
+                 ]                                                    +
              }                                                        +
          }                                                            +
      }                                                                +
@@ -142,7 +149,9 @@ $$
         },
         "pg_catalog": {
             "functions": {
-                "pg_catalog.md5(text)": "TRUSTED"
+                "md5": [
+                    { "parameters": ["text"], "mask" : "TRUSTED"}
+                ]
             }
         }
     }
@@ -211,7 +220,7 @@ $$
 }
 $$, 'impexp'
 );
-ERROR:  Anon: ` MISTAKE ` is not a valid label for a schema
+ERROR:  Anon: `MISTAKE` is not a valid label for a schema
 ROLLBACK;
 -- Error: Invalid relkind
 BEGIN;
@@ -236,4 +245,201 @@ $$
 $$, 'impexp'
 );
 ERROR:  Serialization error: Error("unknown field `car`, expected one of `mask`, `functions`, `tables`, `views`, `foreign_tables`", line: 0, column: 0)
+ROLLBACK;
+-- Error: Names and types are case sensitive
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+CREATE ROLE import_anna LOGIN;
+SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_roles_rules(
+$$
+{
+    "import_anna": "MASKED"
+}
+$$, 'impexp'
+);
+ import_roles_rules 
+--------------------
+ 
+(1 row)
+
+SELECT * FROM anon.import_roles_rules(
+$$
+{
+    "Import_anna": "MASKED"
+}
+$$, 'impexp'
+);
+ERROR:  role "Import_anna" does not exist
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "pg_catalog": {
+            "functions": {
+                "md5": [
+                    { "parameters": ["text"], "mask" : "TRUSTED"}
+                ]
+            }
+        }
+    }
+}
+$$, 'impexp'
+);
+ import_database_rules 
+-----------------------
+ 
+(1 row)
+
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "pg_catalog": {
+            "functions": {
+                "md5": [
+                    { "parameters": ["Text"], "mask" : "TRUSTED"}
+                ]
+            }
+        }
+    }
+}
+$$, 'impexp'
+);
+ import_database_rules 
+-----------------------
+ 
+(1 row)
+
+ROLLBACK;
+-- CVE-2026-19634: SQL injection in import_database_rules() and
+-- import_roles_rules() via crafted object
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+CREATE SCHEMA test;
+CREATE TABLE test.t1(c int, t text);
+CREATE VIEW test.v AS SELECT * FROM test.t1;
+-- CVE-2026-19634 case 1: trying to exploit user names, the identifier is short
+-- enought (<= 63 characters / max_identifier_length)
+SAVEPOINT cve_2026_19534;
+CREATE ROLE s;
+SELECT * FROM anon.import_roles_rules('{"s IS ''MASKED''; CREATE ROLE p; SECURITY LABEL FOR impexp ON ROLE s": "MASKED"}'::jsonb);
+ERROR:  role "s IS 'MASKED'; CREATE ROLE p; SECURITY LABEL FOR impexp ON ROLE" does not exist
+-- CVE-2026-19634 case 2: trying to exploit user names, the identifier is too
+-- long and is truncated
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+CREATE ROLE sam;
+SELECT * FROM anon.import_roles_rules('{"sam IS ''MASKED''; CREATE ROLE pam WITH SUPERUSER, LOGIN; SECURITY LABEL FOR impexp ON ROLE sam": "MASKED"}'::jsonb);
+ERROR:  role "sam IS 'MASKED'; CREATE ROLE pam WITH SUPERUSER, LOGIN; SECURIT" does not exist
+-- CVE-2026-19634 case 3: trying to exploit function name
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "pg_catalog": {
+            "functions": {
+                "md5(text) IS 'TRUSTED'; CREATE ROLE p; SECURITY LABEL FOR impexp ON FUNCTION md5": [{
+                  "parameters": ["text"],
+                  "mask" : "TRUSTED"
+                }]
+            }
+        }
+    }
+}
+$$, 'impexp'
+);
+ERROR:  function pg_catalog.md5(text) IS 'TRUSTED'; CREATE ROLE p; SECURITY LABEL FOR impex(text) does not exist
+-- CVE-2026-19634 case 4: trying to exploit function parameter types
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "pg_catalog": {
+            "functions": {
+                "md5": [{
+                    "parameters": ["text) IS 'TRUSTED'; CREATE ROLE p; SECURITY LABEL FOR impexp ON FUNCTION md5(text"],
+                    "mask": "TRUSTED"
+                }]
+            }
+        }
+    }
+}
+$$, 'impexp'
+);
+ERROR:  syntax error at or near ")"
+-- CVE-2026-19634 case 5: trying to exploit schema names
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "test IS 'TRUSTED' ; CREATE ROLE p; SECURITY LABEL FOR impexp ON test": { "mask": "TRUSTED" }
+    }
+}
+$$, 'impexp'
+);
+ERROR:  schema "test IS 'TRUSTED' ; CREATE ROLE p; SECURITY LABEL FOR impexp ON" does not exist
+-- CVE-2026-19634 case 6: trying to exploit table names
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "test": {
+            "tables": {
+                "t1 IS 'MASKED WHEN c > 10'; CREATE ROLE p; SECURITY LABEL FOR impexp ON test.t1": {
+                    "mask": "MASKED WHEN c > 10",
+                    "columns": {}
+                }
+            }
+        }
+    }
+}
+$$, 'impexp'
+);
+ERROR:  relation "test.t1 IS 'MASKED WHEN c > 10'; CREATE ROLE p; SECURITY LABEL FOR i" does not exist
+-- CVE-2026-19634 case 7: trying to exploit column names
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "test": {
+            "tables": {
+                "t1": {
+                    "mask": "MASKED WHEN c > 10",
+                    "columns": {
+                        "t IS 'MASKED WITH FUNCTION pg_catalog.md5(t)'; CREATE ROLE p; SECURITY LABEL FOR impexp ON test.t1.t": "MASKED WITH FUNCTION pg_catalog.md5(t)"
+                    }
+                }
+            }
+        }
+    }
+}
+$$, 'impexp'
+);
+ERROR:  column "t IS 'MASKED WITH FUNCTION pg_catalog.md5(t)'; CREATE ROLE p; S" of relation "test.t1" does not exist
+-- CVE-2026-19634 case 8: trying to exploit view names
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "test": {
+            "views": {
+                "v IS 'MASKED WHEN c > 10'; CREATE ROLE p; SECURITY LABEL FOR impexp ON test.v": {
+                    "mask": "MASKED WHEN c > 10",
+                    "columns": {}
+                }
+            }
+        }
+    }
+}
+
+$$, 'impexp'
+);
+ERROR:  relation "test.v IS 'MASKED WHEN c > 10'; CREATE ROLE p; SECURITY LABEL FOR im" does not exist
 ROLLBACK;

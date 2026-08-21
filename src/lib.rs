@@ -73,6 +73,7 @@ mod anon {
     use crate::dummy;
     use crate::impexp;
     use crate::noise;
+    use crate::static_masking::ParallelMaskingWorkerData;
     use fake::Fake;
     use fake::locales::*;
 
@@ -536,8 +537,8 @@ mod anon {
     pub fn anonymize_database_parallel(jobs: i32) -> Option<bool> {
         let nworkers = jobs.clamp(1, MAX_BG_WORKERS);
         let notify_pid = unsafe { MyProcPid };
-        let current_db = Spi::get_one::<String>("SELECT current_database()::TEXT")
-            .expect("Failed to get current database name");
+        let current_db = unsafe { pg_sys::MyDatabaseId };
+        let current_user = unsafe { pg_sys::GetUserId() };
 
         let mut workers = Vec::new(); // Store background workers
         let oids = static_masking::get_masked_table_oids().unwrap();
@@ -568,25 +569,36 @@ mod anon {
             );
         }
 
-        for _group_idx in 0..nworkers {
+        for group_idx in 0..nworkers {
             //let serialized_tables = serde_json::to_string(group).expect("Failed to serialize tables");
 
-            let table_list = static_masking::dispatch_tables_oid(nworkers, _group_idx + 1, &oids)
+            let tables = static_masking::dispatch_tables_oid(nworkers, group_idx + 1, &oids)
                 .expect("Failed to get split table groups");
-            //info!("Table list for group {}/{}: {}", _group_idx + 1, nworkers,table_list.as_deref().unwrap_or("None"));
-            if let Some(table_list) = table_list {
-                let worker_name = format!("worker_{}", _group_idx);
-                let worker_data = format!("{}|{}", current_db.as_deref().unwrap(), table_list);
-                let _worker = BackgroundWorkerBuilder::new(&worker_name)
+            debug1!(
+                "The full List of tables: {:?} was dispatched for group{} as: {:?}",
+                oids,
+                group_idx + 1,
+                tables
+            );
+            if let Some(tables) = tables {
+                let worker_data = ParallelMaskingWorkerData {
+                    database: current_db,
+                    user: current_user,
+                    tables,
+                };
+                let worker_data = serde_json::to_string(&worker_data)
+                    .expect("Failed to serialize bgwriter extra data");
+
+                let worker = BackgroundWorkerBuilder::new(&format!("worker_{}", group_idx))
                     .set_function("bgw_anon")
                     .set_library("anon")
                     .set_notify_pid(notify_pid)
-                    .set_argument(Some(notify_pid.into()))
+                    .set_argument(notify_pid.into_datum())
                     .set_extra(&worker_data)
                     .enable_shmem_access(None)
                     .enable_spi_access()
                     .load_dynamic();
-                let worker: DynamicBackgroundWorker = _worker.expect("Failed to load bg worker");
+                let worker: DynamicBackgroundWorker = worker.expect("Failed to load bg worker");
                 worker
                     .wait_for_startup()
                     .expect("Failed to wait for startup");
@@ -596,16 +608,14 @@ mod anon {
 
         // Wait for all workers to complete and handle their results
         for (idx, worker) in workers.into_iter().enumerate() {
-            let worker_name = format!("worker_{}", idx);
-
             // Get the PID before waiting (while worker is still running)
             let worker_pid = match worker.pid() {
                 Ok(pid) => {
-                    debug1!("Background worker {} has PID: {}", worker_name, pid);
+                    debug1!("Background worker worker_{} has PID: {}", idx, pid);
                     Some(pid)
                 }
                 Err(_e) => {
-                    debug1!("Could not get PID for worker {}", worker_name);
+                    debug1!("Could not get PID for worker worker_{}", idx);
                     None
                 }
             };
@@ -614,15 +624,15 @@ mod anon {
             match worker.wait_for_shutdown() {
                 Ok(()) => {
                     debug1!(
-                        "Background worker {} (PID: {:?}) completed successfully",
-                        worker_name,
+                        "Background worker worker_{} (PID: {:?}) completed successfully",
+                        idx,
                         worker_pid
                     );
                 }
                 Err(_e) => {
                     debug1!(
-                        "Background worker {} (PID: {:?}) failed",
-                        worker_name,
+                        "Background worker worerk_{} (PID: {:?}) failed",
+                        idx,
                         worker_pid
                     );
                 }

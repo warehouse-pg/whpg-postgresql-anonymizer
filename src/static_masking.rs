@@ -9,6 +9,8 @@ use crate::utils;
 use pgrx::PgRelation;
 use pgrx::bgworkers::*;
 use pgrx::prelude::*;
+use serde::Deserialize;
+use serde::Serialize;
 use std::ffi::CString;
 use std::ffi::c_char;
 
@@ -319,9 +321,9 @@ pub fn dispatch_tables_oid(
     group_count: i32,
     group_id: i32,
     oids: &[pg_sys::Oid],
-) -> spi::Result<Option<String>> {
+) -> spi::Result<Option<Vec<pg_sys::Oid>>> {
     let query = "SELECT list_oid FROM anon.dispatch($1, $3) WHERE group_id=$2";
-    let oid_array: Option<Vec<pg_sys::Oid>> = Spi::connect(|client| {
+    Spi::connect(|client| {
         client
             .select(
                 query,
@@ -330,21 +332,7 @@ pub fn dispatch_tables_oid(
             )?
             .first()
             .get_one()
-    })?;
-
-    // Convert OID array to comma-separated string
-    Ok(oid_array.and_then(|oids| {
-        if oids.is_empty() {
-            None
-        } else {
-            Some(
-                oids.iter()
-                    .map(|oid| oid.to_string())
-                    .collect::<Vec<String>>()
-                    .join(","),
-            )
-        }
-    }))
+    })
 }
 
 /// Helper to get all OIDs from pg_masking_rules
@@ -362,6 +350,13 @@ pub fn get_masked_table_oids() -> Result<Vec<pg_sys::Oid>, spi::Error> {
     })
 }
 
+#[derive(Debug, Serialize, Deserialize)]
+pub struct ParallelMaskingWorkerData {
+    pub database: pg_sys::Oid,
+    pub user: pg_sys::Oid,
+    pub tables: Vec<pg_sys::Oid>,
+}
+
 // The function is the dbgw function. It iterates over the list of table OIDs.
 // The oid list is given through the get_extra() function.
 // For all in each list, it executes a transaction using BackgroundWorker::transaction.
@@ -372,23 +367,19 @@ pub extern "C-unwind" fn bgw_anon(pid: pg_sys::Datum) {
     let _pid = unsafe { i32::from_polymorphic_datum(pid, false, pg_sys::INT4OID) }
         .expect("This argument was set at worker invocation");
     let worker_data = BackgroundWorker::get_extra();
-    let parts: Vec<&str> = worker_data.splitn(2, '|').collect();
-    let (database_name, table_list) = { (parts[0], parts[1]) };
-    let table_oids: Vec<&str> = table_list.split(',').collect();
+    let worker_data: ParallelMaskingWorkerData =
+        serde_json::from_str(worker_data).expect("Failed to deserialize bgworker extra data");
 
-    BackgroundWorker::connect_worker_to_spi(Some(database_name), None);
-
-    info!(
-        "Background worker {} (PID: {:?}) started with tables: {:?}",
-        BackgroundWorker::get_name(),
-        _pid,
-        table_list
+    BackgroundWorker::connect_worker_to_spi_by_oid(
+        Some(worker_data.database),
+        Some(worker_data.user),
     );
+
     info!(
         "Background worker {} (PID: {:?}) started with tables oids: {:?}",
         BackgroundWorker::get_name(),
         _pid,
-        table_oids
+        worker_data.tables
     );
 
     // Start a single transaction for all tables in the list.
@@ -406,21 +397,8 @@ pub extern "C-unwind" fn bgw_anon(pid: pg_sys::Datum) {
             Ok::<(), pgrx::spi::Error>(())
         })?;
 
-        for table_str in table_oids.iter() {
-            if table_str.trim().is_empty() {
-                continue;
-            }
-
-            let table_id = match table_str.trim().parse::<i32>() {
-                Ok(id) => id,
-                Err(e) => {
-                    error!("Invalid table ID '{}': {}", table_str, e);
-                }
-            };
-
-            let table_oid: pg_sys::Oid = pg_sys::Oid::from(table_id as u32);
-
-            let table_name = match utils::get_relation_qualified_name(table_oid) {
+        for table_oid in worker_data.tables.iter() {
+            let table_name = match utils::get_relation_qualified_name(*table_oid) {
                 Some(name) => name,
                 None => {
                     warning!("Could not get table name for OID {}, skipping", table_oid);
@@ -436,7 +414,7 @@ pub extern "C-unwind" fn bgw_anon(pid: pg_sys::Datum) {
             );
 
             // Anonymize the table directly using anonymize_table function
-            match anonymize_table(table_oid, "anon".to_string()) {
+            match anonymize_table(*table_oid, "anon".to_string()) {
                 Some(true) => {
                     info!("Successfully anonymized table: {}", table_name);
                 }
@@ -480,23 +458,16 @@ mod tests {
     use crate::label_providers::ANON_DEFAULT_MASKING_POLICY;
     use crate::static_masking::*;
 
-    /// Helper function to validate that a result contains valid OID values without NULLs
-    fn assert_valid_oid_string(oids_str: &str) {
-        assert!(
-            !oids_str.contains("NULL"),
-            "Result should not contain NULL values"
-        );
-        assert!(!oids_str.is_empty(), "Result should not be empty");
-        // Verify all comma-separated values are valid numeric OIDs
-        let oid_parts: Vec<&str> = oids_str.split(',').collect();
-        assert!(!oid_parts.is_empty(), "Should have at least one OID");
-        for oid_part in oid_parts {
-            let trimmed = oid_part.trim();
-            assert!(!trimmed.is_empty(), "OID should not be empty");
-            assert!(
-                trimmed.parse::<u32>().is_ok(),
-                "OID '{}' should be a valid number",
-                trimmed
+    fn assert_dispatch_result(result: Option<Vec<pg_sys::Oid>>, group: i32, expected: usize) {
+        assert!(result.is_some());
+        if let Some(ref oids) = result {
+            assert_eq!(
+                oids.len(),
+                expected,
+                "Expected {} OIDs in group {}, got {}",
+                expected,
+                group,
+                oids.len()
             );
         }
     }
@@ -684,30 +655,10 @@ mod tests {
         let oids = get_masked_table_oids().unwrap();
 
         let result = dispatch_tables_oid(2, 1, &oids).unwrap();
-
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 1,
-                "Expected 1 OIDs in group 1, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 1, 1);
 
         let result = dispatch_tables_oid(2, 2, &oids).unwrap();
-
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 1,
-                "Expected 1 OIDs in group 2, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 2, 1);
 
         //if njob = 3 and the number of tables to anonymize is 2
         //then it should return an empty list for the last job
@@ -748,28 +699,13 @@ mod tests {
         let _relid1 = fixture::create_table_orders_with_masked_column();
         let _relid2 = fixture::create_table_orders_details_with_masked_column();
         let oids = get_masked_table_oids().unwrap();
+
         let result = dispatch_tables_oid(2, 1, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 1,
-                "Expected 1 OIDs in group 2, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 1, 1);
+
         let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2]).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 1,
-                "Expected 1 OIDs in group 2, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 2, 1);
+
         fixture::clean_tables();
     }
 
@@ -786,25 +722,23 @@ mod tests {
 
         let result = dispatch_tables_oid(2, 1, &oids).unwrap();
         assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
+        if let Some(ref oids) = result {
             assert_eq!(
-                oid_count, 1,
+                oids.len(),
+                1,
                 "Expected 1 OIDs in group 1, got {}",
-                oid_count
+                oids.len()
             );
         }
 
         let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2, _relid3]).unwrap();
         assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
+        if let Some(ref oids) = result {
             assert_eq!(
-                oid_count, 1,
+                oids.len(),
+                1,
                 "Expected 1 OIDs in group 2, got {}",
-                oid_count
+                oids.len()
             );
         }
         fixture::clean_tables();
@@ -821,17 +755,9 @@ mod tests {
         let _relid1 = fixture::create_table_employee_with_masked_column();
         let _relid2 = fixture::create_table_call_history_with_masked_column();
         let oids = get_masked_table_oids().unwrap();
+
         let result = dispatch_tables_oid(2, 1, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 2,
-                "Expected 2 OIDs in group 1, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 1, 2);
 
         let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2]);
         assert!(
@@ -853,29 +779,12 @@ mod tests {
         let _relid1 = fixture::create_table_employee_with_self_join_and_masked_column();
         let _relid2 = fixture::create_table_call_history_without_fk_with_masked_column();
         let oids = get_masked_table_oids().unwrap();
+
         let result = dispatch_tables_oid(2, 1, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 1,
-                "Expected 1 OIDs in group 1, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 1, 1);
 
         let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2]).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 1,
-                "Expected 1 OIDs in group 2, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 2, 1);
 
         fixture::clean_tables();
     }
@@ -895,32 +804,37 @@ mod tests {
         let _relid1 = fixture::create_table_employee_with_self_join_and_masked_column();
         let _relid2 = fixture::create_4_linked_tables_and_masked_column();
         let oids = get_masked_table_oids().unwrap();
+
         let result = dispatch_tables_oid(5, 1, &oids).unwrap();
         assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
+        if let Some(ref oids) = result {
+            assert!(!oids.is_empty(), "Should have at least one OID");
         }
 
         let result = dispatch_tables_oid(5, 2, &oids).unwrap();
         assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
+        if let Some(ref oids) = result {
+            assert!(!oids.is_empty(), "Should have at least one OID");
         }
 
         let result = dispatch_tables_oid(5, 3, &oids).unwrap();
         assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
+        if let Some(ref oids) = result {
+            assert!(!oids.is_empty(), "Should have at least one OID");
         }
+
         let result = dispatch_tables_oid(5, 4, &oids).unwrap();
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
+        assert!(result.is_some());
+        if let Some(ref oids) = result {
+            assert!(!oids.is_empty(), "Should have at least one OID");
         }
+
         let result = dispatch_tables_oid(5, 5, &oids).unwrap();
         assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
+        if let Some(ref oids) = result {
+            assert!(!oids.is_empty(), "Should have at least one OID");
         }
+
         fixture::clean_tables();
     }
 
@@ -942,29 +856,13 @@ mod tests {
         // in group 1 i expect 8 tables and oid are valid
         // in group 2 i expect 2 tables and oid are valid
         let oids = get_masked_table_oids().unwrap();
+
         let result = dispatch_tables_oid(2, 1, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 8,
-                "Expected 8 OIDs in group 1, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 1, 8);
 
         let result = dispatch_tables_oid(2, 2, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 2,
-                "Expected 2 OIDs in group 2, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 2, 2);
+
         fixture::clean_tables();
     }
 
@@ -986,31 +884,14 @@ mod tests {
         // (3 rows)
         let oids = get_masked_table_oids().unwrap();
         let result = dispatch_tables_oid(3, 1, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 8,
-                "Expected 8 OIDs in group 1, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 1, 8);
 
         let result = dispatch_tables_oid(3, 2, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(oid_count, 1, "Expected 1 OID in group 2, got {}", oid_count);
-        }
+        assert_dispatch_result(result, 1, 1);
+
         let result = dispatch_tables_oid(3, 3, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(oid_count, 1, "Expected 1 OID in group 3, got {}", oid_count);
-        }
+        assert_dispatch_result(result, 3, 1);
+
         fixture::clean_tables();
     }
 
@@ -1035,43 +916,20 @@ mod tests {
         let _relid1 = fixture::create_10_tables_with_fk_masked();
 
         let oids = get_masked_table_oids().unwrap();
+
         let result = dispatch_tables_oid(4, 1, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 4,
-                "Expected 4 OIDs in group 1, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 1, 4);
 
         let result = dispatch_tables_oid(4, 2, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 4,
-                "Expected 4 OIDs in group 2, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 2, 4);
+
         let result = dispatch_tables_oid(4, 3, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(oid_count, 1, "Expected 1 OID in group 3, got {}", oid_count);
-        }
+        assert_dispatch_result(result, 3, 1);
+
         let result = dispatch_tables_oid(4, 4, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(oid_count, 1, "Expected 1 OID in group 4, got {}", oid_count);
-        }
+        assert_dispatch_result(result, 4, 1);
+
+        fixture::clean_tables();
     }
 
     #[pg_test]
@@ -1091,47 +949,23 @@ mod tests {
         // (4 rows)
         let oids = get_masked_table_oids().unwrap();
         let result = dispatch_tables_oid(5, 1, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 4,
-                "Expected 4 OIDs in group 1, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 1, 4);
 
         let result = dispatch_tables_oid(5, 2, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 4,
-                "Expected 4 OIDs in group 2, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 2, 4);
+
         let result = dispatch_tables_oid(5, 3, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(oid_count, 1, "Expected 1 OID in group 3, got {}", oid_count);
-        }
+        assert_dispatch_result(result, 3, 1);
+
         let result = dispatch_tables_oid(5, 4, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(oid_count, 1, "Expected 1 OID in group 4, got {}", oid_count);
-        }
+        assert_dispatch_result(result, 4, 1);
+
         let result = dispatch_tables_oid(5, 5, &oids);
         assert!(
             result.is_err(),
             "Expected dispatch_tables_oid(5, 5, &oids) to return an error"
         );
+
         fixture::clean_tables();
     }
 
@@ -1152,29 +986,13 @@ mod tests {
         let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_5_tables_with_fk_not_masked();
         let oids = get_masked_table_oids().unwrap();
+
         let result = dispatch_tables_oid(2, 1, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 3,
-                "Expected 3 OIDs in group 1, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 1, 3);
 
         let result = dispatch_tables_oid(2, 2, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 2,
-                "Expected 2 OIDs in group 2, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 2, 2);
+
         fixture::clean_tables();
     }
 
@@ -1198,35 +1016,14 @@ mod tests {
         // in group 2 i expect 2 tables and oid are valid
         // in group 3 i expect 1 table and oid are valid
         let result = dispatch_tables_oid(3, 1, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 2,
-                "Expected 2 OIDs in group 1, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 1, 2);
 
         let result = dispatch_tables_oid(3, 2, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 2,
-                "Expected 2 OIDs in group 2, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 2, 2);
+
         let result = dispatch_tables_oid(3, 3, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(oid_count, 1, "Expected 1 OID in group 3, got {}", oid_count);
-        }
+        assert_dispatch_result(result, 3, 1);
+
         fixture::clean_tables();
     }
 
@@ -1252,40 +1049,17 @@ mod tests {
 
         let oids = get_masked_table_oids().unwrap();
         let result = dispatch_tables_oid(4, 1, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(
-                oid_count, 2,
-                "Expected 2 OIDs in group 1, got {}",
-                oid_count
-            );
-        }
+        assert_dispatch_result(result, 1, 2);
 
         let result = dispatch_tables_oid(4, 2, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(oid_count, 1, "Expected 1 OID in group 2, got {}", oid_count);
-        }
+        assert_dispatch_result(result, 2, 1);
 
         let result = dispatch_tables_oid(4, 3, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(oid_count, 1, "Expected 1 OID in group 3, got {}", oid_count);
-        }
+        assert_dispatch_result(result, 3, 1);
 
         let result = dispatch_tables_oid(4, 4, &oids).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids_str) = result {
-            assert_valid_oid_string(oids_str);
-            let oid_count = oids_str.split(',').filter(|s| !s.trim().is_empty()).count();
-            assert_eq!(oid_count, 1, "Expected 1 OID in group 4, got {}", oid_count);
-        }
+        assert_dispatch_result(result, 4, 1);
+
         fixture::clean_tables();
     }
 }

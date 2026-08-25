@@ -4,6 +4,8 @@
 use crate::re;
 use crate::rule::Rule;
 use crate::rule::RuleError;
+use pgrx::PgBox;
+use pgrx::PgRelation;
 use pgrx::prelude::*;
 
 #[derive(PartialEq, Clone, Debug)]
@@ -43,6 +45,22 @@ impl Table {
         let rule_on_table = Self::from_seclabel(relid, policy).ok()?;
         re::capture_tablesample(&rule_on_table.0.seclabel).map(|s| s.to_string())
         // Convert &str to String
+    }
+
+    /// A sampling ratio (TABLESAMPLE) can only be applied to a plain ordinary
+    /// table. Views, foreign tables and materialized views cannot be rebuilt
+    /// with TABLESAMPLE, and a partitioned or inheritance parent
+    /// (relhassubclass) would have its TRUNCATE cascade to the child tables.
+    pub fn supports_sampling(relid: pg_sys::Oid) -> bool {
+        // We are inside Postgres: read relkind and relhassubclass straight from
+        // the relcache instead of going through SPI and the query parser.
+        // SAFETY: `pg_sys::relation_open()` raises XX000 if `relid` is not a
+        // valid relation. rd_rel is a raw pointer into Postgres' own memory, so
+        // we wrap it in a PgBox: a null pointer then panics cleanly instead of
+        // being an unchecked deref (undefined behavior in Rust).
+        let relation = unsafe { PgRelation::with_lock(relid, pg_sys::AccessShareLock as i32) };
+        let rd_rel = unsafe { PgBox::from_pg(relation.rd_rel) };
+        rd_rel.relkind as u8 == pg_sys::RELKIND_RELATION && !rd_rel.relhassubclass
     }
 }
 

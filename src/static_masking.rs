@@ -237,8 +237,23 @@ pub fn anonymize_table(relid: pg_sys::Oid, policy: String) -> Option<bool> {
     }
 
     let p = policy.clone();
-    let ratio = Table::get_ratio(relid, &p);
+    let mut ratio = Table::get_ratio(relid, &p);
     let tablename = utils::get_relation_qualified_name(relid)?;
+
+    // A sampling ratio rebuilds the relation (CREATE TABLE AS with TABLESAMPLE,
+    // then TRUNCATE + INSERT). That is only safe on a plain ordinary table: on
+    // a view, a foreign table or a materialized view the rewrite fails, and on
+    // a partitioned or inheritance parent the TRUNCATE would cascade and wipe
+    // the child rows. In those cases ignore the ratio (like anonymize_column
+    // does) and fall back to a plain in-place masking UPDATE.
+    if ratio.is_some() && !Table::supports_sampling(relid) {
+        notice!(
+            "The TABLESAMPLE rule will be ignored on {tablename}. \
+            Sampling is only applied to plain tables, not to views, foreign \
+            tables, materialized views or partitioned/inherited tables"
+        );
+        ratio = None;
+    }
 
     let sql: String = if ratio.is_some() {
         // If there's a tablesample ratio then we can't simply update the table.

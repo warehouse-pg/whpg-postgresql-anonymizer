@@ -2,6 +2,11 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS anon;
 
+CREATE TABLE creditcard(
+  id INTEGER,
+  digits TEXT
+);
+
 CREATE TABLE "Phone" (
   phone_owner  TEXT,
   phone_number TEXT
@@ -60,9 +65,9 @@ INSERT INTO parisian VALUES
 CREATE ROLE jimmy LOGIN;
 
 GRANT USAGE ON SCHEMA public TO jimmy;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO jimmy;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO jimmy;
 GRANT USAGE ON SCHEMA baltimore TO jimmy;
-GRANT SELECT ON ALL TABLES IN SCHEMA baltimore TO jimmy;
+GRANT ALL ON ALL TABLES IN SCHEMA baltimore TO jimmy;
 
 SECURITY LABEL FOR anon ON ROLE jimmy IS 'MASKED';
 
@@ -126,16 +131,27 @@ SELECT pg_catalog.bool_and(pg_catalog.length(zipcode)=5)
 FROM baltimore.locations;
 
 SAVEPOINT error_anon_role_is_masked;
+
+--
+-- EXPLAIN is forbidden
+--
 EXPLAIN ANALYZE SELECT * FROM "Phone";
 ROLLBACK TO error_anon_role_is_masked;
 
-RESET ROLE;
-GRANT ALL ON ALL TABLES IN SCHEMA baltimore TO jimmy;
-SET ROLE jimmy;
-
-SAVEPOINT before_truncate;
+-- TRUNCATE is forbidden
 TRUNCATE baltimore.locations;
-ROLLBACK TO before_truncate;
+
+ROLLBACK TO error_anon_role_is_masked;
+
+-- INSERT / UPDATE / DELETE are forbidden
+INSERT INTO creditcard VALUES (1,'uuuu vvvv xxxx yyyy');
+ROLLBACK TO error_anon_role_is_masked;
+
+UPDATE creditcard SET digits = NULL;
+ROLLBACK TO error_anon_role_is_masked;
+
+DELETE FROM creditcard WHERE id = 1;
+ROLLBACK TO error_anon_role_is_masked;
 
 -- Bug #452 : check that volatile functions work with transparent dynamic masking
 RESET ROLE;

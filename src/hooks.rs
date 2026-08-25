@@ -158,6 +158,8 @@ pub unsafe fn register_hooks() {
 /// The function returns None if the query is unchanged
 ///
 fn pa_rewrite_select(query: &PgBox<pg_sys::Query>) -> Option<bool> {
+    log::debug1!("Anon: Entering Post Parse Analyze Hook");
+
     if !unsafe { pg_sys::IsTransactionState() } {
         return None;
     };
@@ -169,7 +171,14 @@ fn pa_rewrite_select(query: &PgBox<pg_sys::Query>) -> Option<bool> {
 
     let masking_policy = masking::get_masking_policy(uid)?;
 
-    // the user is masked
+    // From here, we know that the user is masked.
+
+    // Masked users are not allowed to run INSERT/DELETE/UPDATE
+    if query.commandType != pg_sys::CmdType::CMD_SELECT
+        && query.commandType != pg_sys::CmdType::CMD_UTILITY
+    {
+        error::insufficient_privilege("role is masked".to_string()).ereport();
+    }
 
     // masked users are not allowed to use restricted functions directly
     // restricted functions (such as pseudonymizing functions) are TRUSTED but
@@ -208,6 +217,8 @@ fn pa_rewrite_select(query: &PgBox<pg_sys::Query>) -> Option<bool> {
 /// * `policy` is the masking policy to apply
 ///
 fn pa_rewrite_utility(pstmt: &PgBox<pg_sys::PlannedStmt>) {
+    log::debug1!("Anon: Entering Utility Hook");
+
     if !unsafe { pg_sys::IsTransactionState() } {
         return;
     }
@@ -223,14 +234,15 @@ fn pa_rewrite_utility(pstmt: &PgBox<pg_sys::PlannedStmt>) {
         return;
     };
 
-    // Check that rhe statement is a utility command
+    // Check that the statement is a utility command
     let command_type = pstmt.commandType;
     assert!(command_type == pg_sys::CmdType::CMD_UTILITY);
 
     // here is a list of statements we can't really handle for now
     //
     // * EXPLAIN can leak metadata to the masked roles
-    // * TRUNCATE is not allowed because masked roles are read-only
+    // * TRUNCATE / DELETE is not allowed because masked roles are read-only
+    // * INSERT / UPDATE may be allowed in the future, but for now are not supported
     //
     unsafe {
         if pgrx::is_a(pstmt.utilityStmt, pg_sys::NodeTag::T_ExplainStmt)

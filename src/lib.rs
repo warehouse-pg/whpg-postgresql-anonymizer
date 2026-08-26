@@ -539,6 +539,33 @@ mod anon {
 
         let mut workers = Vec::new(); // Store background workers
         let oids = static_masking::get_masked_table_oids().unwrap();
+
+        // A materialized view cannot be masked in place: a worker would fail to
+        // UPDATE it and abort. wait_for_shutdown() cannot report that failure to
+        // the coordinator, so the run would look successful while the data stays
+        // in cleartext (#668). Reject it up front, before launching any worker.
+        let oid_list = oids
+            .iter()
+            .map(|o| {
+                let n: u32 = (*o).into();
+                n.to_string()
+            })
+            .collect::<Vec<_>>()
+            .join(",");
+        let unmaskable = Spi::get_one::<String>(&format!(
+            "SELECT string_agg(oid::regclass::text, ', ' ORDER BY oid::regclass::text) \
+             FROM pg_catalog.pg_class \
+             WHERE oid = ANY(ARRAY[{oid_list}]::oid[]) AND relkind = 'm'"
+        ))
+        .ok()
+        .flatten();
+        if let Some(names) = unmaskable {
+            error!(
+                "anon.anonymize_database_parallel(): {names} cannot be masked \
+                 (a materialized view cannot be masked in place)"
+            );
+        }
+
         for _group_idx in 0..nworkers {
             //let serialized_tables = serde_json::to_string(group).expect("Failed to serialize tables");
 

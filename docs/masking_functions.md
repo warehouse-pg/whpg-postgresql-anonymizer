@@ -628,6 +628,11 @@ For instance : a credit card number can be replaced by '40XX XXXX XXXX XX96'.
 * `anon.partial('abcdefgh',1,'xxxx',3)` will return 'axxxxfgh';
 * `anon.partial_email('daamien@gmail.com')` will become 'da******@gm******.com'
 
+You can also remove items from an array with a regexp:
+
+* `anon.array_remove_regex(disease,'(?i)(hiv|aids)')`
+
+
 Conditional Masking
 -------------------------------------------------------------------------------
 

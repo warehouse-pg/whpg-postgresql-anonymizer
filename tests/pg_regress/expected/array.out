@@ -1,0 +1,31 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+SELECT  anon.array_remove_regex(ARRAY['keep', 'also keep'], '@')
+      = ARRAY['keep', 'also keep'];
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT  anon.array_remove_regex(ARRAY['keep', 'drop@', 'also keep'], '@')
+      = ARRAY['keep', 'also keep'];
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT  anon.array_remove_regex(ARRAY['keep', NULL, 'drop@'], '@')
+      IS NOT DISTINCT FROM ARRAY['keep', NULL];
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT  anon.array_remove_regex(ARRAY[]::text[], 'x')
+      = ARRAY[]::text[];
+ ?column? 
+----------
+ t
+(1 row)
+
+ROLLBACK;

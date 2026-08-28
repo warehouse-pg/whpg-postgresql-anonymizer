@@ -50,6 +50,7 @@ extension_sql_file!("../sql/static_masking.sql", requires = ["anon"]);
 extension_sql_file!("../sql/parallel_static_masking.sql", requires = ["anon"]);
 extension_sql_file!("../sql/replica_masking.sql", requires = ["anon"]);
 extension_sql_file!("../sql/custom_values.sql", requires = ["anon"]);
+extension_sql_file!("../sql/array.sql", requires = ["anon"]);
 
 // GCOVR_EXCL_STOP
 

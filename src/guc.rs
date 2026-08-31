@@ -20,6 +20,9 @@ pub static ANON_PRIVACY_BY_DEFAULT: GucSetting<bool> = GucSetting::<bool>::new(f
 
 pub static ANON_REPLICA_MASKING: GucSetting<bool> = GucSetting::<bool>::new(false);
 
+pub static ANON_REPLICA_MASKING_SCHEMA: GucSetting<Option<CString>> =
+    GucSetting::<Option<CString>>::new(Some(c"anon"));
+
 pub static ANON_RESTRICT_TO_TRUSTED_SCHEMAS: GucSetting<bool> = GucSetting::<bool>::new(true);
 
 pub static ANON_SALT: GucSetting<Option<CString>> = GucSetting::<Option<CString>>::new(None);
@@ -33,6 +36,8 @@ pub static ANON_STATIC_MASKING: GucSetting<bool> = GucSetting::<bool>::new(true)
 pub static ANON_STATIC_MASKING_DROP_INDEXES: GucSetting<bool> = GucSetting::<bool>::new(false);
 
 pub static ANON_MAX_BG_WORKERS: GucSetting<i32> = GucSetting::<i32>::new(4);
+
+pub static ANON_NOSUPERUSER: GucSetting<bool> = GucSetting::<bool>::new(true);
 
 // The GUC vars below are not used in the Rust code
 // but they are used in the plpgsql code
@@ -133,6 +138,15 @@ pub fn register_gucs() {
         GucFlags::default(),
     );
 
+    GucRegistry::define_string_guc(
+        c"anon.replica_masking.schema",
+        c"Schema to create the replica trigers",
+        c"",
+        &ANON_REPLICA_MASKING_SCHEMA,
+        GucContext::Suset,
+        GucFlags::default(),
+    );
+
     GucRegistry::define_bool_guc(
         c"anon.restrict_to_trusted_schemas",
         c"Masking filters must be in a trusted schema",
@@ -190,6 +204,15 @@ pub fn register_gucs() {
         &ANON_MAX_BG_WORKERS,
         1,
         64, // reasonable max
+        GucContext::Suset,
+        GucFlags::empty(),
+    );
+
+    GucRegistry::define_bool_guc(
+        c"anon.nosuperuser",
+        c"Restrict static masking, parallel static masking, dynamic masking and replica masking to non superusers",
+        c"The option forces to implement the Principle of Least Privilege.",
+        &ANON_NOSUPERUSER,
         GucContext::Suset,
         GucFlags::empty(),
     );

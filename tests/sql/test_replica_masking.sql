@@ -56,7 +56,13 @@ SELECT pg_sleep(10);
 
 CREATE EXTENSION anon;
 
+GRANT EXECUTE ON FUNCTION anon.refresh_replica_masking TO contrib_repli;
+GRANT EXECUTE ON FUNCTION anon.start_replica_masking TO contrib_repli;
+
 CREATE SCHEMA "MyApp";
+GRANT USAGE, CREATE ON SCHEMA "MyApp" TO contrib_repli;
+
+SET ROLE contrib_repli;
 
 CREATE TABLE "MyApp".person (
   id SERIAL PRIMARY KEY,
@@ -70,20 +76,19 @@ CREATE TABLE "MyApp".phone (
   number TEXT
 );
 
-
-GRANT USAGE  ON SCHEMA "MyApp" TO contrib_repli;
-GRANT ALL    ON ALL TABLES IN SCHEMA "MyApp" TO contrib_repli;
-
-
 SECURITY LABEL FOR anon ON COLUMN "MyApp".person.company
   IS 'MASKED WITH FUNCTION pg_catalog.md5(company)';
 
 -- This should fail
 SELECT anon.start_replica_masking();
+RESET ROLE;
 
 SET anon.replica_masking TO on;
+SET anon.replica_masking.schema TO '"MyApp"';
 
+SET ROLE contrib_repli;
 SELECT anon.start_replica_masking();
+RESET ROLE;
 
 SELECT COUNT(*)=1
 FROM pg_trigger
@@ -111,7 +116,9 @@ SELECT company = pg_catalog.md5('CompanyA') FROM "MyApp".person WHERE id=1;
 SECURITY LABEL FOR anon ON COLUMN "MyApp".person.name
   IS 'MASKED WITH FUNCTION anon.dummy_name()';
 
+SET ROLE contrib_repli;
 SELECT anon.refresh_replica_masking();
+RESET ROLE;
 
 -------------------------------------------------------------------------------
 -- Remove a new masking rule
@@ -120,7 +127,9 @@ SELECT anon.refresh_replica_masking();
 SECURITY LABEL FOR anon ON COLUMN "MyApp".phone.number
   IS 'MASKED WITH VALUE NULL';
 
+SET ROLE contrib_repli;
 SELECT anon.refresh_replica_masking();
+RESET ROLE;
 
 SELECT COUNT(*)=1
 FROM pg_trigger
@@ -129,7 +138,9 @@ WHERE tgname = 'tg_anon_replica_masking_' || '"MyApp".phone'::REGCLASS::OID;
 SECURITY LABEL FOR anon ON COLUMN "MyApp".phone.number
   IS NULL;
 
+SET ROLE contrib_repli;
 SELECT anon.refresh_replica_masking();
+RESET ROLE;
 
 SELECT COUNT(*)=0
 FROM pg_trigger
@@ -207,6 +218,8 @@ DROP SUBSCRIPTION contrib_sub;
 
 DROP DATABASE contrib_regression_source;
 
+REVOKE EXECUTE ON FUNCTION anon.refresh_replica_masking FROM contrib_repli;
+REVOKE EXECUTE ON FUNCTION anon.start_replica_masking FROM contrib_repli;
 DROP ROLE contrib_repli;
 
 DROP EXTENSION anon CASCADE;

@@ -7,6 +7,9 @@ CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 SET client_min_messages = notice;
 -- a database-wide sampling ratio applies to every masked relation
 SECURITY LABEL FOR anon ON DATABASE contrib_regression IS 'TABLESAMPLE SYSTEM(50)';
+CREATE ROLE samplingntr WITH LOGIN;
+GRANT USAGE, CREATE ON SCHEMA public TO samplingntr;
+SET ROLE samplingntr;
 -- plain table: the ratio is applied (sampling)
 CREATE TABLE sampling_plain (id int, val text);
 INSERT INTO sampling_plain SELECT g, 'v' || g FROM generate_series(1, 100) g;
@@ -81,6 +84,7 @@ CREATE TABLE sampling_dyn_base (id int, val text);
 INSERT INTO sampling_dyn_base SELECT g, 'secret' || g FROM generate_series(1, 10) g;
 CREATE VIEW sampling_dyn_view AS SELECT id, val FROM sampling_dyn_base;
 SECURITY LABEL FOR anon ON COLUMN sampling_dyn_view.val IS 'MASKED WITH VALUE ''x''';
+RESET ROLE;
 CREATE ROLE sampling_reader NOSUPERUSER;
 GRANT USAGE ON SCHEMA public TO sampling_reader;
 GRANT SELECT ON sampling_dyn_base, sampling_dyn_view TO sampling_reader;

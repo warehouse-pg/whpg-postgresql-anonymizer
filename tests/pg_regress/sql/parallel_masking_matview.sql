@@ -6,7 +6,14 @@
 -- must reject it up front and name it, rather than launch a worker that would
 -- abort and leave the data in cleartext behind a successful-looking result (#668).
 
+--NOTE: parallel masking est cannot be ran in a transaction
+
+
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+CREATE ROLE parallelmmv WITH LOGIN;
+GRANT USAGE, CREATE ON SCHEMA public TO parallelmmv;
+
+SET ROLE parallelmmv;
 
 \set VERBOSITY terse
 
@@ -33,6 +40,10 @@ SELECT anon.anonymize_database_parallel(2);
 SELECT count(*) FILTER (WHERE val = 'x') AS masked_plain FROM pmm_plain;
 SELECT count(*) FILTER (WHERE val = 'x') AS masked_other FROM pmm_other;
 
+RESET ROLE;
+
+REVOKE USAGE, CREATE ON SCHEMA PUBLIC FROM parallelmmv;
 DROP TABLE pmm_plain;
 DROP TABLE pmm_other;
+DROP ROLE parallelmmv;
 DROP EXTENSION anon CASCADE;

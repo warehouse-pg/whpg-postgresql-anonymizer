@@ -31,7 +31,7 @@ INSERT INTO nba.player VALUES
 CREATE ROLE devin LOGIN;
 
 GRANT USAGE ON SCHEMA nba TO devin;
-GRANT SELECT ON ALL TABLES IN SCHEMA nba TO devin;
+GRANT SELECT, UPDATE ON ALL TABLES IN SCHEMA nba TO devin;
 
 SECURITY LABEL FOR devtests ON COLUMN nba.player.name
   IS 'MASKED WITH FUNCTION anon.dummy_name()';
@@ -94,6 +94,9 @@ SELECT highest_score = 69 FROM nba.player WHERE id = 5;
 RESET ROLE;
 
 -- Static Masking
+
+SET anon.transparent_dynamic_masking TO false;
+SET ROLE devin;
 
 SAVEPOINT init;
 

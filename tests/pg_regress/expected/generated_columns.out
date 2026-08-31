@@ -49,6 +49,8 @@ WHERE name = 'Michael Jordan';
  t
 (1 row)
 
+SET anon.transparent_dynamic_masking TO false;
+SET ROLE bob;
 --
 -- Static Masking
 --

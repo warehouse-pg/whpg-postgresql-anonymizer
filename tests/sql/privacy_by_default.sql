@@ -2,7 +2,12 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 
+CREATE ROLE privacybd WITH LOGIN;
+GRANT USAGE, CREATE ON SCHEMA public TO privacybd;
+
 SET anon.privacy_by_default = True;
+
+SET ROLE privacybd;
 
 CREATE TABLE public.access_logs (
   date_open TIMESTAMP,
@@ -91,6 +96,7 @@ SELECT anon.anonymize_table('public.access_logs') as test7;
 ROLLBACK TO initial_state;
 
 -- 10: security
+RESET ROLE;
 CREATE ROLE ursula;
 SET ROLE ursula;
 
@@ -111,6 +117,7 @@ ROLLBACK TO initial_state;
 -- 11: anonymous dumps
 -- see https://gitlab.com/dalibo/postgresql_anonymizer/-/issues/479
 
+RESET ROLE;
 SET anon.transparent_dynamic_masking = True;
 SELECT anon.init();
 
@@ -120,7 +127,6 @@ SECURITY LABEL FOR anon ON ROLE dump_anon IS 'MASKED';
 
 GRANT USAGE ON SCHEMA anon TO dump_anon;
 GRANT SELECT ON ALL TABLES IN SCHEMA anon TO dump_anon;
-
 
 SET ROLE dump_anon;
 
@@ -133,12 +139,5 @@ FROM (SELECT val FROM anon.last_name ) AS x
 LIMIT 1;
 
 ROLLBACK TO initial_state;
-
-
-
--- Clean up
-
-DROP TABLE public.access_logs;
-DROP EXTENSION anon;
 
 ROLLBACK;

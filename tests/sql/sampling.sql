@@ -57,6 +57,7 @@ SET anon.transparent_dynamic_masking TO false;
 -- Static Masking
 --
 
+SET ROLE jimmy;
 
 -- This should raise a notice
 SELECT anon.anonymize_column('hundred','h');
@@ -74,6 +75,7 @@ SELECT anon.anonymize_table('hundred');
 SELECT count(*) < 100 FROM hundred;
 ROLLBACK TO before_anonymize_table;
 
+RESET ROLE;
 SECURITY LABEL FOR anon ON DATABASE contrib_regression IS NULL;
 
 ROLLBACK;

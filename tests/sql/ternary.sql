@@ -1,7 +1,14 @@
 BEGIN;
+
 CREATE EXTENSION anon CASCADE;
 
 SELECT anon.init();
+
+CREATE ROLE ternary WITH LOGIN;
+GRANT USAGE, CREATE ON SCHEMA public TO ternary;
+GRANT SELECT ON TABLE anon.first_name TO ternary;
+
+SET ROLE ternary;
 
 SELECT anon.ternary(true,'a'::TEXT,'b'::TEXT) = 'a';
 SELECT anon.ternary(true,0,100) = 0;
@@ -28,9 +35,9 @@ VALUES
 --
 SECURITY LABEL FOR anon ON COLUMN account.password
   IS 'MASKED WITH FUNCTION anon.ternary( id > 1000, NULL::TEXT, password)';
+
 SECURITY LABEL FOR anon ON COLUMN account.name
   IS 'MASKED WITH FUNCTION anon.ternary(name IS NULL, name, anon.fake_first_name())';
-
 
 SELECT anon.anonymize_database();
 

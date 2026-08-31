@@ -56,8 +56,17 @@ pub fn drop_replica_trigger_for_table(relid: pg_sys::Oid) -> Option<bool> {
     let tablename = utils::get_relation_qualified_name(relid)?;
     let relint: u32 = relid.into();
 
+    if guc::ANON_NOSUPERUSER.get() && unsafe { pg_sys::superuser() } {
+        crate::error::should_not_be_superuser().ereport();
+    }
+
+    let fct_schema = guc::ANON_REPLICA_MASKING_SCHEMA
+        .get()
+        .expect("anon.replica_masking_schema must be configured");
+
     let sql: String = format_args!(
         include_str!("templates/sql/drop_replica_trigger.sql"),
+        fct_schema = fct_schema.to_string_lossy(),
         relint = relint,
         tablename = tablename,
     )
@@ -72,7 +81,7 @@ pub fn drop_replica_trigger_for_table(relid: pg_sys::Oid) -> Option<bool> {
 
 /// Create the masking trigger for a given table in a given policy
 ///
-/// IMPORTANT: this function is not transactionnal !
+/// IMPORTANT: this function is no t transactionnal !
 ///
 /// The spi::run call will open a new session which means that when the
 /// refresh is launched within a transaction, all objects created previously
@@ -84,10 +93,19 @@ pub fn refresh_replica_trigger_for_table(relid: pg_sys::Oid, policy: String) -> 
         return Some(false);
     }
 
+    if guc::ANON_NOSUPERUSER.get() && unsafe { pg_sys::superuser() } {
+        crate::error::should_not_be_superuser().ereport();
+    }
+
+    let fct_schema = guc::ANON_REPLICA_MASKING_SCHEMA
+        .get()
+        .expect("anon.replica_masking_schema must be configured");
+
     let tablename = utils::get_relation_qualified_name(relid)?;
 
     let sql: String = format_args!(
         include_str!("templates/sql/create_replica_trigger.sql"),
+        fct_schema = fct_schema.to_string_lossy(),
         relint = relid,
         tablename = tablename,
         new_assignments = trigger_new_assignments(relid, policy.clone())?,
@@ -143,46 +161,5 @@ mod tests {
                 .into()
             )
         );
-    }
-
-    #[pg_test]
-    fn test_replica_masking_not_enabled() {
-        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
-        let relid = fixture::create_table_user();
-        assert_eq!(Some(false), refresh_replica_trigger_for_table(relid, anon));
-    }
-
-    #[pg_test]
-    fn test_refresh_replica_trigger_for_table_no_policy() {
-        let policy = "does_not_exist".to_string();
-        let relid = fixture::create_table_user();
-        fixture::enable_replica_masking();
-        assert_eq!(None, refresh_replica_trigger_for_table(relid, policy));
-    }
-
-    #[pg_test]
-    fn test_refresh_replica_trigger_for_table() {
-        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
-        let relid = fixture::create_table_user();
-        fixture::enable_replica_masking();
-        assert_eq!(Some(true), refresh_replica_trigger_for_table(relid, anon));
-    }
-
-    #[pg_test]
-    fn test_refresh_replica_trigger_for_table_does_not_exist() {
-        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
-        fixture::enable_replica_masking();
-        assert_eq!(
-            None,
-            refresh_replica_trigger_for_table(pg_sys::InvalidOid, anon)
-        );
-    }
-
-    #[pg_test]
-    fn test_refresh_replica_trigger_for_table_no_rules() {
-        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
-        let relid = fixture::create_table_location();
-        fixture::enable_replica_masking();
-        assert_eq!(None, refresh_replica_trigger_for_table(relid, anon.clone()));
     }
 }

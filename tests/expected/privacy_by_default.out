@@ -1,6 +1,9 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+CREATE ROLE privacybd WITH LOGIN;
+GRANT USAGE, CREATE ON SCHEMA public TO privacybd;
 SET anon.privacy_by_default = True;
+SET ROLE privacybd;
 CREATE TABLE public.access_logs (
   date_open TIMESTAMP,
   session_id TEXT,
@@ -104,6 +107,7 @@ SELECT anon.anonymize_table('public.access_logs') as test7;
 
 ROLLBACK TO initial_state;
 -- 10: security
+RESET ROLE;
 CREATE ROLE ursula;
 SET ROLE ursula;
 DO $$
@@ -121,6 +125,7 @@ NOTICE:  OK : insufficient_privilege error catched
 ROLLBACK TO initial_state;
 -- 11: anonymous dumps
 -- see https://gitlab.com/dalibo/postgresql_anonymizer/-/issues/479
+RESET ROLE;
 SET anon.transparent_dynamic_masking = True;
 SELECT anon.init();
  init 
@@ -150,7 +155,4 @@ LIMIT 1;
 (1 row)
 
 ROLLBACK TO initial_state;
--- Clean up
-DROP TABLE public.access_logs;
-DROP EXTENSION anon;
 ROLLBACK;

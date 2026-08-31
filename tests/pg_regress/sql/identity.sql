@@ -2,7 +2,13 @@ BEGIN;
 
 CREATE EXTENSION anon;
 
-CREATE SCHEMA nba;
+CREATE ROLE identity WITH LOGIN;
+CREATE SCHEMA nba AUTHORIZATION identity;
+
+SECURITY LABEL FOR anon ON FUNCTION pg_catalog.nextval(REGCLASS)
+  IS 'TRUSTED';
+
+SET ROLE identity;
 
 CREATE TABLE nba.player (
   id INT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
@@ -21,8 +27,6 @@ SAVEPOINT init;
 
 CREATE SEQUENCE nba.anon_player_id_seq START 24632563;
 
-SECURITY LABEL FOR anon ON FUNCTION pg_catalog.nextval(REGCLASS)
-  IS 'TRUSTED';
 
 SECURITY LABEL FOR anon ON COLUMN nba.player.id
   IS  'MASKED WITH FUNCTION pg_catalog.nextval( $$ nba.anon_player_id_seq $$ )';

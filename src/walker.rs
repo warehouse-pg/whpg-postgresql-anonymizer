@@ -189,7 +189,7 @@ extern "C-unwind" fn is_untrusted_walker(
         let name_c_ptr = unsafe { compat::strVal(*name_val) };
 
         // Returning true will stop the tree walker right away
-        // So the logic is inverted: we stop the search once an unstrusted
+        // So the logic is inverted: we stop the search once an untrusted
         // function is found.
         if let Err(error) = input::is_trusted_function(namespaceId, name_c_ptr, &context.policy) {
             context.reason = Some(error);
@@ -404,7 +404,7 @@ mod tests {
     }
 
     #[pg_test]
-    fn test_is_unstrusted_ok() {
+    fn test_is_untrusted_ok() {
         let _outfit = fixture::create_masking_functions();
         let policy = "anon";
         let mask_func = input::parse_expression("outfit.mask(0)").unwrap();
@@ -414,7 +414,7 @@ mod tests {
     }
 
     #[pg_test]
-    fn test_is_unstrusted_schema_not_trusted() {
+    fn test_is_untrusted_schema_not_trusted() {
         let _outfit = fixture::create_masking_functions();
         let policy = "anon";
         let cape_func = input::parse_expression("outfit.cape()").unwrap();

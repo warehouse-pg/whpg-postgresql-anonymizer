@@ -5,7 +5,11 @@
 -- A materialized view cannot be masked in place. anon.anonymize_database_parallel()
 -- must reject it up front and name it, rather than launch a worker that would
 -- abort and leave the data in cleartext behind a successful-looking result (#668).
+--NOTE: parallel masking est cannot be ran in a transaction
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+CREATE ROLE parallelmmv WITH LOGIN;
+GRANT USAGE, CREATE ON SCHEMA public TO parallelmmv;
+SET ROLE parallelmmv;
 \set VERBOSITY terse
 -- A masked materialized view is refused before any worker is launched, so the
 -- plain table is left untouched (nothing ran).
@@ -45,6 +49,9 @@ SELECT count(*) FILTER (WHERE val = 'x') AS masked_other FROM pmm_other;
            20
 (1 row)
 
+RESET ROLE;
+REVOKE USAGE, CREATE ON SCHEMA PUBLIC FROM parallelmmv;
 DROP TABLE pmm_plain;
 DROP TABLE pmm_other;
+DROP ROLE parallelmmv;
 DROP EXTENSION anon CASCADE;

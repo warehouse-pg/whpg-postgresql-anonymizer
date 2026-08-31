@@ -23,6 +23,14 @@ The data masking rules are declared simply by using [security labels]:
 
 [security labels]: https://www.postgresql.org/docs/current/sql-security-label.html
 
+When designing your masking policy, follow the _Principle of Least Privilege_
+(PoLP) and avoid using superuser accounts to execute masking tasks or dynamic
+masking operations. Instead, use dedicated roles with only the permissions
+required to perform these operations.
+
+For more information on applying the _Principle of Least Privilege_ to masking
+and other related topics, please refer to our **Security** page.
+
 <!-- demo/declare_masking_rules.sql -->
 
 ```sql
@@ -228,7 +236,6 @@ The "anon" policy is always declared and cannot be removed.
 
 If you declare a function as `TRUSTED`, it will be trusted for all masking
 policies.
-
 
 Limitations
 ------------------------------------------------------------------------------

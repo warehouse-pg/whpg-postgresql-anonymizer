@@ -52,7 +52,6 @@ For more details, read the [Using pg_catalog functions] section.
 [Using pg_catalog functions]: masking_functions.md#using-pg_catalog-functions
 
 
-
 Timing attacks in LDP functions
 ------------------------------------------------------------------------------
 
@@ -81,9 +80,33 @@ Security context of the functions
 ------------------------------------------------------------------------------
 
 Most of the functions of this extension are declared with the `SECURITY INVOKER`
-tag.
-This means that these functions are executed with the privileges of the user
-that calls them. This is an important restriction.
+tag. This means that these functions are executed with the privileges of the
+user that calls them. This is an important restriction.
 
 This extension contains another few functions declared with the tag
 `SECURITY DEFINER`.
+
+
+Hardening principles
+------------------------------------------------------------------------------
+
+You should follow the _Principle of Least Privilege_ when designing your masking
+policy. To achieve this the user accounts used for static masking should operate
+with only the minimum permissions necessary to perform data masking.
+
+The `TRUSTED` schema and function mechanism is trying to do what PostgreSQL is
+doing at runtime during the declaration phase... with less tools. It's more
+reliable and sustainable to rely on PostgreSQL's ACL to ensure the safety of
+your data.
+
+The `anon.nosuperuser` guc is intended to help in the implementation of the
+_Principle of Least Privilege_. When it's set to `on`, users with the
+`SUPERUSER` attribute cannot run:
+
+* static masking;
+* parallel static masking;
+* dynamic masking;
+* replica masking.
+
+You should use the guc `anon.nouperuser` for your deployments, as the TRUSTED
+mechanism is likely be removed in future versions.

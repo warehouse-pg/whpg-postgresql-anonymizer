@@ -56,6 +56,8 @@ SELECT height_in = 198 / 2.54
 FROM nba.player
 WHERE name = 'Michael Jordan';
 
+SET anon.transparent_dynamic_masking TO false;
+SET ROLE bob;
 
 --
 -- Static Masking

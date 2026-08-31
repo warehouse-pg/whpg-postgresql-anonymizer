@@ -1,5 +1,14 @@
 BEGIN;
 
+CREATE EXTENSION IF NOT EXISTS anon;
+
+CREATE ROLE claire;
+GRANT USAGE, CREATE ON SCHEMA public TO claire;
+
+SECURITY LABEL FOR anon ON ROLE claire IS 'MASKED';
+
+SET ROLE claire;
+
 CREATE TABLE users (
   id SERIAL,
   login TEXT,
@@ -13,21 +22,13 @@ VALUES
   (2,'bob', 'a_very_bad_password', FALSE)
 ;
 
-CREATE ROLE claire;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO claire;
-
-CREATE EXTENSION IF NOT EXISTS anon;
-
 -- Mask only the non admin users
 SECURITY LABEL FOR anon ON TABLE users IS 'MASKED WHEN admin IS FALSE';
 
 SECURITY LABEL FOR anon ON COLUMN users.login    IS 'MASKED WITH VALUE NULL';
 SECURITY LABEL FOR anon ON COLUMN users.password IS 'MASKED WITH VALUE NULL';
 
-SECURITY LABEL FOR anon ON ROLE claire IS 'MASKED';
-
 SAVEPOINT init;
-
 
 -- Table level static masking + Selective Masking
 
@@ -58,6 +59,8 @@ SELECT anon.anonymize_table('users');
 SELECT login IS NULL FROM users WHERE id=1;
 
 ROLLBACK TO init;
+
+RESET ROLE;
 
 SET anon.transparent_dynamic_masking TO on;
 

@@ -6,7 +6,9 @@ CREATE EXTENSION IF NOT EXISTS anon;
 SET client_min_messages TO INFO;
 DROP SCHEMA IF EXISTS northwind CASCADE;
 NOTICE:  schema "northwind" does not exist, skipping
-CREATE SCHEMA northwind;
+CREATE ROLE drop_object WITH LOGIN;
+CREATE SCHEMA northwind AUTHORIZATION drop_object;
+SET ROLE drop_object;
 SET search_path TO northwind;
 CREATE TABLE employees (
     employee_id smallint NOT NULL,

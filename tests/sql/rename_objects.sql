@@ -6,11 +6,15 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS anon;
 
+CREATE ROLE rename_obj;
+
 DROP SCHEMA IF EXISTS northwind CASCADE;
 
-CREATE SCHEMA northwind;
+CREATE SCHEMA northwind AUTHORIZATION rename_obj;
 
 SET search_path TO northwind;
+
+SET ROLE rename_obj;
 
 CREATE TABLE employees (
     employee_id smallint NOT NULL,
@@ -57,6 +61,8 @@ SELECT anon.anonymize_column('employees','birth_date');
 SELECT employee_id,last_name,birth_date FROM employees;
 
 SELECT count(*) = 1 FROM anon.pg_masking_rules;
+
+RESET ROLE;
 
 SAVEPOINT before_rename_schema;
 ALTER SCHEMA northwind RENAME TO nw;

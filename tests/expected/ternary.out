@@ -6,6 +6,10 @@ SELECT anon.init();
  t
 (1 row)
 
+CREATE ROLE ternary WITH LOGIN;
+GRANT USAGE, CREATE ON SCHEMA public TO ternary;
+GRANT SELECT ON TABLE anon.first_name TO ternary;
+SET ROLE ternary;
 SELECT anon.ternary(true,'a'::TEXT,'b'::TEXT) = 'a';
  ?column? 
 ----------

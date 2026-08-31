@@ -33,7 +33,7 @@
 -- This script may produce NOTICE messages that would be confusing for the user
 SET client_min_messages TO WARNING;
 
-CREATE OR REPLACE FUNCTION anon.replica_masking_{relint}()
+CREATE OR REPLACE FUNCTION {fct_schema}.replica_masking_{relint}()
 RETURNS TRIGGER AS $func_{random}$
 BEGIN
   RAISE DEBUG '% Trigger fired on %.% with % => %',
@@ -49,6 +49,6 @@ DROP TRIGGER IF EXISTS tg_anon_replica_masking_{relint} ON {tablename};
 CREATE TRIGGER tg_anon_replica_masking_{relint}
   BEFORE INSERT OR UPDATE ON {tablename}
   FOR EACH ROW
-  EXECUTE FUNCTION anon.replica_masking_{relint}();
+  EXECUTE FUNCTION {fct_schema}.replica_masking_{relint}();
 
 ALTER TABLE {tablename} ENABLE REPLICA TRIGGER tg_anon_replica_masking_{relint};

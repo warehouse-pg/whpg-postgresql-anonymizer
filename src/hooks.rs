@@ -187,6 +187,12 @@ fn pa_rewrite_select(query: &PgBox<pg_sys::Query>) -> Option<bool> {
         error::insufficient_privilege("role is masked".to_string()).ereport();
     }
 
+    // Dont't error on SET RESET BEGIN ROLLBACK ...
+    // Copy and cursors a captured in the process utility hook
+    if query.commandType != pgrx::pg_sys::CmdType::CMD_UTILITY {
+        ereport_on_nosuperuser_guc_violation();
+    }
+
     // rewrite the query
     unsafe { walker::TreeWalker::new(masking_policy).rewrite(query) };
 
@@ -253,6 +259,8 @@ fn pa_rewrite_utility(pstmt: &PgBox<pg_sys::PlannedStmt>) {
     }
 
     if unsafe { pgrx::is_a(pstmt.utilityStmt, pg_sys::NodeTag::T_DeclareCursorStmt) } {
+        ereport_on_nosuperuser_guc_violation();
+
         log::debug1!("Anon: CURSOR found");
         let cursorstmt =
             unsafe { PgBox::from_pg(pstmt.utilityStmt as *mut pg_sys::DeclareCursorStmt) };
@@ -265,6 +273,8 @@ fn pa_rewrite_utility(pstmt: &PgBox<pg_sys::PlannedStmt>) {
     }
 
     if unsafe { pgrx::is_a(pstmt.utilityStmt, pg_sys::NodeTag::T_CopyStmt) } {
+        ereport_on_nosuperuser_guc_violation();
+
         log::debug1!("Anon: COPY found");
         // The utilityStmt is provided as a pointer to a generice Node
         // But we now know that this Node is a CopyStmt
@@ -358,6 +368,12 @@ fn pa_rewrite_utility(pstmt: &PgBox<pg_sys::PlannedStmt>) {
 
         // Return the pointer to Postgres
         copystmt.into_pg();
+    }
+}
+
+pub fn ereport_on_nosuperuser_guc_violation() {
+    if guc::ANON_NOSUPERUSER.get() && unsafe { pg_sys::superuser() } {
+        error::should_not_be_superuser().ereport();
     }
 }
 

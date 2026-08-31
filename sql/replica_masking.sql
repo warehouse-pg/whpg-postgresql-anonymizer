@@ -119,7 +119,7 @@ BEGIN
             pg_catalog.pg_get_function_identity_arguments(p.oid) as function_args
         FROM pg_proc p
         JOIN pg_namespace n ON p.pronamespace = n.oid
-        WHERE n.nspname = 'anon'
+        WHERE n.nspname = current_setting('anon.replica_masking.schema')
         AND p.proname LIKE 'replica%'
     LOOP
         EXECUTE pg_catalog.format('DROP FUNCTION IF EXISTS %I.%I(%s)',

@@ -77,6 +77,15 @@ pub fn invalid_label_for(an_object: &str, label: &str, hint: Option<String>) -> 
     )
 }
 
+pub fn should_not_be_superuser() -> AnonError {
+    AnonError::new(
+        ERRCODE_INTERNAL_ERROR,
+        "Static and dynamic masking cannot be used with a superuser if anon.nosuperuser is set to true."
+            .to_string(),
+        None,
+    )
+}
+
 pub fn internal(message: &str) -> AnonError {
     AnonError::new(
         ERRCODE_INTERNAL_ERROR,

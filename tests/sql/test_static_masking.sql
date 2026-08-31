@@ -1,5 +1,16 @@
 BEGIN;
 
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+
+CREATE ROLE staticmask WITH LOGIN;
+GRANT USAGE, CREATE ON SCHEMA public TO staticmask;
+GRANT SELECT ON TABLE anon.last_name TO staticmask;
+GRANT SELECT ON TABLE anon.email TO staticmask;
+
+SECURITY LABEL FOR anon ON SCHEMA pg_catalog IS 'TRUSTED';
+
+SET ROLE staticmask;
+
 --
 -- D A T A
 --
@@ -79,12 +90,6 @@ INSERT INTO http_logs (date_opened, ip_address, url) VALUES
 ('2025-10-04', '192.168.1.2', 'https://example.com/page4'),
 ('2025-10-05', '10.0.0.2', 'https://example.com/page5');
 
-
-
-CREATE EXTENSION IF NOT EXISTS anon CASCADE;
-
-SECURITY LABEL FOR anon ON SCHEMA pg_catalog IS 'TRUSTED';
-
 --
 -- R U L E S
 --
@@ -154,7 +159,10 @@ SECURITY LABEL FOR anon ON TABLE http_logs IS 'TABLESAMPLE SYSTEM(0)';
 SELECT anon.anonymize_column('employee','lastname');
 SELECT count(*)=0 FROM employee WHERE lastname= 'Connor';
 
+RESET ROLE;
 SELECT anon.init();
+SET ROLE staticmask;
+
 SAVEPOINT after_init;
 
 -- Anonymize all
@@ -242,15 +250,21 @@ SELECT "Email" != 'foo@bar.com' FROM "Users";
 
 -- disable static masking
 
+RESET ROLE;
 SET anon.static_masking TO off;
+SET ROLE staticmask;
 SELECT anon.anonymize_database();
 ROLLBACK TO after_init;
 
+RESET ROLE;
 SET anon.static_masking TO off;
+SET ROLE staticmask;
 SELECT anon.anonymize_table('employee');
 ROLLBACK TO after_init;
 
+RESET ROLE;
 SET anon.static_masking TO off;
+SET ROLE staticmask;
 SELECT anon.anonymize_column('employee','phone');
 ROLLBACK TO after_init;
 
@@ -274,9 +288,13 @@ CREATE TEMPORARY TABLE users_indexes AS
   SELECT indexrelid AS oid, indexrelid::regclass::text AS name,
          pg_get_indexdef(indexrelid) AS def
   FROM pg_index WHERE indrelid = '"Users"'::regclass;
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO on;
+SET ROLE staticmask;
 SELECT anon.anonymize_table('"Users"');
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO off;
+SET ROLE staticmask;
 -- index definitions are unchanged
 SELECT count(*)=0 FROM (
   SELECT name, def FROM users_indexes
@@ -300,31 +318,43 @@ ROLLBACK TO after_init;
 CREATE INDEX profile_b_idx ON profile(personalDataB);
 ALTER TABLE profile ADD CONSTRAINT profile_a_key UNIQUE(personalDataA);
 SECURITY LABEL FOR anon ON COLUMN profile.personalDataA IS 'MASKED WITH VALUE ''COLLIDE''';
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO on;
+SET ROLE staticmask;
 DO $$
 BEGIN
   PERFORM anon.anonymize_table('profile');
   EXCEPTION WHEN unique_violation
   THEN RAISE NOTICE 'unique_violation';
 END$$;
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO off;
+SET ROLE staticmask;
 SELECT count(*) FROM pg_indexes WHERE indexname = 'profile_b_idx';
 
 -- the TABLESAMPLE rewrite path rebuilds the indexes too
 ROLLBACK TO after_init;
 CREATE INDEX http_logs_url_idx ON http_logs(url);
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO on;
+SET ROLE staticmask;
 SELECT anon.anonymize_table('http_logs');
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO off;
+SET ROLE staticmask;
 SELECT count(*) FROM http_logs;
 SELECT count(*) FROM pg_indexes WHERE indexname = 'http_logs_url_idx';
 
 -- a deferrable constraint disables the optimization for that table
 ROLLBACK TO after_init;
 CREATE INDEX employee_lastname_idx ON employee(lastname);
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO on;
+SET ROLE staticmask;
 SELECT anon.anonymize_table('employee');
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO off;
+SET ROLE staticmask;
 SELECT count(*) FROM pg_indexes WHERE indexname = 'employee_lastname_idx';
 SELECT lastname != 'Connor' FROM employee WHERE id=1;
 
@@ -336,18 +366,26 @@ CREATE TABLE part_2 PARTITION OF part FOR VALUES FROM (100) TO (200);
 INSERT INTO part SELECT g, 'v'||g FROM generate_series(1,150) g;
 CREATE INDEX part_val_idx ON part(val);
 SECURITY LABEL FOR anon ON COLUMN part_1.val IS 'MASKED WITH VALUE ''p''';
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO on;
+SET ROLE staticmask;
 SELECT anon.anonymize_table('part_1');
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO off;
+SET ROLE staticmask;
 SELECT count(*) FROM pg_index WHERE indrelid='part_1'::regclass;
 SELECT bool_and(val='p') FROM part_1;
 
 -- the referencing side of a deferrable FK is skipped too (conrelid)
 ROLLBACK TO after_init;
 CREATE INDEX call_history_start_idx ON call_history(call_start);
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO on;
+SET ROLE staticmask;
 SELECT anon.anonymize_table('call_history');
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO off;
+SET ROLE staticmask;
 SELECT count(*) FROM pg_indexes WHERE indexname='call_history_start_idx';
 
 -- clustered indexes are kept (pg_get_indexdef would not restore the marking)
@@ -356,9 +394,13 @@ CREATE INDEX stock_amount_idx ON stock(amount);
 ALTER TABLE stock CLUSTER ON stock_amount_idx;
 CREATE INDEX stock_id_idx ON stock(id);
 SECURITY LABEL FOR anon ON COLUMN stock.amount IS 'MASKED WITH VALUE 0';
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO on;
+SET ROLE staticmask;
 SELECT anon.anonymize_table('stock');
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO off;
+SET ROLE staticmask;
 SELECT indisclustered FROM pg_index WHERE indexrelid='stock_amount_idx'::regclass;
 SELECT count(*) FROM pg_indexes WHERE indexname='stock_id_idx';
 
@@ -368,9 +410,13 @@ CREATE INDEX users_note_idx ON "Users"("Email");
 COMMENT ON INDEX users_note_idx IS 'documented index';
 CREATE TEMP TABLE note_before AS
   SELECT indexrelid AS oid FROM pg_index WHERE indexrelid='users_note_idx'::regclass;
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO on;
+SET ROLE staticmask;
 SELECT anon.anonymize_table('"Users"');
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO off;
+SET ROLE staticmask;
 SELECT oid <> (SELECT indexrelid FROM pg_index WHERE indexrelid='users_note_idx'::regclass) AS rebuilt
   FROM note_before;
 SELECT obj_description('users_note_idx'::regclass) AS comment;
@@ -382,9 +428,13 @@ ALTER INDEX users_stat_idx ALTER COLUMN 1 SET STATISTICS 400;
 CREATE INDEX users_plain_idx ON "Users"("Email");
 CREATE TEMP TABLE stat_before AS
   SELECT indexrelid AS oid FROM pg_index WHERE indexrelid='users_stat_idx'::regclass;
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO on;
+SET ROLE staticmask;
 SELECT anon.anonymize_table('"Users"');
+RESET ROLE;
 SET anon.static_masking.drop_indexes TO off;
+SET ROLE staticmask;
 SELECT oid = (SELECT indexrelid FROM pg_index WHERE indexrelid='users_stat_idx'::regclass) AS stats_kept
   FROM stat_before;
 SELECT count(*) FROM pg_indexes WHERE indexname='users_plain_idx';

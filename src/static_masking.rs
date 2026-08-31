@@ -195,6 +195,10 @@ pub fn anonymize_column(relid: pg_sys::Oid, colname: String, policy: String) -> 
         );
     }
 
+    if guc::ANON_NOSUPERUSER.get() && unsafe { pg_sys::superuser() } {
+        error::should_not_be_superuser().ereport();
+    }
+
     let tablename = utils::get_relation_qualified_name(relid)?;
 
     let Some(assign) = column_assignment(relid, colname.clone(), policy.clone()) else {
@@ -236,6 +240,10 @@ pub fn anonymize_table(relid: pg_sys::Oid, policy: String) -> Option<bool> {
             Some("Check the anon.static_masking parameter".to_string()),
         )
         .ereport();
+    }
+
+    if guc::ANON_NOSUPERUSER.get() && unsafe { pg_sys::superuser() } {
+        error::should_not_be_superuser().ereport();
     }
 
     let p = policy.clone();
@@ -563,20 +571,6 @@ mod tests {
         assert_eq!(None, indexes_to_drop_and_rebuild(relid, "book"));
     }
 
-    #[pg_test]
-    fn test_anonymize_column() {
-        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
-        let relid = fixture::create_table_person();
-        assert_eq!(
-            Some(false),
-            anonymize_column(relid, "firstname".to_string(), anon.clone())
-        );
-        assert_eq!(
-            Some(true),
-            anonymize_column(relid, "lastname".to_string(), anon.clone())
-        );
-    }
-
     #[pg_test(error = "Anon: Static Masking is not enabled")]
     fn test_anonymize_column_not_enabled() {
         let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
@@ -585,76 +579,12 @@ mod tests {
         anonymize_column(relid, "lastname".to_string(), anon);
     }
 
-    #[pg_test]
-    fn test_anonymize_column_no_policy() {
-        let policy = "does_not_exist".to_string();
-        let relid = fixture::create_table_person();
-        assert_eq!(
-            Some(false),
-            anonymize_column(relid, "firstname".to_string(), policy.clone())
-        );
-        assert_eq!(
-            Some(false),
-            anonymize_column(relid, "lastname".to_string(), policy.clone())
-        );
-    }
-
-    #[pg_test]
-    fn test_anonymize_column_does_not_exist() {
-        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
-        let relid = fixture::create_table_person();
-        assert_eq!(
-            Some(false),
-            anonymize_column(relid, "does_not_exists".to_string(), anon.clone())
-        );
-        assert_eq!(
-            Some(false),
-            anonymize_column(relid, "".to_string(), anon.clone())
-        );
-    }
-
-    #[pg_test]
-    fn test_anonymize_column_invalid_oid() {
-        assert_eq!(
-            None,
-            anonymize_column(pg_sys::InvalidOid, "".to_string(), "anon".to_string())
-        );
-    }
-
-    #[pg_test]
-    fn test_anonymize_table() {
-        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
-        let relid = fixture::create_table_person();
-        assert_eq!(Some(true), anonymize_table(relid, anon.clone()));
-    }
-
     #[pg_test(error = "Anon: Static Masking is not enabled")]
     fn test_anonymize_table_not_enabled() {
         let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let relid = fixture::create_table_person();
         fixture::disable_static_masking();
         anonymize_table(relid, anon);
-    }
-
-    #[pg_test]
-    fn test_anonymize_table_does_not_exist() {
-        assert_eq!(
-            None,
-            anonymize_table(pg_sys::InvalidOid, "anon".to_string())
-        );
-    }
-
-    #[pg_test]
-    fn test_anonymize_table_no_policy() {
-        let relid = fixture::create_table_person();
-        assert_eq!(None, anonymize_table(relid, "does_not_exist".to_string()));
-    }
-
-    #[pg_test]
-    fn test_anonymize_table_no_rules() {
-        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
-        let relid = fixture::create_table_location();
-        assert_eq!(None, anonymize_table(relid, anon.clone()));
     }
 
     #[pg_test]

@@ -1,5 +1,7 @@
 -- This test cannot be run in a single transaction
 
+BEGIN;
+
 CREATE EXTENSION IF NOT EXISTS file_fdw;
 CREATE SERVER files FOREIGN DATA WRAPPER file_fdw;
 CREATE FOREIGN TABLE passwd (
@@ -18,12 +20,15 @@ CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 SET anon.transparent_dynamic_masking TO TRUE;
 
 -- STEP 2 : Declare a masked user
-CREATE ROLE skynet LOGIN SUPERUSER PASSWORD 'x';
+CREATE ROLE skynet LOGIN PASSWORD 'x';
 SECURITY LABEL FOR anon ON ROLE skynet IS 'MASKED';
+GRANT SELECT ON TABLE passwd TO skynet;
 
 -- STEP 3 : Declare the masking rules
 SECURITY LABEL FOR anon ON COLUMN passwd.username
 IS 'MASKED WITH FUNCTION anon.dummy_last_name()';
+
+SELECT count(*)=1 FROM passwd WHERE username = 'root';
 
 -- STEP 4 : Connect with the masked user
 SET ROLE skynet;
@@ -33,9 +38,5 @@ SELECT count(*)=0 FROM passwd WHERE username = 'root';
 RESET ROLE;
 DROP EXTENSION anon CASCADE;
 
-REASSIGN OWNED BY skynet TO postgres;
-DROP OWNED BY skynet CASCADE;
-DROP ROLE skynet;
-DROP FOREIGN TABLE passwd;
-DROP SERVER files CASCADE;
-DROP EXTENSION file_fdw;
+ROLLBACK;
+

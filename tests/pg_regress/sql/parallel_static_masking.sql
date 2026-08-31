@@ -1,5 +1,23 @@
 -- Test parallel anonymization with static masking rules
-BEGIN;
+
+-- NOTE: This test cannot be done in a transaction because the parallel workers
+-- start new transactions and wouldn't see the changes.
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+SELECT anon.init();
+
+-- Issue #262 : exercise the index drop/rebuild under parallel masking. Background
+-- workers do not inherit a session SET, so the option is set at database level.
+ALTER DATABASE contrib_regression SET anon.static_masking.drop_indexes TO on;
+
+
+SECURITY LABEL FOR anon ON SCHEMA pg_catalog IS 'TRUSTED';
+
+CREATE ROLE parallelsm WITH LOGIN;
+GRANT USAGE, CREATE ON SCHEMA public         TO parallelsm;
+GRANT SELECT        ON TABLE  anon.email     TO parallelsm;
+GRANT SELECT        ON TABLE  anon.last_name TO parallelsm;
+
+SET ROLE parallelsm;
 
 CREATE TABLE stock (
   id INT,
@@ -65,10 +83,6 @@ CREATE INDEX profile_dataa_idx ON profile(personalDataA);
 
 CREATE TABLE "Users" AS SELECT 'foo@bar.com' AS "Email";
 
-CREATE EXTENSION IF NOT EXISTS anon CASCADE;
-
-SECURITY LABEL FOR anon ON SCHEMA pg_catalog IS 'TRUSTED';
-
 SECURITY LABEL FOR anon ON COLUMN employee.firstname
 IS 'MASKED WITH VALUE NULL';
 
@@ -122,13 +136,6 @@ IS 'MASKED WITH VALUE ''xxxH'' ';
 SECURITY LABEL FOR anon ON COLUMN "Users"."Email"
   IS 'MASKED WITH FUNCTION anon.fake_email()';
 
-SELECT anon.init();
-COMMIT;
-
--- Issue #262 : exercise the index drop/rebuild under parallel masking. Background
--- workers do not inherit a session SET, so the option is set at database level.
-ALTER DATABASE contrib_regression SET anon.static_masking.drop_indexes TO on;
-
 SELECT anon.anonymize_database_parallel(2);
 
 -- Issue #114 : Check if all columns are masked
@@ -150,8 +157,6 @@ SELECT count(*)=0 check_personalDataH FROM profile WHERE personalDataH != 'xxxH'
 SELECT count(*)=1 as check_index_rebuilt
 FROM pg_indexes WHERE tablename='profile' AND indexname='profile_dataa_idx';
 
-ALTER DATABASE contrib_regression RESET anon.static_masking.drop_indexes;
-
 -- Multiple policies
 SECURITY LABEL FOR devtests ON COLUMN stock.id IS 'MASKED WITH VALUE 0 ';
 SECURITY LABEL FOR devtests ON COLUMN stock.amount IS 'MASKED WITH VALUE 9999';
@@ -161,11 +166,18 @@ SELECT anon.anonymize_database_parallel(1,'devtests');
 SELECT bool_and(id=0) FROM stock;
 SELECT bool_and(amount=9999) FROM stock;
 
+RESET ROLE;
 
 -- Clean up
+ALTER DATABASE contrib_regression RESET anon.static_masking.drop_indexes;
 DROP TABLE stock;
 DROP TABLE employee cascade;
 DROP TABLE call_history cascade;
 DROP TABLE profile cascade;
 DROP TABLE "Users";
+REVOKE USAGE, CREATE ON SCHEMA public         FROM parallelsm;
+REVOKE SELECT        ON TABLE  anon.email     FROM parallelsm;
+REVOKE SELECT        ON TABLE  anon.last_name FROM parallelsm;
+DROP ROLE parallelsm;
 DROP EXTENSION anon cascade;
+

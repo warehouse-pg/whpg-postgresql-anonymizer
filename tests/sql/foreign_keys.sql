@@ -2,7 +2,12 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 
+CREATE ROLE foreignkeys WITH LOGIN;
+GRANT USAGE, CREATE ON SCHEMA public TO foreignkeys;
+
 SET client_min_messages TO INFO;
+
+SET ROLE foreignkeys;
 
 --
 -- This test illustrate why natural keys are a bad design practice.
@@ -76,7 +81,9 @@ SECURITY LABEL FOR anon ON COLUMN author.name
 SECURITY LABEL FOR anon ON COLUMN book.fk_author_name
   IS 'MASKED WITH FUNCTION anon.pseudo_last_name(name)';
 
+RESET ROLE;
 SELECT anon.init();
+SET ROLE foreignkeys;
 
 SELECT anon.anonymize_database();
 

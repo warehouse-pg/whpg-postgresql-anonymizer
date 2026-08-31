@@ -12,4 +12,4 @@ SET client_min_messages TO WARNING;
 
 DROP TRIGGER IF EXISTS tg_anon_replica_masking_{relint} ON {tablename} CASCADE;
 
-DROP FUNCTION IF EXISTS anon.replica_masking_{relint}() CASCADE;
+DROP FUNCTION IF EXISTS {fct_schema}.replica_masking_{relint}() CASCADE;

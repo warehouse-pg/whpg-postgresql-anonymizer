@@ -62,6 +62,10 @@ A1- Create a replication role:
 CREATE ROLE anon_replicator LOGIN REPLICATION PASSWORD 'CHANGE-ME-3747';
 GRANT USAGE  ON SCHEMA public TO anon_replicator;
 GRANT SELECT ON ALL TABLES IN SCHEMA public TO anon_replicator;
+
+-- Schema used to host the function used by the replica triggers
+CREATE SCHEMA anon_replica;
+GRANT SELECT ON ALL TABLES IN SCHEMA anon_replica TO anon_replicator;
 ```
 
 Be sure to configure your `pg_hba.conf` file to allow `anon_replicator` to
@@ -95,6 +99,7 @@ B2- Enable replica masking:
 
 ```sql
 ALTER DATABASE foo SET anon.replica_masking TO on;
+ALTER DATABASE foo SET anon.replica_masking.schema TO 'anon_replica';
 ```
 
 B3- Reconnect to the database so that the configuration is applied.

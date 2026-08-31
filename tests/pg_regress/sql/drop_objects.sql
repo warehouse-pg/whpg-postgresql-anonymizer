@@ -6,11 +6,14 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS anon;
 
+
 SET client_min_messages TO INFO;
 
 DROP SCHEMA IF EXISTS northwind CASCADE;
 
-CREATE SCHEMA northwind;
+CREATE ROLE drop_object WITH LOGIN;
+CREATE SCHEMA northwind AUTHORIZATION drop_object;
+SET ROLE drop_object;
 
 SET search_path TO northwind;
 

@@ -2,6 +2,10 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 
+CREATE ROLE destruction WITH LOGIN;
+GRANT USAGE, CREATE ON SCHEMA public TO destruction;
+SET ROLE destruction;
+
 CREATE TABLE employee (
   firstname TEXT,
   lastname TEXT,

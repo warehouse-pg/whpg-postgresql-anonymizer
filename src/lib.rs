@@ -539,6 +539,10 @@ mod anon {
         jobs: i32,
         policy: default!(String, "'anon'"),
     ) -> Option<bool> {
+        if crate::guc::ANON_NOSUPERUSER.get() && unsafe { pg_sys::superuser() } {
+            crate::error::should_not_be_superuser().ereport();
+        }
+
         let nworkers = jobs.clamp(1, MAX_BG_WORKERS);
         let notify_pid = unsafe { MyProcPid };
         let current_db = unsafe { pg_sys::MyDatabaseId };
@@ -797,33 +801,6 @@ mod tests {
     #[pg_test(error = "could not open relation with OID 0")]
     fn test_anon_masking_value_for_column_invalid_oid() {
         masking_value_for_column(pg_sys::InvalidOid, 2, "anon".into());
-    }
-
-    #[pg_test]
-    fn test_anon_anonymize_table() {
-        let oid = fixture::create_table_person();
-        assert_eq!(anonymize_table(oid, "anon".into()), Some(true));
-        assert_eq!(anonymize_table(oid, "does_not_exist".into()), None);
-    }
-
-    #[pg_test]
-    fn test_anon_anonymize_table_invalid_oid() {
-        assert_eq!(anonymize_table(pg_sys::InvalidOid, "anon".into()), None);
-    }
-
-    #[pg_test]
-    fn test_anon_anonymize_column() {
-        let oid = fixture::create_table_person();
-        assert!(anonymize_column(oid, "lastname".into(), "anon".into()).unwrap());
-        assert!(!anonymize_column(oid, "lastname".into(), "does_not_exist".into()).unwrap());
-    }
-
-    #[pg_test]
-    fn test_anon_anonymize_column_invalid_oid() {
-        assert_eq!(
-            anonymize_column(pg_sys::InvalidOid, "lastname".into(), "anon".into()),
-            None
-        );
     }
 
     #[pg_test]

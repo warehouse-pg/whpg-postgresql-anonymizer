@@ -106,3 +106,36 @@ pub unsafe fn parse_analyze_varparams(
         )
     }
 }
+
+///
+/// table_beginscan
+///
+#[allow(non_snake_case)]
+#[cfg(any(
+    feature = "pg14",
+    feature = "pg15",
+    feature = "pg16",
+    feature = "pg17",
+    feature = "pg18"
+))]
+pub unsafe fn table_beginscan(
+    relation: pg_sys::Relation,
+    snapshot: pg_sys::Snapshot,
+    nkeys: i32,
+    key: *mut pg_sys::ScanKeyData,
+    _flags: u32,
+) -> pg_sys::TableScanDesc {
+    unsafe { pg_sys::table_beginscan(relation, snapshot, nkeys, key) }
+}
+
+#[allow(non_snake_case)]
+#[cfg(feature = "pg19")]
+pub unsafe fn table_beginscan(
+    relation: pg_sys::Relation,
+    snapshot: pg_sys::Snapshot,
+    nkeys: i32,
+    key: *mut pg_sys::ScanKeyData,
+    flags: u32,
+) -> pg_sys::TableScanDesc {
+    unsafe { pg_sys::table_beginscan(relation, snapshot, nkeys, key, flags) }
+}

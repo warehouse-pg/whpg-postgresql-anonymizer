@@ -1,0 +1,192 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+SELECT anon.init();
+ init 
+------
+ t
+(1 row)
+
+INSERT INTO anon.first_name(val, locale)
+VALUES
+	('Jacques', 'fr_FR'),
+	('Giacomo', 'it_IT'),
+	('Jakob'  , 'de_DE');
+SAVEPOINT start;
+-- First Name
+SELECT  anon.seeded_first_name(NULL::JSONB) IS NULL;
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT  anon.seeded_first_name('bob'::TEXT)
+      = anon.seeded_first_name('bob'::VARCHAR);
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT  anon.seeded_first_name('bob'::TEXT,'en_US','123salt*!')
+      = anon.seeded_first_name('bob'::VARCHAR,'en_US','123salt*!');
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT anon.seeded_first_name('42'::TEXT)
+     = anon.seeded_first_name(42);
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT pg_typeof(anon.seeded_first_name(NULL::UUID)) = 'TEXT'::REGTYPE;
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT anon.seeded_first_name('x', 'fr_FR', 'a salt')  		= 'Jacques';
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT anon.seeded_first_name('x', 'fr_FR', 'another salt') 	= 'Jacques';
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT anon.seeded_first_name('x', 'it_IT', 'xifdjif')		= 'Giacomo';
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT anon.seeded_first_name('x', 'de_DE', 'z')		= 'Jakob';
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT anon.seeded_first_name('x', 'does_not_exist', 'z');
+ERROR:  Anon: locale 'does_not_exist' not found in the fake data table
+ROLLBACK TO start;
+-- Last Name
+SELECT  anon.seeded_last_name('bob'::TEXT,'en_US','x')
+      = anon.seeded_last_name('bob'::TEXT,'en_US','x');
+ ?column? 
+----------
+ t
+(1 row)
+
+-- Email
+SELECT  anon.seeded_email(NULL::INT) IS NULL;
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT  anon.seeded_email('bob'::TEXT,'en_US','x')
+      = anon.seeded_email('bob'::TEXT,'en_US','x');
+ ?column? 
+----------
+ t
+(1 row)
+
+-- Address
+SELECT  anon.seeded_address(NULL::BYTEA) IS NULL;
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT  anon.seeded_address('bob'::TEXT)
+      = anon.seeded_address('bob'::TEXT);
+ ?column? 
+----------
+ t
+(1 row)
+
+-- City
+SELECT  anon.seeded_city(NULL::INT) IS NULL;
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT  anon.seeded_city('bob'::TEXT)
+      = anon.seeded_city('bob'::TEXT);
+ ?column? 
+----------
+ t
+(1 row)
+
+-- Country
+SELECT  anon.seeded_country(NULL::CHAR) IS NULL;
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT  anon.seeded_country('bob'::TEXT)
+      = anon.seeded_country('bob'::TEXT);
+ ?column? 
+----------
+ t
+(1 row)
+
+-- Company
+SELECT  anon.seeded_company(NULL::POINT) IS NULL;
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT  anon.seeded_company('bob'::TEXT)
+      = anon.seeded_company('bob'::TEXT);
+ ?column? 
+----------
+ t
+(1 row)
+
+-- IBAN
+SELECT  anon.seeded_iban(NULL::XML) IS NULL;
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT  anon.seeded_iban('bob'::TEXT)
+      = anon.seeded_iban('bob'::TEXT);
+ ?column? 
+----------
+ t
+(1 row)
+
+-- Postcode
+SELECT  anon.seeded_postcode('bob'::TEXT)
+      = anon.seeded_postcode('bob'::TEXT);
+ ?column? 
+----------
+ t
+(1 row)
+
+-- SIRET
+SELECT  anon.seeded_siret('bob'::TEXT)
+      = anon.seeded_siret('bob'::TEXT);
+ ?column? 
+----------
+ t
+(1 row)
+
+-- Use a predefined secret salt
+SET anon.salt TO 'a_VeRy_SeCReT_SaLT';
+SELECT anon.seeded_last_name('bob'::TEXT,'en_US') = anon.seeded_last_name('bob'::TEXT,'en_US','a_VeRy_SeCReT_SaLT');
+ ?column? 
+----------
+ t
+(1 row)
+
+ROLLBACK;

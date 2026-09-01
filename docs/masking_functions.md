@@ -484,21 +484,29 @@ SELECT anon.init();
 
 Once the fake data is loaded you have access to 10 pseudo functions:
 
-* `anon.pseudo_first_name(seed,salt)` returns a generic first name
-* `anon.pseudo_last_name(seed,salt)` returns a generic last name
-* `anon.pseudo_email(seed,salt)` returns a valid email address
-* `anon.pseudo_city(seed,salt)` returns an existing city
-* `anon.pseudo_country(seed,salt)` returns a country
-* `anon.pseudo_company(seed,salt)` returns a generic company name
-* `anon.pseudo_iban(seed,salt)` returns a valid IBAN
-* `anon.pseudo_siret(seed,salt)` returns a valid SIRET
+* `anon.seeded_first_name(seed,locale,salt)` returns a generic first name
+* `anon.seeded_last_name(seed,locale,salt)` returns a generic last name
+* `anon.seeded_email(seed,locale,salt)` returns a valid email address
+* `anon.seeded_city(seed,locale,salt)` returns an existing city
+* `anon.seeded_country(seed,locale,salt)` returns a country
+* `anon.seeded_company(seed,locale,salt)` returns a generic company name
+* `anon.seeded_iban(seed,locale,salt)` returns a valid IBAN
+* `anon.seeded_siret(seed,locale,salt)` returns a valid SIRET
 
+The second argument (`local`) and the third (`salt`) are optional. You can call
+each function with only the seed like this `anon.seeded_city('bob')` or with
+a given locale `anon.seeded_city('bob','en_US')` or with a locale and a salt
+anon.seeded_city('bob','en_US', 'xyz')`
 
-The second argument (`salt`) is optional. You can call each function with
-only the seed like this `anon.pseudo_city('bob')`. The salt is here to increase
-complexity and avoid dictionary and brute force attacks (see warning below).
-If a specific salt is not given, the value of the `anon.salt` GUC parameter is
-used instead (see the [Generic Hashing] section for more details).
+The `locale` defines the language of the fake data produced. The default
+locale is `en_US`. **There is no other preloaded locale**. If you want to add
+another locale, see the [Custom Fake Data] chapter. If there's no custom
+fake data loaded for the given locale, the function will return `NULL`.
+
+The `salt` is here to increase complexity and avoid dictionary and brute force
+attacks (see warning below). If a specific salt is not given, the value of
+the `anon.salt` GUC parameter is used instead (see the [Generic Hashing] section
+for more details).
 
 The seed can be any information related to the subject. For instance, we can
 consistently generate the same fake email address for a given person by using
@@ -507,16 +515,26 @@ her login as the seed :
 ```sql
 SECURITY LABEL FOR anon
   ON COLUMN users.emailaddress
-  IS 'MASKED WITH FUNCTION anon.pseudo_email(users.login) ';
+  IS 'MASKED WITH FUNCTION anon.seeded_email(users.login) ';
 ```
 
-**NOTE**: You may want to produce unique values using a pseudonymization
-function. For instance, if you want to mask an `email` column that is declared
-as `UNIQUE`. In this case, you will need to initialize the extension with a fake
-dataset that is **way bigger** than the numbers of rows of the table. Otherwise you
-may see some "collisions" happening, i.e. two different original values producing
-the same pseudo value.
+!!! note "Pseudonymization and Unicity"
 
+    You may want to produce unique values using a pseudonymization
+    function. For instance, if you want to mask an `email` column that is declared
+    as `UNIQUE`. In this case, you will need to initialize the extension with a fake
+    dataset that is **way bigger** than the numbers of rows of the table. Otherwise you
+    may see some "collisions" happening, i.e. two different original values producing
+    the same pseudo value.
+
+### OBSOLETE: pseudo_* functions
+
+Until versions 3.2, the pseudonymization functions were named `pseudo_address(...)`,
+`pseudo_city(...)`. They are now replaced by the `seeded_*` functions described above.
+
+The
+
+### Pseudonymizing primary keys
 
 It is also possible to pseudonymize a primary key using:
 
@@ -532,7 +550,9 @@ This is very useful to replace `anon.random_id()` when using [Backup Masking].
 
 [Backup Masking]: https://postgresql-anonymizer.readthedocs.io/en/stable/anonymous_dumps/
 
-**⚠️ WARNING**: Pseudonymization is often confused with anonymization but in fact
+### Pseudonymization IS NOT Anonymization
+
+Pseudonymization is often confused with anonymization but in fact
 they serve 2 different purposes : `pseudonymization` is a way to **protect** the
 personal information but the pseudonymized data is still "linked" to the real data.
 The GDPR makes it very clear that personal data which has undergone

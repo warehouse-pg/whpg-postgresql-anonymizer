@@ -8,7 +8,8 @@ SET search_path='';
 DROP TABLE IF EXISTS anon.address;
 CREATE TABLE anon.address (
   oid SERIAL PRIMARY KEY,
-  val TEXT
+  val TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'en_US'
 );
 
 ALTER TABLE anon.address CLUSTER ON address_pkey;
@@ -21,7 +22,8 @@ COMMENT ON TABLE anon.address IS 'Fake Adresses';
 DROP TABLE IF EXISTS anon.city;
 CREATE TABLE anon.city (
   oid SERIAL PRIMARY KEY,
-  val TEXT
+  val TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'en_US'
 );
 
 ALTER TABLE anon.city CLUSTER ON city_pkey;
@@ -34,7 +36,8 @@ COMMENT ON TABLE anon.city IS 'Fake Cities';
 DROP TABLE IF EXISTS anon.company;
 CREATE TABLE anon.company (
   oid SERIAL PRIMARY KEY,
-  val TEXT
+  val TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'en_US'
 );
 
 ALTER TABLE anon.company CLUSTER ON company_pkey;
@@ -47,7 +50,8 @@ COMMENT ON TABLE anon.city IS 'Fake Companies';
 DROP TABLE IF EXISTS anon.country;
 CREATE TABLE anon.country (
   oid SERIAL PRIMARY KEY,
-  val TEXT
+  val TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'en_US'
 );
 
 ALTER TABLE anon.country CLUSTER ON country_pkey;
@@ -60,7 +64,8 @@ COMMENT ON TABLE anon.country IS 'Fake Countries';
 DROP TABLE IF EXISTS anon.email;
 CREATE TABLE anon.email (
   oid SERIAL PRIMARY KEY,
-  val TEXT
+  val TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'en_US'
 );
 
 ALTER TABLE anon.email CLUSTER ON email_pkey;
@@ -73,7 +78,8 @@ COMMENT ON TABLE anon.email IS 'Fake email adresses';
 DROP TABLE IF EXISTS anon.first_name;
 CREATE TABLE anon.first_name (
   oid SERIAL PRIMARY KEY,
-  val TEXT
+  val TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'en_US'
 );
 
 ALTER TABLE anon.first_name CLUSTER ON first_name_pkey;
@@ -86,7 +92,8 @@ COMMENT ON TABLE anon.first_name IS 'Fake first names';
 DROP TABLE IF EXISTS anon.iban;
 CREATE TABLE anon.iban (
   oid SERIAL PRIMARY KEY,
-  val TEXT
+  val TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'en_US'
 );
 
 ALTER TABLE anon.iban CLUSTER ON iban_pkey;
@@ -99,7 +106,8 @@ COMMENT ON TABLE anon.iban IS 'Fake IBAN codes';
 DROP TABLE IF EXISTS anon.last_name;
 CREATE TABLE anon.last_name (
   oid SERIAL PRIMARY KEY,
-  val TEXT
+  val TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'en_US'
 );
 
 ALTER TABLE anon.last_name CLUSTER ON last_name_pkey;
@@ -112,7 +120,8 @@ COMMENT ON TABLE anon.last_name IS 'Fake last names';
 DROP TABLE IF EXISTS anon.postcode;
 CREATE TABLE anon.postcode (
   oid SERIAL PRIMARY KEY,
-  val TEXT
+  val TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'en_US'
 );
 
 ALTER TABLE anon.postcode CLUSTER ON postcode_pkey;
@@ -125,7 +134,8 @@ COMMENT ON TABLE anon.postcode IS 'Fake street post codes';
 DROP TABLE IF EXISTS anon.siret;
 CREATE TABLE anon.siret (
   oid SERIAL PRIMARY KEY,
-  val TEXT
+  val TEXT NOT NULL,
+  locale TEXT NOT NULL DEFAULT 'en_US'
 );
 
 ALTER TABLE anon.siret CLUSTER ON siret_pkey;
@@ -138,7 +148,7 @@ COMMENT ON TABLE anon.siret IS 'Fake SIRET codes';
 DROP TABLE IF EXISTS anon.lorem_ipsum;
 CREATE TABLE anon.lorem_ipsum (
   oid SERIAL PRIMARY KEY,
-  paragraph TEXT
+  paragraph TEXT NOT NULL
 );
 
 ALTER TABLE anon.lorem_ipsum CLUSTER ON lorem_ipsum_pkey;

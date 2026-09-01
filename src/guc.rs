@@ -1,7 +1,6 @@
 //----------------------------------------------------------------------------
 // GUC Variables
 //----------------------------------------------------------------------------
-
 use pgrx::*;
 use std::ffi::CString;
 
@@ -23,6 +22,8 @@ pub static ANON_REPLICA_MASKING: GucSetting<bool> = GucSetting::<bool>::new(fals
 
 pub static ANON_RESTRICT_TO_TRUSTED_SCHEMAS: GucSetting<bool> = GucSetting::<bool>::new(true);
 
+pub static ANON_SALT: GucSetting<Option<CString>> = GucSetting::<Option<CString>>::new(None);
+
 pub static ANON_STRICT_MODE: GucSetting<bool> = GucSetting::<bool>::new(true);
 
 pub static ANON_TRANSPARENT_DYNAMIC_MASKING: GucSetting<bool> = GucSetting::<bool>::new(false);
@@ -38,8 +39,6 @@ pub static ANON_MAX_BG_WORKERS: GucSetting<i32> = GucSetting::<i32>::new(4);
 
 static ANON_ALGORITHM: GucSetting<Option<CString>> =
     GucSetting::<Option<CString>>::new(Some(c"sha256"));
-
-static ANON_SALT: GucSetting<Option<CString>> = GucSetting::<Option<CString>>::new(None);
 
 static ANON_SHIFT: GucSetting<i32> = GucSetting::<i32>::new(0);
 

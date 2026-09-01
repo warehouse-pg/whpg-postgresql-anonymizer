@@ -5,6 +5,8 @@ This extension is delivered with a small set of fake data by default. For each
 fake function ( `fake_email()`, `fake_first_name()`) we provide only 1000 unique
 values, and they are only in English.
 
+The data is stored in dedicated tables inside the `anon` schema.
+
 Here's how you can create your own set of fake data!
 
 
@@ -29,37 +31,19 @@ extension like this:
 Generate your own fake dataset
 --------------------------------------------------------------------------------
 
-As an example, here's a python script that will generate fake data for you:
+Just add data inside the fake data tables.
 
-<https://gitlab.com/dalibo/postgresql_anonymizer/-/blob/master/python/populate.py>
+**For instance**, You can generate fake data using the `dummy_*` functions:
 
-To produce 5000 emails in French & German, you'd call the scripts like this:
-
-```shell
-populate.py --table email --locales fr,de --lines 5000
-```
-
-This will output the fake data in `CSV` format.
-
-Use `populate.py --help` for more details about the script parameters.
-
-You can load the fake data directly into the extension like this:
-
-```sql
-TRUNCATE anon.email;
-
-COPY anon.email
-FROM
-PROGRAM 'populate.py --table email --locales fr,de --lines 5000';
+``` sql
+INSERT INTO anon.email(val,locale)
+SELECT anon.dummy_email('fr_FR'), 'fr_FR';
 
 SELECT setval('anon.email_oid_seq', max(oid))
 FROM anon.email;
 
 CLUSTER anon.email;
 ```
-
-> **IMPORTANT** : This script is provided as an example, it is not
-> officially supported.
 
 
 Load your own fake data

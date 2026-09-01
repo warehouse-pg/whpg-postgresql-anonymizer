@@ -21,6 +21,7 @@ mod random;
 pub mod re;
 mod replica_masking;
 mod rule;
+mod seeded;
 mod static_masking;
 mod utils;
 mod walker;

@@ -129,7 +129,7 @@ install:
 ##
 ## Regression tests
 ##
-regress:
+regress: extension install
 	$(PGRX) regress $(PGVER) \
 	   --profile=$(TARGET) \
 	   --dbname=contrib_regression \

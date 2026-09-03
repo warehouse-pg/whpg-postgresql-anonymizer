@@ -28,7 +28,7 @@ impl AnonError {
                 ERROR,
                 self.error_code,
                 format!("Anon: {}", self.message),
-                format!("{d}")
+                d.to_string()
             );
         }
     }

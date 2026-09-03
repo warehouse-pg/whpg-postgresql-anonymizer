@@ -27,10 +27,10 @@ SELECT anon.seeded_first_name('42'::TEXT)
 SELECT pg_typeof(anon.seeded_first_name(NULL::UUID)) = 'TEXT'::REGTYPE;
 
 
-SELECT anon.seeded_first_name('x', 'fr_FR', 'a salt')  		= 'Jacques';
-SELECT anon.seeded_first_name('x', 'fr_FR', 'another salt') 	= 'Jacques';
-SELECT anon.seeded_first_name('x', 'it_IT', 'xifdjif')		= 'Giacomo';
-SELECT anon.seeded_first_name('x', 'de_DE', 'z')		= 'Jakob';
+SELECT anon.seeded_first_name('x', 'fr_FR', 'a salt')           = 'Jacques';
+SELECT anon.seeded_first_name('x', 'fr_FR', 'another salt')     = 'Jacques';
+SELECT anon.seeded_first_name('x', 'it_IT', 'xifdjif')          = 'Giacomo';
+SELECT anon.seeded_first_name('x', 'de_DE', 'z')                = 'Jakob';
 
 SELECT anon.seeded_first_name('x', 'does_not_exist', 'z');
 ROLLBACK TO start;
@@ -77,8 +77,11 @@ SELECT  anon.seeded_postcode('bob'::TEXT)
 SELECT  anon.seeded_siret('bob'::TEXT)
       = anon.seeded_siret('bob'::TEXT);
 
--- Use a predefined secret salt
+-- STREET NAME
+SELECT  anon.seeded_street_name('bob'::TEXT)
+      = anon.seeded_street_name('bob'::TEXT);
 
+-- Use a predefined secret salt
 SET anon.salt TO 'a_VeRy_SeCReT_SaLT';
 
 SELECT anon.seeded_last_name('bob'::TEXT,'en_US') = anon.seeded_last_name('bob'::TEXT,'en_US','a_VeRy_SeCReT_SaLT');

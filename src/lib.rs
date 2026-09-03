@@ -53,6 +53,11 @@ extension_sql_file!("../sql/replica_masking.sql", requires = ["anon"]);
 extension_sql_file!("../sql/custom_values.sql", requires = ["anon"]);
 extension_sql_file!("../sql/array.sql", requires = ["anon"]);
 
+extension_sql_file!(
+    "../sql/data/street_name.sql",
+    requires = ["anon", anon::dummy_street_name]
+);
+
 // GCOVR_EXCL_STOP
 
 pgrx::pg_module_magic!();

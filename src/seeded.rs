@@ -8,6 +8,15 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::OnceLock;
 
+fn find_attnum(tupdesc: &pgrx::PgTupleDesc, name: &str) -> i32 {
+    tupdesc
+        .iter()
+        .find(|att| att.name() == name)
+        .unwrap_or_else(|| panic!("Anon: expected column `{name}` not found in tupdesc"))
+        .num()
+        .into()
+}
+
 //
 // Extract custom data from the extension's tables
 //
@@ -26,6 +35,10 @@ fn load_custom_fake_data(table_name: &str) -> HashMap<&'static str, Vec<&'static
         let tupdesc = relation.tuple_desc();
         let scan = compat::table_beginscan(relation.as_ptr(), snapshot, 0, std::ptr::null_mut(), 0);
 
+        // A new fake table format was introduced in v3.2
+        let locale_attnum = find_attnum(&tupdesc, "locale");
+        let val_attnum = find_attnum(&tupdesc, "val");
+
         loop {
             let tuple = pg_sys::heap_getnext(scan, pg_sys::ScanDirection::ForwardScanDirection);
             if tuple.is_null() {
@@ -36,7 +49,8 @@ fn load_custom_fake_data(table_name: &str) -> HashMap<&'static str, Vec<&'static
             // So the is_null tests here are purely rethorical
             let mut is_null = false;
 
-            let locale_datum = pg_sys::heap_getattr(tuple, 3, tupdesc.as_ptr(), &mut is_null);
+            let locale_datum =
+                pg_sys::heap_getattr(tuple, locale_attnum, tupdesc.as_ptr(), &mut is_null);
             if is_null {
                 panic!("Anon: The `locale` column should not be NULL");
             }
@@ -44,7 +58,7 @@ fn load_custom_fake_data(table_name: &str) -> HashMap<&'static str, Vec<&'static
                 panic!("Anon: Conversion error on the `locale` column");
             };
 
-            let val_datum = pg_sys::heap_getattr(tuple, 2, tupdesc.as_ptr(), &mut is_null);
+            let val_datum = pg_sys::heap_getattr(tuple, val_attnum, tupdesc.as_ptr(), &mut is_null);
             if is_null {
                 panic!("Anon: The `locale` column should not be NULL");
             }
@@ -115,6 +129,7 @@ define_fn_seeded!(IBAN, "iban", seeded_iban, "'en_US'");
 define_fn_seeded!(LAST_NAMES, "last_name", seeded_last_name, "'en_US'");
 define_fn_seeded!(POSTCODE, "postcode", seeded_postcode, "'en_US'");
 define_fn_seeded!(SIRET, "siret", seeded_siret, "'fr_FR'");
+define_fn_seeded!(STREET_NAME, "street_name", seeded_street_name, "'en_US'");
 
 //
 // For each seeded function above we :
@@ -204,3 +219,11 @@ RETURNS TEXT AS $$ SELECT anon.seeded_siret(s::TEXT,l,n); $$ LANGUAGE SQL IMMUTA
 ",
 name="seeded_siret_wrappers",
 requires=[seeded_siret]);
+
+extension_sql!("
+SECURITY LABEL FOR anon ON FUNCTION anon.seeded_street_name IS 'RESTRICTED';
+CREATE OR REPLACE FUNCTION anon.seeded_street_name(s ANYELEMENT,l TEXT DEFAULT 'en_US', n TEXT DEFAULT NULL)
+RETURNS TEXT AS $$ SELECT anon.seeded_street_name(s::TEXT,l,n); $$ LANGUAGE SQL IMMUTABLE;
+",
+name="street_name_wrappers",
+requires=[seeded_street_name]);

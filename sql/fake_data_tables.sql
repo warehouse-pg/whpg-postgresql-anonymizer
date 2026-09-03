@@ -2,6 +2,16 @@
 -- Fake Data
 -------------------------------------------------------------------------------
 
+--
+-- This is the old format for data tables, these are kept for backward
+-- compatibility.
+-- The new format is available in `sql/data/street_name.sql`
+--
+-- Once the fake_* and pseudo_* are fully removed (in v5 ?), we will migrate
+-- these table to the new format.
+--
+
+
 SET search_path='';
 
 -- Address

@@ -46,25 +46,25 @@ SELECT pg_typeof(anon.seeded_first_name(NULL::UUID)) = 'TEXT'::REGTYPE;
  t
 (1 row)
 
-SELECT anon.seeded_first_name('x', 'fr_FR', 'a salt')  		= 'Jacques';
+SELECT anon.seeded_first_name('x', 'fr_FR', 'a salt')           = 'Jacques';
  ?column? 
 ----------
  t
 (1 row)
 
-SELECT anon.seeded_first_name('x', 'fr_FR', 'another salt') 	= 'Jacques';
+SELECT anon.seeded_first_name('x', 'fr_FR', 'another salt')     = 'Jacques';
  ?column? 
 ----------
  t
 (1 row)
 
-SELECT anon.seeded_first_name('x', 'it_IT', 'xifdjif')		= 'Giacomo';
+SELECT anon.seeded_first_name('x', 'it_IT', 'xifdjif')          = 'Giacomo';
  ?column? 
 ----------
  t
 (1 row)
 
-SELECT anon.seeded_first_name('x', 'de_DE', 'z')		= 'Jakob';
+SELECT anon.seeded_first_name('x', 'de_DE', 'z')                = 'Jakob';
  ?column? 
 ----------
  t
@@ -176,6 +176,14 @@ SELECT  anon.seeded_postcode('bob'::TEXT)
 -- SIRET
 SELECT  anon.seeded_siret('bob'::TEXT)
       = anon.seeded_siret('bob'::TEXT);
+ ?column? 
+----------
+ t
+(1 row)
+
+-- STREET NAME
+SELECT  anon.seeded_street_name('bob'::TEXT)
+      = anon.seeded_street_name('bob'::TEXT);
  ?column? 
 ----------
  t

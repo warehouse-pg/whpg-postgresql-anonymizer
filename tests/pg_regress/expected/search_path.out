@@ -1,6 +1,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS anon;
 CREATE ROLE spath WITH LOGIN;
+GRANT USAGE, CREATE ON SCHEMA public TO spath;
 SET ROLE spath;
 CREATE TABLE public.fake_names
   AS SELECT anon.dummy_name() AS name FROM generate_series(1,1000);

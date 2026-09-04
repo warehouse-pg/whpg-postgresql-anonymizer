@@ -69,7 +69,14 @@ SAVEPOINT save;
 SET ROLE elev_ope_user_superuser;
 SET anon.nosuperuser TO false;
 SET ROLE elev_ope_user_attacker;
-SELECT anon.anonymize_table('elevation_via_operator.t');
+DO $$
+BEGIN
+    PERFORM anon.anonymize_table('elevation_via_operator.t');
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE EXCEPTION 'permission denied to alter role';
+END;
+$$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_ope_user_attacker';
 SELECT i = 2 AS i, j = 2 AS j, k = 2 AS k, l = 2 as l FROM elevation_via_operator.t;
 ROLLBACK TO SAVEPOINT save;
@@ -79,7 +86,14 @@ ROLLBACK TO SAVEPOINT save;
 --
 SET ROLE elev_ope_user_superuser;
 SET anon.nosuperuser TO false;
-SELECT anon.anonymize_table('elevation_via_operator.t');
+DO $$
+BEGIN
+    PERFORM anon.anonymize_table('elevation_via_operator.t');
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE EXCEPTION 'permission denied to alter role';
+END;
+$$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_ope_user_attacker';
 SELECT i = 2 AS i, j = 2 AS j, k = 2 AS k, l = 2 as l FROM elevation_via_operator.t;
 ROLLBACK TO SAVEPOINT save;
@@ -90,7 +104,14 @@ ROLLBACK TO SAVEPOINT save;
 SET ROLE elev_ope_user_superuser;
 SET anon.nosuperuser TO true;
 SET ROLE elev_ope_user_attacker;
-SELECT anon.anonymize_table('elevation_via_operator.t');
+DO $$
+BEGIN
+    PERFORM anon.anonymize_table('elevation_via_operator.t');
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE EXCEPTION 'permission denied to alter role';
+END;
+$$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_ope_user_attacker';
 SELECT i = 2 AS i, j = 2 AS j, k = 2 AS k, l = 2 as l FROM elevation_via_operator.t;
 ROLLBACK TO SAVEPOINT save;
@@ -100,7 +121,14 @@ ROLLBACK TO SAVEPOINT save;
 --
 SET ROLE elev_ope_user_superuser;
 SET anon.nosuperuser TO true;
-SELECT anon.anonymize_table('elevation_via_operator.t');
+DO $$
+BEGIN
+    PERFORM anon.anonymize_table('elevation_via_operator.t');
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE EXCEPTION 'permission denied to alter role';
+END;
+$$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_ope_user_attacker';
 SELECT i = 2 AS i, j = 2 AS j, k = 2 AS k, l = 2 as l FROM elevation_via_operator.t;
 ROLLBACK TO SAVEPOINT save;

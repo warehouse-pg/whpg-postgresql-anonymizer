@@ -67,7 +67,14 @@ SAVEPOINT save;
 SET ROLE elev_type_user_superuser;
 SET anon.nosuperuser TO false;
 SET ROLE elev_type_user_attacker;
-SELECT anon.anonymize_table('elevation_via_type.t');
+DO $$
+BEGIN
+    PERFORM anon.anonymize_table('elevation_via_type.t');
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE EXCEPTION 'permission denied to alter role';
+END;
+$$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_type_user_attacker';
 SELECT a = 'B' AS a, b = 'B' AS b, c = '(B)' AS c FROM elevation_via_type.t;
 ROLLBACK TO SAVEPOINT save;
@@ -77,7 +84,14 @@ ROLLBACK TO SAVEPOINT save;
 --
 SET ROLE elev_type_user_superuser;
 SET anon.nosuperuser TO false;
-SELECT anon.anonymize_table('elevation_via_type.t');
+DO $$
+BEGIN
+    PERFORM anon.anonymize_table('elevation_via_type.t');
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE EXCEPTION 'permission denied to alter role';
+END;
+$$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_type_user_attacker';
 SELECT a = 'B' AS a, b = 'B' AS b, c = '(B)' AS c FROM elevation_via_type.t;
 ROLLBACK TO SAVEPOINT save;
@@ -88,7 +102,14 @@ ROLLBACK TO SAVEPOINT save;
 SET ROLE elev_type_user_superuser;
 SET anon.nosuperuser TO true;
 SET ROLE elev_type_user_attacker;
-SELECT anon.anonymize_table('elevation_via_type.t');
+DO $$
+BEGIN
+    PERFORM anon.anonymize_table('elevation_via_type.t');
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE EXCEPTION 'permission denied to alter role';
+END;
+$$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_type_user_attacker';
 SELECT a = 'B' AS a, b = 'B' AS b, c = '(B)' AS c FROM elevation_via_type.t;
 ROLLBACK TO SAVEPOINT save;
@@ -98,7 +119,14 @@ ROLLBACK TO SAVEPOINT save;
 --
 SET ROLE elev_type_user_superuser;
 SET anon.nosuperuser TO true;
-SELECT anon.anonymize_table('elevation_via_type.t');
+DO $$
+BEGIN
+    PERFORM anon.anonymize_table('elevation_via_type.t');
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE EXCEPTION 'permission denied to alter role';
+END;
+$$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_type_user_attacker';
 SELECT a = 'B' AS a, b = 'B' AS b, c = '(B)' AS c FROM elevation_via_type.t;
 ROLLBACK TO SAVEPOINT save;

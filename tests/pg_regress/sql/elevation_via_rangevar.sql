@@ -48,7 +48,14 @@ SAVEPOINT save;
 SET ROLE elev_rangevar_user_superuser;
 SET anon.nosuperuser TO false;
 SET ROLE elev_rangevar_user_attacker;
-SELECT anon.anonymize_table('elevation_via_rangevar.t');
+DO $$
+BEGIN
+    PERFORM anon.anonymize_table('elevation_via_rangevar.t');
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE EXCEPTION 'permission denied to alter role';
+END;
+$$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_rangevar_user_attacker';
 SELECT t = 'a' AS t FROM elevation_via_rangevar.t;
 ROLLBACK TO SAVEPOINT save;
@@ -58,7 +65,14 @@ ROLLBACK TO SAVEPOINT save;
 --
 SET ROLE elev_rangevar_user_superuser;
 SET anon.nosuperuser TO false;
-SELECT anon.anonymize_table('elevation_via_rangevar.t');
+DO $$
+BEGIN
+    PERFORM anon.anonymize_table('elevation_via_rangevar.t');
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE EXCEPTION 'permission denied to alter role';
+END;
+$$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_rangevar_user_attacker';
 SELECT t = 'A' AS t FROM elevation_via_rangevar.t;
 ROLLBACK TO SAVEPOINT save;
@@ -69,7 +83,14 @@ ROLLBACK TO SAVEPOINT save;
 SET ROLE elev_rangevar_user_superuser;
 SET anon.nosuperuser TO true;
 SET ROLE elev_rangevar_user_attacker;
-SELECT anon.anonymize_table('elevation_via_rangevar.t');
+DO $$
+BEGIN
+    PERFORM anon.anonymize_table('elevation_via_rangevar.t');
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE EXCEPTION 'permission denied to alter role';
+END;
+$$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_rangevar_user_attacker';
 SELECT t = 'A' AS t FROM elevation_via_rangevar.t;
 ROLLBACK TO SAVEPOINT save;
@@ -79,7 +100,14 @@ ROLLBACK TO SAVEPOINT save;
 --
 SET ROLE elev_rangevar_user_superuser;
 SET anon.nosuperuser TO true;
-SELECT anon.anonymize_table('elevation_via_rangevar.t');
+DO $$
+BEGIN
+    PERFORM anon.anonymize_table('elevation_via_rangevar.t');
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE EXCEPTION 'permission denied to alter role';
+END;
+$$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_rangevar_user_attacker';
 SELECT t = 'A' AS t FROM elevation_via_rangevar.t;
 ROLLBACK TO SAVEPOINT save;

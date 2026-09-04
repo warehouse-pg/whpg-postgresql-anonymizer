@@ -78,7 +78,6 @@ REGRESS_TESTS+= rename_objects
 REGRESS_TESTS+= sampling
 REGRESS_TESTS+= test_replica_masking
 REGRESS_TESTS+= test_static_masking
-REGRESS_TESTS+= test_parallel_static_masking
 REGRESS_TESTS+= ldp
 REGRESS_TESTS+= random_functions
 REGRESS_TESTS+= restricted

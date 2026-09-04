@@ -103,8 +103,6 @@ COMMIT;
 -- workers do not inherit a session SET, so the option is set at database level.
 ALTER DATABASE contrib_regression SET anon.static_masking.drop_indexes TO on;
 SELECT anon.anonymize_database_parallel(2);
-NOTICE:  relation "temp_oids" already exists, skipping
-NOTICE:  relation "temp_related_oids" already exists, skipping
  anonymize_database_parallel 
 -----------------------------
  t
@@ -181,11 +179,30 @@ FROM pg_indexes WHERE tablename='profile' AND indexname='profile_dataa_idx';
 (1 row)
 
 ALTER DATABASE contrib_regression RESET anon.static_masking.drop_indexes;
+-- Multiple policies
+SECURITY LABEL FOR devtests ON COLUMN stock.id IS 'MASKED WITH VALUE 0 ';
+SECURITY LABEL FOR devtests ON COLUMN stock.amount IS 'MASKED WITH VALUE 9999';
+SELECT anon.anonymize_database_parallel(1,'devtests');
+ anonymize_database_parallel 
+-----------------------------
+ t
+(1 row)
+
+SELECT bool_and(id=0) FROM stock;
+ bool_and 
+----------
+ t
+(1 row)
+
+SELECT bool_and(amount=9999) FROM stock;
+ bool_and 
+----------
+ t
+(1 row)
+
+-- Clean up
 DROP TABLE stock;
 DROP TABLE employee cascade;
-NOTICE:  drop cascades to 2 other objects
-DETAIL:  drop cascades to constraint call_history_fk_employee_phone_fkey on table call_history
-drop cascades to constraint profile_customer_id_fkey on table profile
 DROP TABLE call_history cascade;
 DROP TABLE profile cascade;
 DROP TABLE "Users";

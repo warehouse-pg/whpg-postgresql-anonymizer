@@ -533,20 +533,19 @@ mod anon {
     use pgrx::bgworkers::*;
     const MAX_BG_WORKERS: i32 = 4;
     use pgrx::pg_sys::MyProcPid;
-    #[pg_extern(sql = "
-        CREATE FUNCTION anon.anonymize_database_parallel(jobs INTEGER)
-        RETURNS BOOLEAN
-        AS 'MODULE_PATHNAME', 'anonymize_database_parallel_wrapper'
-        LANGUAGE C STRICT;
-    ")]
-    pub fn anonymize_database_parallel(jobs: i32) -> Option<bool> {
+
+    #[pg_extern]
+    pub fn anonymize_database_parallel(
+        jobs: i32,
+        policy: default!(String, "'anon'"),
+    ) -> Option<bool> {
         let nworkers = jobs.clamp(1, MAX_BG_WORKERS);
         let notify_pid = unsafe { MyProcPid };
         let current_db = unsafe { pg_sys::MyDatabaseId };
         let current_user = unsafe { pg_sys::GetUserId() };
 
         let mut workers = Vec::new(); // Store background workers
-        let oids = static_masking::get_masked_table_oids().unwrap();
+        let oids = static_masking::get_masked_table_oids(policy.clone()).unwrap();
 
         // A materialized view cannot be masked in place: a worker would fail to
         // UPDATE it and abort. wait_for_shutdown() cannot report that failure to
@@ -575,12 +574,11 @@ mod anon {
         }
 
         for group_idx in 0..nworkers {
-            //let serialized_tables = serde_json::to_string(group).expect("Failed to serialize tables");
-
-            let tables = static_masking::dispatch_tables_oid(nworkers, group_idx + 1, &oids)
-                .expect("Failed to get split table groups");
+            let tables =
+                static_masking::dispatch_tables_oid(nworkers, group_idx + 1, &oids, policy.clone())
+                    .expect("Failed to get split table groups");
             debug1!(
-                "The full List of tables: {:?} was dispatched for group{} as: {:?}",
+                "The full list of tables: {:?} was dispatched for group{} as: {:?}",
                 oids,
                 group_idx + 1,
                 tables
@@ -589,6 +587,7 @@ mod anon {
                 let worker_data = ParallelMaskingWorkerData {
                     database: current_db,
                     user: current_user,
+                    policy: policy.clone(),
                     tables,
                 };
                 let worker_data = serde_json::to_string(&worker_data)

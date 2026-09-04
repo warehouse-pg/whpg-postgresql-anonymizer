@@ -321,14 +321,20 @@ pub fn dispatch_tables_oid(
     group_count: i32,
     group_id: i32,
     oids: &[pg_sys::Oid],
+    policy: String,
 ) -> spi::Result<Option<Vec<pg_sys::Oid>>> {
-    let query = "SELECT list_oid FROM anon.dispatch($1, $3) WHERE group_id=$2";
+    let query = "SELECT list_oid FROM anon.dispatch($1, $3, $4) WHERE group_id=$2";
     Spi::connect(|client| {
         client
             .select(
                 query,
                 None,
-                &[group_count.into(), group_id.into(), oids.into()],
+                &[
+                    group_count.into(),
+                    group_id.into(),
+                    oids.into(),
+                    policy.clone().into(),
+                ],
             )?
             .first()
             .get_one()
@@ -336,11 +342,18 @@ pub fn dispatch_tables_oid(
 }
 
 /// Helper to get all OIDs from pg_masking_rules
-pub fn get_masked_table_oids() -> Result<Vec<pg_sys::Oid>, spi::Error> {
-    let query = "SELECT DISTINCT attrelid FROM anon.pg_masking_rules";
+pub fn get_masked_table_oids(policy: String) -> Result<Vec<pg_sys::Oid>, spi::Error> {
+    let query = "
+        SELECT DISTINCT s.objoid
+        FROM pg_catalog.pg_seclabel s
+        JOIN pg_catalog.pg_class c ON c.oid = s.objoid
+        WHERE s.classoid = 'pg_class'::regclass
+        AND s.provider = $1
+        AND c.relkind IN ('r', 'p', 'm')
+    ";
     Spi::connect(|client| {
         let mut oids = Vec::new();
-        for row in client.select(query, None, &[])? {
+        for row in client.select(query, None, &[policy.into()])? {
             let oid_opt = row.get::<pg_sys::Oid>(1)?;
             if let Some(oid) = oid_opt {
                 oids.push(oid);
@@ -354,6 +367,7 @@ pub fn get_masked_table_oids() -> Result<Vec<pg_sys::Oid>, spi::Error> {
 pub struct ParallelMaskingWorkerData {
     pub database: pg_sys::Oid,
     pub user: pg_sys::Oid,
+    pub policy: String,
     pub tables: Vec<pg_sys::Oid>,
 }
 
@@ -414,7 +428,7 @@ pub extern "C-unwind" fn bgw_anon(pid: pg_sys::Datum) {
             );
 
             // Anonymize the table directly using anonymize_table function
-            match anonymize_table(*table_oid, "anon".to_string()) {
+            match anonymize_table(*table_oid, worker_data.policy.clone()) {
                 Some(true) => {
                     info!("Successfully anonymized table: {}", table_name);
                 }
@@ -649,24 +663,25 @@ mod tests {
         //when dispatch(2,[oids]) is called
         //then it should return a list of OIDs for each group
         //because  person and User are not linked together by a masked key
-        let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_table_person();
         let _relid2 = fixture::create_table_user();
-        let oids = get_masked_table_oids().unwrap();
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
 
-        let result = dispatch_tables_oid(2, 1, &oids).unwrap();
+        let result = dispatch_tables_oid(2, 1, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 1, 1);
 
-        let result = dispatch_tables_oid(2, 2, &oids).unwrap();
+        let result = dispatch_tables_oid(2, 2, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 2, 1);
 
         //if njob = 3 and the number of tables to anonymize is 2
         //then it should return an empty list for the last job
-        let result = dispatch_tables_oid(3, 3, &oids);
+        let result = dispatch_tables_oid(3, 3, &oids, anon.clone());
         assert!(
             result.is_err(),
             "Expected get_tables_oid to return an error"
         );
+
         fixture::clean_tables();
     }
 
@@ -675,11 +690,11 @@ mod tests {
         //given a table without masking rules
         //when dispatch is called
         //then it should return an empty list
-        let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_table_with_defaults();
 
-        let oids = get_masked_table_oids().unwrap();
-        let result = dispatch_tables_oid(2, 2, &oids);
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
+        let result = dispatch_tables_oid(2, 2, &oids, anon);
         assert!(
             result.is_err(),
             "Expected get_tables_oid to return an error"
@@ -695,15 +710,15 @@ mod tests {
         //because even if both tables are linked through foreign keys
         //the keys are not masked
 
-        let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_table_orders_with_masked_column();
         let _relid2 = fixture::create_table_orders_details_with_masked_column();
-        let oids = get_masked_table_oids().unwrap();
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
 
-        let result = dispatch_tables_oid(2, 1, &oids).unwrap();
+        let result = dispatch_tables_oid(2, 1, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 1, 1);
 
-        let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2]).unwrap();
+        let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2], anon.clone()).unwrap();
         assert_dispatch_result(result, 2, 1);
 
         fixture::clean_tables();
@@ -714,13 +729,13 @@ mod tests {
         //given a table orders only with masking rules, and tble person with masking rules
         //when dispatch is called, with 2 parallel jobs
         //then both groups are filled.
-        let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_table_orders_with_masked_column();
         let _relid2 = fixture::create_table_orders_details_without_masked_column();
         let _relid3 = fixture::create_table_person();
-        let oids = get_masked_table_oids().unwrap();
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
 
-        let result = dispatch_tables_oid(2, 1, &oids).unwrap();
+        let result = dispatch_tables_oid(2, 1, &oids, anon.clone()).unwrap();
         assert!(result.is_some());
         if let Some(ref oids) = result {
             assert_eq!(
@@ -731,7 +746,7 @@ mod tests {
             );
         }
 
-        let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2, _relid3]).unwrap();
+        let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2, _relid3], anon.clone()).unwrap();
         assert!(result.is_some());
         if let Some(ref oids) = result {
             assert_eq!(
@@ -751,15 +766,15 @@ mod tests {
         //then one group is filled.
         //because both tables are linked through foreign keys and the key is a masked columns (phone_number)
 
-        let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_table_employee_with_masked_column();
         let _relid2 = fixture::create_table_call_history_with_masked_column();
-        let oids = get_masked_table_oids().unwrap();
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
 
-        let result = dispatch_tables_oid(2, 1, &oids).unwrap();
+        let result = dispatch_tables_oid(2, 1, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 1, 2);
 
-        let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2]);
+        let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2], anon.clone());
         assert!(
             result.is_err(),
             "Expected dispatch_tables_oid to return an error"
@@ -775,15 +790,15 @@ mod tests {
         //then 2 groups are filled.
         //dispatch_tables_oid(2,1) should return a list of OIDs
         //dispatch_tables_oid(2,2) should return a list of OIDs
-        let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_table_employee_with_self_join_and_masked_column();
         let _relid2 = fixture::create_table_call_history_without_fk_with_masked_column();
-        let oids = get_masked_table_oids().unwrap();
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
 
-        let result = dispatch_tables_oid(2, 1, &oids).unwrap();
+        let result = dispatch_tables_oid(2, 1, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 1, 1);
 
-        let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2]).unwrap();
+        let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2], anon.clone()).unwrap();
         assert_dispatch_result(result, 2, 1);
 
         fixture::clean_tables();
@@ -800,36 +815,36 @@ mod tests {
         //get_tables_oid(5,3) should return a list of OIDs without NULL values
         //get_tables_oid(5,4) should return a list of OIDs without NULL values
         //get_tables_oid(5,5) should return a list of OIDs without NULL values
-        let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_table_employee_with_self_join_and_masked_column();
         let _relid2 = fixture::create_4_linked_tables_and_masked_column();
-        let oids = get_masked_table_oids().unwrap();
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
 
-        let result = dispatch_tables_oid(5, 1, &oids).unwrap();
+        let result = dispatch_tables_oid(5, 1, &oids, anon.clone()).unwrap();
         assert!(result.is_some());
         if let Some(ref oids) = result {
             assert!(!oids.is_empty(), "Should have at least one OID");
         }
 
-        let result = dispatch_tables_oid(5, 2, &oids).unwrap();
+        let result = dispatch_tables_oid(5, 2, &oids, anon.clone()).unwrap();
         assert!(result.is_some());
         if let Some(ref oids) = result {
             assert!(!oids.is_empty(), "Should have at least one OID");
         }
 
-        let result = dispatch_tables_oid(5, 3, &oids).unwrap();
+        let result = dispatch_tables_oid(5, 3, &oids, anon.clone()).unwrap();
         assert!(result.is_some());
         if let Some(ref oids) = result {
             assert!(!oids.is_empty(), "Should have at least one OID");
         }
 
-        let result = dispatch_tables_oid(5, 4, &oids).unwrap();
+        let result = dispatch_tables_oid(5, 4, &oids, anon.clone()).unwrap();
         assert!(result.is_some());
         if let Some(ref oids) = result {
             assert!(!oids.is_empty(), "Should have at least one OID");
         }
 
-        let result = dispatch_tables_oid(5, 5, &oids).unwrap();
+        let result = dispatch_tables_oid(5, 5, &oids, anon.clone()).unwrap();
         assert!(result.is_some());
         if let Some(ref oids) = result {
             assert!(!oids.is_empty(), "Should have at least one OID");
@@ -844,10 +859,10 @@ mod tests {
         // 2 tables with masking rules but not linked,
         //then linked tables with their fk anon should be in the same group.
 
-        let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_10_tables_with_fk_masked();
 
-        // i want ot be sure that for 2 groups, tables are well distributed
+        // i want to be sure that for 2 groups, tables are well distributed
         //          group_id |                tables                | sum_rows
         // ----------+--------------------------------------+----------
         //         1 | {235763,235770,235782,235794,235806...} |      320
@@ -855,12 +870,12 @@ mod tests {
         // (2 rows)
         // in group 1 i expect 8 tables and oid are valid
         // in group 2 i expect 2 tables and oid are valid
-        let oids = get_masked_table_oids().unwrap();
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
 
-        let result = dispatch_tables_oid(2, 1, &oids).unwrap();
+        let result = dispatch_tables_oid(2, 1, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 1, 8);
 
-        let result = dispatch_tables_oid(2, 2, &oids).unwrap();
+        let result = dispatch_tables_oid(2, 2, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 2, 2);
 
         fixture::clean_tables();
@@ -872,7 +887,7 @@ mod tests {
         // 2 tables with masking rules but not linked,
         //then linked tables with their fk anon should be in the same group.
 
-        let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_10_tables_with_fk_masked();
 
         // for 3 groups
@@ -882,14 +897,14 @@ mod tests {
         //         2 | {235811,235818,235830,235842}        |      220
         //         3 | {235806}                             |      100
         // (3 rows)
-        let oids = get_masked_table_oids().unwrap();
-        let result = dispatch_tables_oid(3, 1, &oids).unwrap();
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
+        let result = dispatch_tables_oid(3, 1, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 1, 8);
 
-        let result = dispatch_tables_oid(3, 2, &oids).unwrap();
+        let result = dispatch_tables_oid(3, 2, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 1, 1);
 
-        let result = dispatch_tables_oid(3, 3, &oids).unwrap();
+        let result = dispatch_tables_oid(3, 3, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 3, 1);
 
         fixture::clean_tables();
@@ -912,21 +927,21 @@ mod tests {
         //  (4,{34039})
         // (4 rows)
 
-        let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_10_tables_with_fk_masked();
 
-        let oids = get_masked_table_oids().unwrap();
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
 
-        let result = dispatch_tables_oid(4, 1, &oids).unwrap();
+        let result = dispatch_tables_oid(4, 1, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 1, 4);
 
-        let result = dispatch_tables_oid(4, 2, &oids).unwrap();
+        let result = dispatch_tables_oid(4, 2, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 2, 4);
 
-        let result = dispatch_tables_oid(4, 3, &oids).unwrap();
+        let result = dispatch_tables_oid(4, 3, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 3, 1);
 
-        let result = dispatch_tables_oid(4, 4, &oids).unwrap();
+        let result = dispatch_tables_oid(4, 4, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 4, 1);
 
         fixture::clean_tables();
@@ -936,7 +951,7 @@ mod tests {
     fn test_get_10_linked_tables_by_masked_fk_5_groups() {
         //given 10 linked tables with masking rules on fk,
         //then linked tables should be in the same group.
-        let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_10_tables_with_fk_masked();
 
         // for 5 groups only 4 exists. so the last one should return an error
@@ -947,23 +962,23 @@ mod tests {
         //         3 | {235806}                      |      100
         //         4 | {235854}                      |      100
         // (4 rows)
-        let oids = get_masked_table_oids().unwrap();
-        let result = dispatch_tables_oid(5, 1, &oids).unwrap();
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
+        let result = dispatch_tables_oid(5, 1, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 1, 4);
 
-        let result = dispatch_tables_oid(5, 2, &oids).unwrap();
+        let result = dispatch_tables_oid(5, 2, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 2, 4);
 
-        let result = dispatch_tables_oid(5, 3, &oids).unwrap();
+        let result = dispatch_tables_oid(5, 3, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 3, 1);
 
-        let result = dispatch_tables_oid(5, 4, &oids).unwrap();
+        let result = dispatch_tables_oid(5, 4, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 4, 1);
 
-        let result = dispatch_tables_oid(5, 5, &oids);
+        let result = dispatch_tables_oid(5, 5, &oids, anon.clone());
         assert!(
             result.is_err(),
-            "Expected dispatch_tables_oid(5, 5, &oids) to return an error"
+            "Expected dispatch_tables_oid(5, 5, &oids, anon) to return an error"
         );
 
         fixture::clean_tables();
@@ -973,7 +988,7 @@ mod tests {
     fn test_get_5_linked_tables_but_fk_is_not_masked_2_groups() {
         //given 5 linked tables without masking rules on fk, but on other columns (t),
         //then linked tables should not be in the same group.
-        // i want ot be sure that for 2 groups, tables are well distributed
+        // i want to be sure that for 2 groups, tables are well distributed
 
         // (2 rows)        //  group_id |         tables         | sum_rows
         // ----------+------------------------+----------
@@ -983,14 +998,14 @@ mod tests {
         // in group 1 i expect 3 tables and oid are valid
         // in group 2 i expect 2 tables and oid are valid
 
-        let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_5_tables_with_fk_not_masked();
-        let oids = get_masked_table_oids().unwrap();
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
 
-        let result = dispatch_tables_oid(2, 1, &oids).unwrap();
+        let result = dispatch_tables_oid(2, 1, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 1, 3);
 
-        let result = dispatch_tables_oid(2, 2, &oids).unwrap();
+        let result = dispatch_tables_oid(2, 2, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 2, 2);
 
         fixture::clean_tables();
@@ -1001,9 +1016,9 @@ mod tests {
         //given 5 linked tables without masking rules on fk, but on other columns (t),
         //then linked tables should not be in the same group.
 
-        let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_5_tables_with_fk_not_masked();
-        let oids = get_masked_table_oids().unwrap();
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
 
         // i want to be sure that for 3 groups, tables are well distributed
         //  group_id |     tables      | sum_rows
@@ -1015,13 +1030,13 @@ mod tests {
         // in group 1 i expect 2 tables and oid are valid
         // in group 2 i expect 2 tables and oid are valid
         // in group 3 i expect 1 table and oid are valid
-        let result = dispatch_tables_oid(3, 1, &oids).unwrap();
+        let result = dispatch_tables_oid(3, 1, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 1, 2);
 
-        let result = dispatch_tables_oid(3, 2, &oids).unwrap();
+        let result = dispatch_tables_oid(3, 2, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 2, 2);
 
-        let result = dispatch_tables_oid(3, 3, &oids).unwrap();
+        let result = dispatch_tables_oid(3, 3, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 3, 1);
 
         fixture::clean_tables();
@@ -1032,7 +1047,7 @@ mod tests {
         //given 5 linked tables with cycling foreign keys with masking rules on fk,
         //then linked tables with their fk anon should be in the same group.
 
-        let _anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_5_tables_with_fk_not_anon_but_with_cycling_fk();
 
         // test=# with c1 as (
@@ -1047,17 +1062,17 @@ mod tests {
         //  (4,{34596})
         // (4 rows)
 
-        let oids = get_masked_table_oids().unwrap();
-        let result = dispatch_tables_oid(4, 1, &oids).unwrap();
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
+        let result = dispatch_tables_oid(4, 1, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 1, 2);
 
-        let result = dispatch_tables_oid(4, 2, &oids).unwrap();
+        let result = dispatch_tables_oid(4, 2, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 2, 1);
 
-        let result = dispatch_tables_oid(4, 3, &oids).unwrap();
+        let result = dispatch_tables_oid(4, 3, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 3, 1);
 
-        let result = dispatch_tables_oid(4, 4, &oids).unwrap();
+        let result = dispatch_tables_oid(4, 4, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 4, 1);
 
         fixture::clean_tables();

@@ -1,7 +1,10 @@
 
 SET search_path='';
 
-CREATE OR REPLACE FUNCTION anon.get_related_tables(start_table_oid OID)
+CREATE OR REPLACE FUNCTION anon.get_related_tables(
+  start_table_oid OID,
+  policy TEXT
+)
 RETURNS TABLE (
     table_oid OID
 )
@@ -13,7 +16,7 @@ WITH RECURSIVE
         SELECT sl.objoid AS relid,            -- Table OID
                sl.objsubid::integer AS attnum -- Column Attribute Number
          FROM pg_seclabel sl
-        WHERE sl.provider = 'anon'
+        WHERE sl.provider = policy
           AND sl.objsubid > 0
     ),
     children AS (
@@ -138,7 +141,8 @@ $$;
 
 CREATE OR REPLACE FUNCTION anon.dispatch(
     worker_size integer,
-    oids oid[]
+    oids oid[],
+    policy TEXT
 ) RETURNS TABLE (group_id integer, list_oid oid[])
 AS
 $$
@@ -169,11 +173,11 @@ BEGIN
         END IF;
 
         INSERT INTO temp_related_oids (gid, related_oid)
-        SELECT gr_id, table_oid from anon.get_related_tables(oid_rec.oid)
+        SELECT gr_id, table_oid from anon.get_related_tables(oid_rec.oid,policy)
         UNION
         SELECT gr_id, oid_rec.oid
         WHERE NOT EXISTS (
-            SELECT 1 FROM anon.get_related_tables(oid_rec.oid)
+            SELECT 1 FROM anon.get_related_tables(oid_rec.oid, policy)
         );
     END LOOP;
 

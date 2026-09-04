@@ -152,6 +152,17 @@ FROM pg_indexes WHERE tablename='profile' AND indexname='profile_dataa_idx';
 
 ALTER DATABASE contrib_regression RESET anon.static_masking.drop_indexes;
 
+-- Multiple policies
+SECURITY LABEL FOR devtests ON COLUMN stock.id IS 'MASKED WITH VALUE 0 ';
+SECURITY LABEL FOR devtests ON COLUMN stock.amount IS 'MASKED WITH VALUE 9999';
+
+SELECT anon.anonymize_database_parallel(1,'devtests');
+
+SELECT bool_and(id=0) FROM stock;
+SELECT bool_and(amount=9999) FROM stock;
+
+
+-- Clean up
 DROP TABLE stock;
 DROP TABLE employee cascade;
 DROP TABLE call_history cascade;

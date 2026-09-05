@@ -286,8 +286,10 @@ RELEASE_CHECKSUMS_FILE := target/release/postgresql_anonymizer_$(ANON_MINOR_VERS
 # Aggregate all the checksum file ( 2 per PGVER )
 release_checksums: $(RELEASE_CHECKSUMS_FILE)
 
+# split in 2 steps to avoid recursive loops
 $(RELEASE_CHECKSUMS_FILE):
-	find target/release/ -type f -name '*_checksums.txt' -exec cat {} + > $@
+	find target/release/ -type f -name '*_checksums.txt' -exec cat {} + > $@.tmp
+	mv $@.tmp $@
 
 RELEASE_BASE_URL := https://gitlab.com/dalibo/postgresql_anonymizer/-/releases/$(ANON_MINOR_VERSION)/downloads/
 

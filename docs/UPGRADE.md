@@ -1,15 +1,42 @@
-# Upgrade
+Upgrade
+=============================================================================
 
-==============================================================================
-
+<!-- rumdl-disable-file MD003 -->
 
 Currently there's no way to upgrade easily from a version to another.
 The operation `ALTER EXTENSION ... UPDATE ...` is not supported.
 
 You need to drop and recreate the extension after every upgrade.
 
-## Upgrade to version 3.0 and further versions
+Upgrade to version 3.2 and further versions
+-------------------------------------------------------------------------------
 
+### Security Barrier
+
+For security reason, superusers are not forbidden from running any kind of
+masking. Following the principle of "Least Privilege", the extension now
+refuses to run any masking function on behalf of a superuser.
+
+Especially if you are currently using static masking, replica masking or backup
+masking with a superuser, we advise you to create a dedicated role for that.
+
+The previous behaviour can be restored by setting `anon.nosuperuser` to `FALSE`,
+in which case the security barrier will be removed and superuser will be able
+to execute masking rules at their own risk.
+
+### New import / export format
+
+The JSON schema used for imports / exports has changed between version 3.1 and
+3.2. It is recommended to re-export the rules after the upgrade to 3.2
+
+The migration path for export files is:
+
+* Import the rules in anon version N;
+* Upgrade anon from version N to N+1;
+* Export the rules using the new schema.
+
+
+Upgrade to version 3.0 and further versions
 -------------------------------------------------------------------------------
 
 ### PostgreSQL 13 is not supported anymore
@@ -36,8 +63,7 @@ If you wrote SQL requests using the `anon.pg_masking_rules` view, you must
 replace them with `anon.user_rules` view and adapt accordingly.
 
 
-## Upgrade to version 2.0 and further versions
-
+Upgrade to version 2.0 and further versions
 -------------------------------------------------------------------------------
 
 With version 2, the entire core library was rewritten in Rust. This is a major
@@ -55,8 +81,7 @@ version 1.3 should work with version 2.0 !
     `dnf install https://yum.dalibo.org/labs/dalibo-labs-4-1.noarch.rpm`
 
 
-## Upgrade to version 1.3 and further versions
-
+Upgrade to version 1.3 and further versions
 -------------------------------------------------------------------------------
 
 Starting with version 1.3, the extension enforces a series of security checks

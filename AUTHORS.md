@@ -10,12 +10,13 @@ how you can get involved, please read [CONTRIBUTING.md].
 Maintainer
 -------------------------------------------------------------------------------
 
-This software is mainly developed and maintained by Damien Clochard with the
-help of many contributors.
+This software is mainly developed and maintained by Damien Clochard and
+Benoit Lobréau with the help of many contributors.
 
 Contributors
 -------------------------------------------------------------------------------
 
+* Alain Lesage: Documentation, Performances, Major Contributions
 * Sarath Kumar: Security report
 * Mehmet Ince: Security report
 * Buut: Security report

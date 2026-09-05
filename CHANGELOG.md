@@ -3,6 +3,11 @@ CHANGELOG
 
 <!-- git log --oneline $(git describe --tags --abbrev=0 @^)..@ -->
 
+20260905 : 3.2.1 - Missing ARM builds
+-------------------------------------------------------------------------------
+
+* [CI] Re-run the ARM build jobs
+
 20260904 : 3.2.0 - Faster Pseudonymization + Performance improvements
 -------------------------------------------------------------------------------
 

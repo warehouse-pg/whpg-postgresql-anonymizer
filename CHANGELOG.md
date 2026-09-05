@@ -3,6 +3,13 @@ CHANGELOG
 
 <!-- git log --oneline $(git describe --tags --abbrev=0 @^)..@ -->
 
+
+20260905 : 3.2.2 - Missing ARM build for pg19
+-------------------------------------------------------------------------------
+
+* [CI] Re-run the ARM build job for PG19
+* [make] fix release target
+
 20260905 : 3.2.1 - Missing ARM builds
 -------------------------------------------------------------------------------
 

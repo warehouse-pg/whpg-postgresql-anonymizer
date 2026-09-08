@@ -490,16 +490,15 @@ mod tests {
             );
         }
 
-        let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2, _relid3], anon.clone()).unwrap();
-        assert!(result.is_some());
-        if let Some(ref oids) = result {
-            assert_eq!(
-                oids.len(),
-                1,
-                "Expected 1 OIDs in group 2, got {}",
-                oids.len()
-            );
-        }
+        // 3 tables over 2 workers: both groups are filled and every table is
+        // dispatched. The exact split depends on the schedule, so we don't pin it.
+        let g1 = dispatch_tables_oid(2, 1, &[_relid1, _relid2, _relid3], anon.clone()).unwrap();
+        let g2 = dispatch_tables_oid(2, 2, &[_relid1, _relid2, _relid3], anon.clone()).unwrap();
+        let n1 = g1.map_or(0, |o| o.len());
+        let n2 = g2.map_or(0, |o| o.len());
+        assert!(n1 > 0, "group 1 should be filled, got {}", n1);
+        assert!(n2 > 0, "group 2 should be filled, got {}", n2);
+        assert_eq!(n1 + n2, 3, "all 3 tables should be dispatched, got {}", n1 + n2);
         fixture::clean_tables();
     }
 
@@ -545,6 +544,48 @@ mod tests {
         let result = dispatch_tables_oid(2, 2, &[_relid1, _relid2], anon.clone()).unwrap();
         assert_dispatch_result(result, 2, 1);
 
+        fixture::clean_tables();
+    }
+
+    #[pg_test]
+    fn test_dispatch_balances_big_tables_across_workers() {
+        // Two big and two small independent tables over 2 workers: the two big
+        // tables must land on DIFFERENT workers. The old contiguous split piled
+        // both of them onto worker 1.
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        pgrx::Spi::run(
+            "CREATE TABLE bal_big1(v text);   INSERT INTO bal_big1   SELECT 'x' FROM generate_series(1,1000);
+             CREATE TABLE bal_big2(v text);   INSERT INTO bal_big2   SELECT 'x' FROM generate_series(1,1000);
+             CREATE TABLE bal_small1(v text); INSERT INTO bal_small1 SELECT 'x' FROM generate_series(1,10);
+             CREATE TABLE bal_small2(v text); INSERT INTO bal_small2 SELECT 'x' FROM generate_series(1,10);
+             ANALYZE bal_big1, bal_big2, bal_small1, bal_small2;
+             SECURITY LABEL FOR anon ON COLUMN bal_big1.v   IS 'MASKED WITH VALUE ''m''';
+             SECURITY LABEL FOR anon ON COLUMN bal_big2.v   IS 'MASKED WITH VALUE ''m''';
+             SECURITY LABEL FOR anon ON COLUMN bal_small1.v IS 'MASKED WITH VALUE ''m''';
+             SECURITY LABEL FOR anon ON COLUMN bal_small2.v IS 'MASKED WITH VALUE ''m''';",
+        )
+        .unwrap();
+
+        let big1: pg_sys::Oid = pgrx::Spi::get_one("SELECT 'bal_big1'::regclass::oid")
+            .unwrap()
+            .unwrap();
+        let big2: pg_sys::Oid = pgrx::Spi::get_one("SELECT 'bal_big2'::regclass::oid")
+            .unwrap()
+            .unwrap();
+
+        let oids = get_masked_table_oids(anon.clone()).unwrap();
+        let group1 = dispatch_tables_oid(2, 1, &oids, anon.clone())
+            .unwrap()
+            .unwrap_or_default();
+
+        // Exactly one of the two big tables is in group 1 iff they are split.
+        assert_ne!(
+            group1.contains(&big1),
+            group1.contains(&big2),
+            "the two big tables should be balanced across different workers"
+        );
+
+        pgrx::Spi::run("DROP TABLE bal_big1, bal_big2, bal_small1, bal_small2;").unwrap();
         fixture::clean_tables();
     }
 
@@ -606,16 +647,15 @@ mod tests {
         let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_10_tables_with_fk_masked();
 
-        // I want to be sure that for 2 groups, tables are well distributed
-        // * group 1 i expect 8 tables and oid are valid
-        // * group 2 i expect 2 tables and oid are valid
+        // Two FK chains of 4 tables (equal weight) plus two standalone tables:
+        // LPT puts one chain on each worker, then one standalone on each.
         let oids = get_masked_table_oids(anon.clone()).unwrap();
 
         let result = dispatch_tables_oid(2, 1, &oids, anon.clone()).unwrap();
-        assert_dispatch_result(result, 1, 8);
+        assert_dispatch_result(result, 1, 5);
 
         let result = dispatch_tables_oid(2, 2, &oids, anon.clone()).unwrap();
-        assert_dispatch_result(result, 2, 2);
+        assert_dispatch_result(result, 2, 5);
 
         fixture::clean_tables();
     }
@@ -629,19 +669,18 @@ mod tests {
         let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_10_tables_with_fk_masked();
 
-        // For 3 groups, the expected repartition is;
-        // * grp 1: 5 tables
-        // * grp 2: 4 tables
-        // * grp 3: 1 table
+        // Two FK chains of 4 tables (equal weight) plus two standalone tables:
+        // LPT puts one chain on each of the first two workers and both
+        // standalone tables on the third.
         let oids = get_masked_table_oids(anon.clone()).unwrap();
         let result = dispatch_tables_oid(3, 1, &oids, anon.clone()).unwrap();
-        assert_dispatch_result(result, 1, 8);
+        assert_dispatch_result(result, 1, 4);
 
         let result = dispatch_tables_oid(3, 2, &oids, anon.clone()).unwrap();
-        assert_dispatch_result(result, 1, 1);
+        assert_dispatch_result(result, 2, 4);
 
         let result = dispatch_tables_oid(3, 3, &oids, anon.clone()).unwrap();
-        assert_dispatch_result(result, 3, 1);
+        assert_dispatch_result(result, 3, 2);
 
         fixture::clean_tables();
     }
@@ -721,23 +760,17 @@ mod tests {
         //then linked tables should not be in the same group.
         // i want to be sure that for 2 groups, tables are well distributed
 
-        // (2 rows)        //  group_id |         tables         | sum_rows
-        // ----------+------------------------+----------
-        //         1 | {237648,237679,237691} |      210
-        //         2 | {237655,237667}        |      110
-
-        // in group 1 i expect 3 tables and oid are valid
-        // in group 2 i expect 2 tables and oid are valid
-
+        // The FK columns are not masked, so the 5 tables stay ungrouped and
+        // LPT spreads them by weight across the two workers.
         let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_5_tables_with_fk_not_masked();
         let oids = get_masked_table_oids(anon.clone()).unwrap();
 
         let result = dispatch_tables_oid(2, 1, &oids, anon.clone()).unwrap();
-        assert_dispatch_result(result, 1, 3);
+        assert_dispatch_result(result, 1, 2);
 
         let result = dispatch_tables_oid(2, 2, &oids, anon.clone()).unwrap();
-        assert_dispatch_result(result, 2, 2);
+        assert_dispatch_result(result, 2, 3);
 
         fixture::clean_tables();
     }
@@ -751,24 +784,16 @@ mod tests {
         let _relid1 = fixture::create_5_tables_with_fk_not_masked();
         let oids = get_masked_table_oids(anon.clone()).unwrap();
 
-        // i want to be sure that for 3 groups, tables are well distributed
-        //  group_id |     tables      | sum_rows
-        // ----------+-----------------+----------
-        //         1 | {237648,237655} |      110
-        //         2 | {237667,237679} |      110
-        //         3 | {237691}        |      100
-
-        // in group 1 i expect 2 tables and oid are valid
-        // in group 2 i expect 2 tables and oid are valid
-        // in group 3 i expect 1 table and oid are valid
+        // The FK columns are not masked, so the 5 tables stay ungrouped: the two
+        // heaviest go to their own worker, the rest pile on the third.
         let result = dispatch_tables_oid(3, 1, &oids, anon.clone()).unwrap();
-        assert_dispatch_result(result, 1, 2);
+        assert_dispatch_result(result, 1, 1);
 
         let result = dispatch_tables_oid(3, 2, &oids, anon.clone()).unwrap();
-        assert_dispatch_result(result, 2, 2);
+        assert_dispatch_result(result, 2, 1);
 
         let result = dispatch_tables_oid(3, 3, &oids, anon.clone()).unwrap();
-        assert_dispatch_result(result, 3, 1);
+        assert_dispatch_result(result, 3, 3);
 
         fixture::clean_tables();
     }

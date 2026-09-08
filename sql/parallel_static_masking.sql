@@ -157,30 +157,37 @@ CREATE OR REPLACE FUNCTION anon.dispatch(
 AS
 $$
 DECLARE
-    i integer;
     gr_id integer := 0;
     oid_rec RECORD;
-    elt RECORD;
+    grp RECORD;
+    loads bigint[];   -- load per worker
+    w integer;
+    target integer;
 BEGIN
     IF worker_size <= 0 THEN
         RAISE EXCEPTION 'worker_size must be greater than 0';
     END IF;
-    CREATE TEMP TABLE IF NOT EXISTS temp_oids(oid oid, row_count integer) ON COMMIT DROP;
+
+    -- Weight per table = estimated rows + 1. The +1 gives every table a minimal
+    -- cost so equal or empty tables still spread across workers instead of all
+    -- landing on worker 1. reltuples is a real that can be -1 or exceed int.
+    CREATE TEMP TABLE IF NOT EXISTS temp_oids(oid oid, row_count bigint) ON COMMIT DROP;
     TRUNCATE temp_oids;
     INSERT INTO temp_oids SELECT unnest(oids);
     UPDATE temp_oids t
-    SET row_count = c.reltuples
+    SET row_count = GREATEST(c.reltuples, 0)::bigint + 1
     FROM pg_class c
     WHERE t.oid = c.oid;
 
+    -- Keep foreign-key-related tables in the same group: they run on one worker.
     CREATE TEMP TABLE IF NOT EXISTS temp_related_oids(gid integer, related_oid oid) ON COMMIT DROP;
     TRUNCATE temp_related_oids;
 
     FOR oid_rec IN SELECT oid FROM temp_oids ORDER BY row_count DESC LOOP
-        gr_id := gr_id + 1;
         IF EXISTS (SELECT 1 FROM temp_related_oids WHERE related_oid = oid_rec.oid) THEN
             CONTINUE;
         END IF;
+        gr_id := gr_id + 1;
 
         INSERT INTO temp_related_oids (gid, related_oid)
         SELECT gr_id, table_oid from anon.get_related_tables(oid_rec.oid,policy)
@@ -191,40 +198,38 @@ BEGIN
         );
     END LOOP;
 
+    -- Weight per group = sum of its tables' weights.
+    CREATE TEMP TABLE IF NOT EXISTS temp_group_weight(gid integer, weight bigint) ON COMMIT DROP;
+    TRUNCATE temp_group_weight;
+    INSERT INTO temp_group_weight
+    SELECT r.gid, COALESCE(sum(t.row_count), 0)
+    FROM temp_related_oids r
+    LEFT JOIN temp_oids t ON t.oid = r.related_oid
+    GROUP BY r.gid;
+
+    -- Greedy LPT: assign each group, heaviest first, to the least-loaded worker.
+    loads := array_fill(0::bigint, ARRAY[worker_size]);
+    CREATE TEMP TABLE IF NOT EXISTS temp_assign(gid integer, worker integer) ON COMMIT DROP;
+    TRUNCATE temp_assign;
+    FOR grp IN SELECT gid, weight FROM temp_group_weight ORDER BY weight DESC, gid LOOP
+        target := 1;
+        FOR w IN 2..worker_size LOOP
+            IF loads[w] < loads[target] THEN
+                target := w;
+            END IF;
+        END LOOP;
+        loads[target] := loads[target] + grp.weight;
+        INSERT INTO temp_assign(gid, worker) VALUES (grp.gid, target);
+    END LOOP;
+
+    -- One oid list per worker (group_id = worker, 1..worker_size).
     RETURN QUERY
-    WITH numbered AS (
-    SELECT
-        gid,
-        array_agg(related_oid ORDER BY related_oid) AS list_oid,
-        row_number() OVER (ORDER BY gid) AS rn,
-        count(*) OVER () AS total_groups
-    FROM temp_related_oids
-    GROUP BY gid
-    ), unflattened AS (
-    SELECT
-    (floor((rn - 1) * worker_size::numeric / total_groups) + 1)::integer AS worker_group,
-    array_agg(oid ORDER BY rn) AS oids
-    FROM (
-        SELECT
-            n.rn,
-            n.total_groups,
-            unnest(n.list_oid) AS oid
-        FROM numbered n
-    ) sub
-    GROUP BY worker_group
-    ORDER BY worker_group),
-    flattened AS (
-    SELECT
-        uf.worker_group AS group_id,
-        unnest(uf.oids) AS oid
-    FROM unflattened uf
-    )
-    SELECT
-    f.group_id,
-    array_agg(f.oid ORDER BY f.oid) AS oids
-    FROM flattened f
-    GROUP BY f.group_id
-    ORDER BY f.group_id;
+    SELECT a.worker,
+           array_agg(r.related_oid ORDER BY r.related_oid)
+    FROM temp_assign a
+    JOIN temp_related_oids r ON r.gid = a.gid
+    GROUP BY a.worker
+    ORDER BY a.worker;
 END;
 $$ LANGUAGE plpgsql;
 

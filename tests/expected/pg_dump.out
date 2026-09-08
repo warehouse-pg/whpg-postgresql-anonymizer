@@ -79,7 +79,6 @@ RESET ROLE;
 DROP EXTENSION anon;
 SET ROLE oscar_the_owner;
 \! psql -f tests/tmp/_pg_dump_A.sql contrib_regression >/dev/null
-psql:tests/tmp/_pg_dump_A.sql:25: WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 --
 -- C. Masked Data is Masked
 --

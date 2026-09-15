@@ -118,25 +118,22 @@ unsafe extern "C-unwind" fn has_restricted_function_walker(
                 pg_sys::QTW_EXAMINE_RTES as i32,
             )
         };
-    } else if unsafe { is_a(node, pg_sys::NodeTag::T_RangeTblEntry) } {
-        let rte = unsafe { PgBox::from_pg(node as *mut pg_sys::RangeTblEntry) };
-
-        if rte.relid != 0.into() {
-            return false;
-        }
-
-        if rte.subquery.is_null() {
-            return false;
-        }
-
+    } else if unsafe { is_a(node, pg_sys::NodeTag::T_Query) } {
+        // expression_tree_walker() does not descend into a sub-Query on its
+        // own, the walker has to ask. Without this, a RESTRICTED function
+        // called from a SubLink is never seen.
         return unsafe {
             pg_sys::query_tree_walker(
-                rte.subquery,
+                node as *mut pg_sys::Query,
                 Some(has_restricted_function_walker),
                 context_ptr,
                 pg_sys::QTW_EXAMINE_RTES as i32,
             )
         };
+    } else if unsafe { is_a(node, pg_sys::NodeTag::T_RangeTblEntry) } {
+        // The branch above already walks the range table. The arm stays
+        // because expression_tree_walker() does not know that node type.
+        return false;
     }
 
     unsafe {

@@ -64,4 +64,30 @@ ROLLBACK TO init;
 
 WITH test AS ( SELECT anon.pseudo_last_name(243535) ) SELECT * FROM test;
 
+ROLLBACK TO init;
+
+-- A SubLink is not walked by expression_tree_walker() on its own
+
+SELECT (SELECT anon.pseudo_last_name(243535));
+
+ROLLBACK TO init;
+
+SELECT WHERE EXISTS ( SELECT anon.pseudo_last_name(243535) );
+
+ROLLBACK TO init;
+
+SELECT WHERE '' IN ( SELECT anon.pseudo_last_name(243535) );
+
+ROLLBACK TO init;
+
+SELECT WHERE '' = ANY ( SELECT anon.pseudo_last_name(243535) );
+
+ROLLBACK TO init;
+
+SELECT ARRAY( SELECT anon.pseudo_last_name(243535) );
+
+ROLLBACK TO init;
+
+SELECT (SELECT (SELECT anon.pseudo_last_name(243535)));
+
 ROLLBACK;

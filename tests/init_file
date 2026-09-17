@@ -6,7 +6,7 @@ m/^(?:HINT|NOTICE):\s+.+\'DISTRIBUTED BY\' clause.*/
 m/^NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause */
 
 m/^NOTICE:  no privileges could be revoked/
-m/^WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced/
+m/WARNING:  referential integrity \(FOREIGN KEY\) constraints are not supported in Greenplum Database, will not be enforced/
 
 s/\w+:\d+ pid=\d+/host:port pid=processid/
 

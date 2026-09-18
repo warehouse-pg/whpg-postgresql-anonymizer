@@ -166,6 +166,26 @@ pub fn string(r: Range<i32>) -> Option<String> {
     Some(range_usize(r)?.fake::<String>())
 }
 
+/// Return a string of exactly `l` characters
+///
+/// Until version 3.2.2 this was a SQL wrapper calling string() with
+/// `int4range(l,l+1)`. The bounds are built the same way, including the int4
+/// overflow that l = INT_MAX used to raise.
+pub fn string_of_length(l: i32) -> Option<String> {
+    if l == i32::MAX {
+        pgrx::ereport!(
+            ERROR,
+            pgrx::PgSqlErrorCode::ERRCODE_NUMERIC_VALUE_OUT_OF_RANGE,
+            "integer out of range"
+        );
+    }
+    let r = core::ops::Range::<usize> {
+        start: l as usize,
+        end: (l + 1) as usize,
+    };
+    Some(r.fake::<String>())
+}
+
 //----------------------------------------------------------------------------
 // GPS Coordinates using the Point type
 //----------------------------------------------------------------------------

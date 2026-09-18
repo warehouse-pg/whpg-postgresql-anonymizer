@@ -69,23 +69,6 @@ $$
 -- The random functions below are written in Rust (see `src/random.rs`)
 
 -- Undocumented and kept for backward compatibility with v1
--- returns an empty string when l=0
-CREATE OR REPLACE FUNCTION anon.random_string(
-  l integer
-)
-RETURNS text
-AS $$
-  SELECT anon.random_string(pg_catalog.int4range(l,l+1));
-$$
-  LANGUAGE SQL
-  VOLATILE
-  RETURNS NULL ON NULL INPUT
-  PARALLEL RESTRICTED -- because random
-  SECURITY INVOKER
-  SET search_path=''
-;
-
--- Undocumented and kept for backward compatibility with v1
 CREATE OR REPLACE FUNCTION anon.random_phone(
   prefix TEXT
 )

@@ -314,6 +314,12 @@ mod anon {
         random::string(r)
     }
 
+    // Return a string of exactly `l` characters, or an empty string when l = 0
+    #[pg_extern(name = "random_string", parallel_restricted, cost = 100)]
+    pub fn random_string_of_length(l: i32) -> Option<String> {
+        random::string_of_length(l)
+    }
+
     // GPS coordinates
 
     #[pg_extern()]
@@ -839,6 +845,12 @@ mod tests {
     fn test_random_string() {
         let range = Range::<i32>::new(5, 10);
         assert!(random_string(range).is_some());
+    }
+
+    #[pg_test]
+    fn test_random_string_of_length() {
+        assert_eq!(random_string_of_length(0), Some("".to_string()));
+        assert_eq!(random_string_of_length(10).unwrap().len(), 10);
     }
 
     #[pg_test]

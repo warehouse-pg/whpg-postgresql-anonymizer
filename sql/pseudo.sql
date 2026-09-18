@@ -263,37 +263,8 @@ SECURITY LABEL FOR anon ON FUNCTION anon.pseudo_siret(ANYELEMENT,TEXT)
 --- Shifting
 -------------------------------------------------------------------------------
 
-CREATE OR REPLACE FUNCTION anon.pseudo_shift(i BIGINT)
-RETURNS BIGINT AS $$
-  -- Convert input to numeric to avoid "out of range" errors
-  SELECT (i::NUMERIC+pg_catalog.current_setting('anon.shift')::INT) % 9223372036854775807;
-$$
-  LANGUAGE SQL
-  VOLATILE
-  RETURNS NULL ON NULL INPUT
-  PARALLEL SAFE
-  SECURITY DEFINER -- in order to get the secret shift value
-  SET search_path=''
-;
-
-SECURITY LABEL FOR anon ON FUNCTION anon.pseudo_shift(BIGINT)
-  IS 'RESTRICTED';
-
-
-CREATE OR REPLACE FUNCTION anon.pseudo_xor(i BIGINT)
-RETURNS BIGINT AS $$
-  SELECT i # pg_catalog.current_setting('anon.shift')::INT ;
-$$
-  LANGUAGE SQL
-  VOLATILE
-  RETURNS NULL ON NULL INPUT
-  PARALLEL SAFE
-  SECURITY DEFINER -- in order to get the secret shift value
-  SET search_path=''
-;
-
-SECURITY LABEL FOR anon ON FUNCTION anon.pseudo_xor(BIGINT)
-  IS 'RESTRICTED';
+-- anon.pseudo_shift() and anon.pseudo_xor() are written in Rust
+-- (see `src/pseudo.rs`)
 
 CREATE OR REPLACE FUNCTION anon.set_shift(val INT DEFAULT NULL)
 RETURNS BOOL AS $$

@@ -17,6 +17,7 @@ mod log;
 mod macros;
 mod masking;
 mod noise;
+mod pseudo;
 mod random;
 pub mod re;
 mod replica_masking;
@@ -335,6 +336,35 @@ mod anon {
     pub fn random_point_in_box(rect: pgrx::pg_sys::BOX) -> pgrx::pg_sys::Point {
         random::random_point_in_box(rect)
     }
+
+    //------------------------------------------------------------------------
+    // Pseudonymization of primary keys
+    //------------------------------------------------------------------------
+    use crate::pseudo;
+
+    // Their SQL ancestors were SECURITY DEFINER only to reach `anon.shift`
+    // through current_setting(), which refuses a SUPERUSER_ONLY parameter.
+    // Reading the GUC variable directly needs no privilege of its own, so the
+    // clause is gone and these functions now run as their caller.
+
+    #[pg_extern(parallel_safe, cost = 100)]
+    pub fn pseudo_shift(i: i64) -> i64 {
+        pseudo::shift(i)
+    }
+
+    #[pg_extern(parallel_safe, cost = 100)]
+    pub fn pseudo_xor(i: i64) -> i64 {
+        pseudo::xor(i)
+    }
+
+    extension_sql!(
+        r#"
+    SECURITY LABEL FOR anon ON FUNCTION anon.pseudo_shift(BIGINT) IS 'RESTRICTED';
+    SECURITY LABEL FOR anon ON FUNCTION anon.pseudo_xor(BIGINT) IS 'RESTRICTED';
+    "#,
+        name = "restrict_pseudo_functions",
+        requires = [pseudo_shift, pseudo_xor]
+    );
 
     //------------------------------------------------------------------------
     // Masking engine

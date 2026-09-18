@@ -39,13 +39,10 @@ pub static ANON_MAX_BG_WORKERS: GucSetting<i32> = GucSetting::<i32>::new(4);
 
 pub static ANON_NOSUPERUSER: GucSetting<bool> = GucSetting::<bool>::new(true);
 
-// The GUC vars below are not used in the Rust code
-// but they are used in the plpgsql code
-
 static ANON_ALGORITHM: GucSetting<Option<CString>> =
     GucSetting::<Option<CString>>::new(Some(c"sha256"));
 
-static ANON_SHIFT: GucSetting<i32> = GucSetting::<i32>::new(0);
+pub static ANON_SHIFT: GucSetting<i32> = GucSetting::<i32>::new(0);
 
 // Register the GUC parameters for the extension
 //

@@ -69,21 +69,6 @@ $$
 -- The random functions below are written in Rust (see `src/random.rs`)
 
 -- Undocumented and kept for backward compatibility with v1
-CREATE OR REPLACE FUNCTION anon.random_phone(
-  prefix TEXT
-)
-RETURNS TEXT AS $$
-  SELECT  anon.random_number_with_format(prefix||'#########');
-$$
-  LANGUAGE SQL
-  VOLATILE
-  RETURNS NULL ON NULL INPUT
-  PARALLEL RESTRICTED -- because random
-  SECURITY INVOKER
-  SET search_path=''
-;
-
--- Undocumented and kept for backward compatibility with v1
 CREATE OR REPLACE FUNCTION anon.plop(
   prefix TEXT
 )

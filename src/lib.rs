@@ -302,6 +302,12 @@ mod anon {
         random::number_with_format(format)
     }
 
+    // Return `prefix` followed by 9 random digits
+    #[pg_extern(name = "random_phone", parallel_restricted, cost = 100)]
+    pub fn random_phone_with_prefix(prefix: String) -> String {
+        random::number_with_format(format!("{prefix}#########"))
+    }
+
     #[pg_extern(parallel_restricted)]
     pub fn random_zip() -> String {
         random::number_with_format("#####".to_string())
@@ -834,6 +840,14 @@ mod tests {
     fn test_random_phone_with_format() {
         let format = "###-###-####".to_string();
         assert!(random_phone_with_format(format).into_datum().is_some());
+    }
+
+    #[pg_test]
+    fn test_random_phone_with_prefix() {
+        let phone = random_phone_with_prefix("0033".to_string());
+        assert_eq!(phone.len(), 13);
+        assert!(phone.starts_with("0033"));
+        assert!(phone.chars().all(|c| c.is_ascii_digit()));
     }
 
     #[pg_test]

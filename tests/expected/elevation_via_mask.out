@@ -34,7 +34,7 @@ $$ LANGUAGE plpgsql;
 CREATE TABLE employee (
 ssn TEXT
 );
-SELECT pg_has_role('postgres','MEMBER') IS FALSE;
+SELECT pg_has_role(session_user,'MEMBER') IS FALSE;
  ?column? 
 ----------
  t
@@ -50,7 +50,7 @@ SECURITY LABEL FOR anon ON COLUMN employee.ssn
 IS 'MASKED WITH VALUE public.elevate()::text';
 ERROR:  'MASKED WITH VALUE public.elevate()::text' is not a valid masking value
 ROLLBACK TO elevate_2;
-SELECT pg_has_role('postgres','MEMBER') IS FALSE;
+SELECT pg_has_role(session_user,'MEMBER') IS FALSE;
  ?column? 
 ----------
  t

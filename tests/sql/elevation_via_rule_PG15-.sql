@@ -38,7 +38,7 @@ CREATE TABLE employee (
 ssn TEXT
 );
 
-SELECT pg_has_role('postgres','MEMBER') IS FALSE;
+SELECT pg_has_role(session_user,'MEMBER') IS FALSE;
 
 SECURITY LABEL FOR anon ON COLUMN employee.ssn
 IS 'MASKED WITH VALUE NULL';
@@ -60,6 +60,6 @@ SELECT * FROM mask.employee;
 
 SET ROLE test;
 
-SELECT pg_has_role('postgres','MEMBER') IS FALSE;
+SELECT pg_has_role(session_user,'MEMBER') IS FALSE;
 
 ROLLBACK;

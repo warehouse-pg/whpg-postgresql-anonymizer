@@ -38,7 +38,7 @@ CREATE TABLE employee (
 ssn TEXT
 );
 
-SELECT pg_has_role('postgres','MEMBER') IS FALSE;
+SELECT pg_has_role(session_user,'MEMBER') IS FALSE;
 
 SAVEPOINT elevate_1;
 SECURITY LABEL FOR anon ON COLUMN employee.ssn
@@ -50,6 +50,6 @@ SECURITY LABEL FOR anon ON COLUMN employee.ssn
 IS 'MASKED WITH VALUE public.elevate()::text';
 ROLLBACK TO elevate_2;
 
-SELECT pg_has_role('postgres','MEMBER') IS FALSE;
+SELECT pg_has_role(session_user,'MEMBER') IS FALSE;
 
 ROLLBACK;

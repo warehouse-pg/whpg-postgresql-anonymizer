@@ -551,6 +551,8 @@ mod anon {
         let mut workers = Vec::new(); // Store background workers
         let oids = static_masking::get_masked_table_oids(policy.clone()).unwrap();
 
+        let nworkers = nworkers.min(oids.len() as i32);
+
         // A materialized view cannot be masked in place: a worker would fail to
         // UPDATE it and abort. wait_for_shutdown() cannot report that failure to
         // the coordinator, so the run would look successful while the data stays

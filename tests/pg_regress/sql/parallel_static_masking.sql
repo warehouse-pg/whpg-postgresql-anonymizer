@@ -166,6 +166,11 @@ SELECT anon.anonymize_database_parallel(1,'devtests');
 SELECT bool_and(id=0) FROM stock;
 SELECT bool_and(amount=9999) FROM stock;
 
+-- Fix the InvalidPosition error when the number of tables (1) is lower than the
+-- number of groups requested (4)
+SELECT pg_catalog.current_setting('max_worker_processes'),
+       anon.anonymize_database_parallel(4,'devtests');
+
 RESET ROLE;
 
 -- Clean up

@@ -64,10 +64,10 @@ Install on RedHat / Rocky Linux / Alma Linux
 _Step 0:_ Add the [DaLibo Labs RPM repository] to your system.
 
 ```console
-sudo dnf install https://yum.dalibo.org/labs/dalibo-labs-4-1.noarch.rpm
+curl -fsSL https://repo.dalibo.com/install.sh | sh
 ```
 
-[Dalibo Labs RPM repository]: https://yum.dalibo.org/labs/
+[Dalibo Labs RPM repository]: https://repo.dalibo.com
 
 Alternatively you can download the `latest` version from the
 [Gitlab Package Registry].
@@ -121,13 +121,10 @@ Install on Debian / Ubuntu
 _Step 0:_ Add the [DaLibo Labs DEB Repo] to your system.
 
 ```console
-apt install curl lsb-release
-echo deb http://apt.dalibo.org/labs $(lsb_release -cs)-dalibo main > /etc/apt/sources.list.d/dalibo-labs.list
-curl -fsSL -o /etc/apt/trusted.gpg.d/dalibo-labs.gpg https://apt.dalibo.org/labs/debian-dalibo.gpg
-apt update
+curl -fsSL https://repo.dalibo.com/install.sh | sh
 ```
 
-[Dalibo Labs DEB Repo]: https://apt.dalibo.org/labs/
+[Dalibo Labs DEB Repo]: https://repo.dalibo.com
 
 Alternatively you can download the `latest` version from the
 [Gitlab Package Registry].

@@ -3,6 +3,11 @@ CHANGELOG
 
 <!-- git log --oneline $(git describe --tags --abbrev=0 @^)..@ -->
 
+20260925 : 3.2.3 - Security Update
+-------------------------------------------------------------------------------
+
+* [dynamic] CVE-2026-97469: Look for RESTRICTED functions inside sub-queries
+
 
 20260905 : 3.2.2 - Missing ARM build for pg19
 -------------------------------------------------------------------------------

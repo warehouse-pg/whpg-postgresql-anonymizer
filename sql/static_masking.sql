@@ -25,4 +25,27 @@ $$
 
 SECURITY LABEL FOR anon ON FUNCTION anon.anonymize_database IS 'UNTRUSTED';
 
+-- Same as anonymize_database(), but restricted to the tables of one schema
+CREATE OR REPLACE FUNCTION anon.anonymize_schema(schemaname TEXT, policy TEXT DEFAULT 'anon')
+RETURNS BOOLEAN AS
+$$
+  SELECT pg_catalog.bool_or(anon.anonymize_table(t.regclass,policy))
+  FROM (
+      SELECT DISTINCT s.objoid as regclass
+      FROM pg_catalog.pg_seclabel s
+      JOIN pg_catalog.pg_class c ON c.oid = s.objoid
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      WHERE s.provider = quote_ident(policy)
+      AND s.classoid='pg_class'::REGCLASS::OID
+      AND n.nspname = schemaname
+  ) as t;
+$$
+  LANGUAGE SQL
+  VOLATILE
+  PARALLEL UNSAFE -- because of UPDATE
+  SECURITY INVOKER
+;
+
+SECURITY LABEL FOR anon ON FUNCTION anon.anonymize_schema IS 'UNTRUSTED';
+
 RESET search_path;

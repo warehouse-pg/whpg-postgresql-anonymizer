@@ -539,8 +539,37 @@ mod anon {
         jobs: i32,
         policy: default!(String, "'anon'"),
     ) -> Option<bool> {
+        let oids = static_masking::get_masked_table_oids(policy.clone()).unwrap();
+        anonymize_tables_parallel(jobs, policy, oids)
+    }
+
+    #[pg_extern]
+    pub fn anonymize_schema_parallel(
+        schemaname: String,
+        jobs: i32,
+        policy: default!(String, "'anon'"),
+    ) -> Option<bool> {
+        let oids =
+            static_masking::get_masked_table_oids_in_schema(schemaname, policy.clone()).unwrap();
+        anonymize_tables_parallel(jobs, policy, oids)
+    }
+
+    /// Dispatch the given masked table OIDs to background workers and wait for
+    /// them.
+    fn anonymize_tables_parallel(
+        jobs: i32,
+        policy: String,
+        oids: Vec<pg_sys::Oid>,
+    ) -> Option<bool> {
         if crate::guc::ANON_NOSUPERUSER.get() && unsafe { pg_sys::superuser() } {
             crate::error::should_not_be_superuser().ereport();
+        }
+
+        // Nothing to mask (unknown or empty schema, or no masking rule): return
+        // NULL like the non-parallel functions, so a typo does not look like a
+        // successful run.
+        if oids.is_empty() {
+            return None;
         }
 
         let nworkers = jobs.clamp(1, MAX_BG_WORKERS);
@@ -549,7 +578,6 @@ mod anon {
         let current_user = unsafe { pg_sys::GetUserId() };
 
         let mut workers = Vec::new(); // Store background workers
-        let oids = static_masking::get_masked_table_oids(policy.clone()).unwrap();
 
         let nworkers = nworkers.min(oids.len() as i32);
 
@@ -574,7 +602,7 @@ mod anon {
         .flatten();
         if let Some(names) = unmaskable {
             error!(
-                "anon.anonymize_database_parallel(): {names} cannot be masked \
+                "Anon: {names} cannot be masked \
                  (a materialized view cannot be masked in place)"
             );
         }
@@ -590,6 +618,14 @@ mod anon {
                 tables
             );
             if let Some(tables) = tables {
+                // Mask only the requested tables. dispatch()'s foreign-key
+                // grouping can pull in related tables from other schemas; those
+                // stay out of scope (anonymize_schema_parallel is schema-bounded).
+                let tables: Vec<pg_sys::Oid> =
+                    tables.into_iter().filter(|t| oids.contains(t)).collect();
+                if tables.is_empty() {
+                    continue;
+                }
                 let worker_data = ParallelMaskingWorkerData {
                     database: current_db,
                     user: current_user,

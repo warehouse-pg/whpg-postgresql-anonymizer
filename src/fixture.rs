@@ -872,3 +872,26 @@ pub fn clean_tables() {
     )
     .unwrap();
 }
+
+/// Create one masked table per schema and return their (schema, oid) pairs
+#[allow(dead_code)]
+pub fn create_masked_tables_in_two_schemas() -> ((String, pg_sys::Oid), (String, pg_sys::Oid)) {
+    Spi::run(
+        "
+        CREATE SCHEMA sch_a;
+        CREATE SCHEMA sch_b;
+        CREATE TABLE sch_a.ta AS SELECT 'secret'::TEXT AS val;
+        CREATE TABLE sch_b.tb AS SELECT 'secret'::TEXT AS val;
+        SECURITY LABEL FOR anon ON COLUMN sch_a.ta.val IS 'MASKED WITH VALUE NULL';
+        SECURITY LABEL FOR anon ON COLUMN sch_b.tb.val IS 'MASKED WITH VALUE NULL';
+    ",
+    )
+    .unwrap();
+    let ta = Spi::get_one::<pg_sys::Oid>("SELECT 'sch_a.ta'::REGCLASS::OID")
+        .unwrap()
+        .unwrap();
+    let tb = Spi::get_one::<pg_sys::Oid>("SELECT 'sch_b.tb'::REGCLASS::OID")
+        .unwrap()
+        .unwrap();
+    (("sch_a".to_string(), ta), ("sch_b".to_string(), tb))
+}

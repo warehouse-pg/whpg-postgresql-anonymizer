@@ -351,17 +351,35 @@ pub fn dispatch_tables_oid(
 
 /// Helper to get all OIDs from pg_masking_rules
 pub fn get_masked_table_oids(policy: String) -> Result<Vec<pg_sys::Oid>, spi::Error> {
+    masked_table_oids(policy, None)
+}
+
+/// Same as get_masked_table_oids, restricted to the tables of one schema
+pub fn get_masked_table_oids_in_schema(
+    schemaname: String,
+    policy: String,
+) -> Result<Vec<pg_sys::Oid>, spi::Error> {
+    masked_table_oids(policy, Some(schemaname))
+}
+
+/// A NULL schema means every schema
+fn masked_table_oids(
+    policy: String,
+    schema: Option<String>,
+) -> Result<Vec<pg_sys::Oid>, spi::Error> {
     let query = "
         SELECT DISTINCT s.objoid
         FROM pg_catalog.pg_seclabel s
         JOIN pg_catalog.pg_class c ON c.oid = s.objoid
+        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
         WHERE s.classoid = 'pg_class'::regclass
         AND s.provider = $1
         AND c.relkind IN ('r', 'p', 'm')
+        AND ($2 IS NULL OR n.nspname = $2)
     ";
     Spi::connect(|client| {
         let mut oids = Vec::new();
-        for row in client.select(query, None, &[policy.into()])? {
+        for row in client.select(query, None, &[policy.into(), schema.into()])? {
             let oid_opt = row.get::<pg_sys::Oid>(1)?;
             if let Some(oid) = oid_opt {
                 oids.push(oid);
@@ -1006,5 +1024,62 @@ mod tests {
         assert_dispatch_result(result, 4, 1);
 
         fixture::clean_tables();
+    }
+
+    #[pg_test]
+    fn test_get_masked_table_oids_in_schema() {
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let ((sch_a, ta), (sch_b, tb)) = fixture::create_masked_tables_in_two_schemas();
+
+        // The whole database enumeration sees both tables
+        let all = get_masked_table_oids(anon.clone()).unwrap();
+        assert!(all.contains(&ta) && all.contains(&tb));
+
+        // Each schema enumeration sees only its own table
+        assert_eq!(
+            get_masked_table_oids_in_schema(sch_a, anon.clone()).unwrap(),
+            vec![ta]
+        );
+        assert_eq!(
+            get_masked_table_oids_in_schema(sch_b, anon.clone()).unwrap(),
+            vec![tb]
+        );
+
+        // An unknown schema yields nothing
+        assert!(
+            get_masked_table_oids_in_schema("does_not_exist".to_string(), anon)
+                .unwrap()
+                .is_empty()
+        );
+    }
+
+    #[pg_test]
+    fn test_anonymize_schema() {
+        // The test runs as a superuser, lift the default nosuperuser restriction
+        Spi::run("SET anon.nosuperuser TO off").unwrap();
+        fixture::create_masked_tables_in_two_schemas();
+
+        // Only the target schema is anonymized, the other one is left untouched
+        assert_eq!(
+            Some(true),
+            Spi::get_one::<bool>("SELECT anon.anonymize_schema('sch_a')").unwrap()
+        );
+        assert_eq!(
+            Some(true),
+            Spi::get_one::<bool>("SELECT val IS NULL FROM sch_a.ta").unwrap()
+        );
+        assert_eq!(
+            Some(true),
+            Spi::get_one::<bool>("SELECT val = 'secret' FROM sch_b.tb").unwrap()
+        );
+    }
+
+    #[pg_test]
+    fn test_anonymize_schema_unknown_returns_null() {
+        // A schema with no masked table returns NULL (bool_or over an empty set)
+        assert_eq!(
+            None,
+            Spi::get_one::<bool>("SELECT anon.anonymize_schema('does_not_exist')").unwrap()
+        );
     }
 }

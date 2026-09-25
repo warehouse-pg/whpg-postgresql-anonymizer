@@ -87,13 +87,17 @@ SELECT * FROM customer;
 
 
 
-You can also use `anonymize_table()` and `anonymize_column()` to remove data from
-a subset of the database :
+You can also use `anonymize_schema()`, `anonymize_table()` and
+`anonymize_column()` to remove data from a subset of the database :
 
 ```sql
+SELECT anon.anonymize_schema('public');
 SELECT anon.anonymize_table('customer');
 SELECT anon.anonymize_column('customer','zipcode');
 ```
+
+`anonymize_schema()` masks only the tables of the given schema. Like the other
+functions, it accepts a masking policy as its last argument (default `'anon'`).
 
 **WARNING** : **Static masking is a slow process**. The principle of
 static masking is to update all lines of all tables containing at
@@ -162,6 +166,10 @@ The parameter specifies the number of parallel workers to use. The function will
 2. Group tables to avoid constraint violations
 3. Distribute the work across multiple background workers
 4. Process tables in parallel where possible
+
+To restrict the parallel run to a single schema, use
+`anon.anonymize_schema_parallel('public', 4)`; it masks only the masked tables
+of that schema.
 
 The maximum number of background workers can be configured using the GUC parameter
 `anon.max_bg_workers`:

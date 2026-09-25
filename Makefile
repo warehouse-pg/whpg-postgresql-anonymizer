@@ -43,64 +43,6 @@ PGHOST?=localhost
 PGPORT?=288$(subst pg,,$(PGVER))
 PSQL_OPT?=--host $(PGHOST) --port $(PGPORT)
 PGDATABASE?=contrib_regression
-
-##
-## PGXS tests
-##
-
-# DO NOT USE THIS !
-# If you want to add new tests, push them directly into
-# the `tests/pg_regress` folder and launch them with `make regress`
-
-# /!\ The test files should not have the same name that source files located
-# in the `src` folder
-
-# !!! Migration in Progress !!!
-#
-# 1. mvtst() { git mv tests/sql/$1.sql tests/pg_regress/sql/; git mv tests/expected/$1.out tests/pg_regress/expected/; }
-# 2. mvtst foo
-#
-REGRESS_TESTS = 000-setup
-
-# Migration Failed
-# The tests below need to be adapted to work with `make regress`
-REGRESS_TESTS+= faking
-REGRESS_TESTS+= foreign_keys
-REGRESS_TESTS+= initialize
-REGRESS_TESTS+= hashing
-REGRESS_TESTS+= image_blur
-REGRESS_TESTS+= permissions_masked_role
-REGRESS_TESTS+= permissions_owner
-REGRESS_TESTS+= pg_dump
-REGRESS_TESTS+= privacy_by_default
-REGRESS_TESTS+= pseudonymization
-REGRESS_TESTS+= rename_objects
-REGRESS_TESTS+= sampling
-REGRESS_TESTS+= test_replica_masking
-REGRESS_TESTS+= test_static_masking
-REGRESS_TESTS+= ldp
-REGRESS_TESTS+= random_functions
-REGRESS_TESTS+= restricted
-REGRESS_TESTS+= ternary
-REGRESS_TESTS+= trusted_schemas
-
-# We try our best to write tests that produce the same output on all the 5
-# current Postgres major versions. But sometimes it's really hard to do and
-# we generally prefer simplicity over complex output manipulation tricks.
-#
-# In these few special cases, we use conditional tests with the following
-# naming rules:
-# * the _PG15+ suffix means PostgreSQL 15 and all the major versions after
-# * the _PG13- suffix means PostgreSQL 13 and all the major versions below
-
-REGRESS_TESTS_PG14 = elevation_via_security_definer_function_PG14-
-
-REGRESS_TESTS+=${REGRESS_TESTS_PG${PG_MAJOR_VERSION}}
-
-# This can be overridden by an env variable
-REGRESS?=$(REGRESS_TESTS)
-
-
 EXTRA_CLEAN?=target
 
 
@@ -127,6 +69,7 @@ install:
 
 ##
 ## Regression tests
+## These are the functional tests, the unit tests are run with Cargo
 ##
 regress: extension install
 	$(PGRX) regress $(PGVER) \
@@ -135,40 +78,13 @@ regress: extension install
 	   --postgresql-conf session_preload_libraries='anon' \
 	   --postgresql-conf anon.masking_policies=devtests,analytics,impexp \
 	   --postgresql-conf client_min_messages=error \
+	   --postgresql-conf wal_level=logical \
 	   --psql-verbosity default \
 	   --resetdb \
 	   $(REGRESS_TEST)
 
 regress_diff:
 	diff tests/pg_regress/results tests/pg_regress/expected
-
-##
-## INSTALLCHECK
-##
-## These are the functional tests, the unit tests are run with Cargo
-##
-
-# With PGXS: the postgres instance is created on-the-fly to run the test.
-# With PGRX: the postgres instance is created previously by `cargo run`. This
-# means we have some extra tasks to prepare the instance
-
-installcheck: stop start
-	dropdb $(PSQL_OPT) --if-exists $(PGDATABASE)
-	dropdb $(PSQL_OPT) --if-exists $(PGDATABASE)_source
-	createdb $(PSQL_OPT) $(PGDATABASE)
-	dropuser oscar_the_owner || echo 'ignored'
-	createuser $(PSQL_OPT) postgres --superuser || echo 'ignored'
-	psql $(PSQL_OPT) $(PGDATABASE) -c "ALTER DATABASE $(PGDATABASE) SET session_preload_libraries = 'anon';"
-	psql $(PSQL_OPT) $(PGDATABASE) -c "ALTER DATABASE $(PGDATABASE) SET anon.masking_policies = 'devtests, analytics, impexp';"
-	psql $(PSQL_OPT) $(PGDATABASE) -c "ALTER DATABASE $(PGDATABASE) SET client_min_messages = notice;"
-	$(PG_REGRESS) \
-		$(PSQL_OPT) \
-		--use-existing \
-		--inputdir=./tests/ \
-		--dbname=$(PGDATABASE) \
-		$(REGRESS_OPTS) \
-		$(REGRESS)
-
 
 ##
 ## PGRX commands

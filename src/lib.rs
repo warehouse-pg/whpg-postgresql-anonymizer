@@ -854,7 +854,7 @@ mod tests {
     #[pg_test]
     fn test_image_blur() {
         let mut file = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        file.push("tests/sql/barcode1.jpg");
+        file.push("tests/data/barcode1.jpg");
         let data = std::fs::read(file).unwrap();
         image_blur(data.clone(), 99.9);
     }

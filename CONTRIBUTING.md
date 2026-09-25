@@ -13,7 +13,7 @@ If you want to help, here's a few ideas :
 1- **Testing** : You can install the `latest` branch of the project and realize
 extensive tests based on your use case. This is very useful to improve the
 stability of the code. Eventually if you can publish you test cases, please
-add them in the `/tests/sql` directory or in `demo`. I have recently
+add them in the `/tests/pg_regress/sql` directory or in `demo`. I have recently
 implemented "anonymous dumps" and I need feedback !
 
 2- **Documentation** : You can write documentation and examples to help new
@@ -213,19 +213,17 @@ make test
 To launch the functional tests:
 
 ```bash
-make
-make install
-make installcheck
+make regress
 ```
 
 The entire test suite take a few minutes to run. When developing a feature,
 usually you only want to check one test in particular. You can limit the scope
-of the test run with the `REGRESS` variable.
+of the test run with the `REGRESS_TEST` variable.
 
 For instance, if you want to run only the `noise.sql` test:
 
 ```bash
-make installcheck REGRESS=noise
+make regress REGRESS_TEST=noise
 ```
 
 By default the tests are launched against one PostgreSQL major version (as
@@ -236,6 +234,7 @@ export the `PGVER` variable:
 export PGVER=pg15
 make run
 make test
+make regress
 # etc.
 ```
 

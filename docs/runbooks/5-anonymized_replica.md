@@ -141,8 +141,9 @@ FROM pg_create_logical_replication_slot('boutique_slot','pgoutput');
     restriction does not apply and the slot can be created by
     `CREATE SUBSCRIPTION` itself.
 
-
+<!-- rumdl-disable MD053 -->
 [CREATE SUBSCRIPTION]: https://www.postgresql.org/docs/current/sql-createsubscription.html#SQL-CREATESUBSCRIPTION-NOTES
+<!-- runmdl-enable MD053 -->
 
 ## Replica side: create the database
 

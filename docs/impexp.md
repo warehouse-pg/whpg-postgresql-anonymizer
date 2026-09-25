@@ -180,13 +180,16 @@ For a database the json follows this schema:
     * `mask`: an optional key, it contains the masking rule
     * `functions`: an optional key, it contains a hasmap where:
         * each key is a valid function name, function with duplicate names should
-    include the parameter list;
+      include the parameter list;
+
         * each object is a set (a collection that doesn't allow duplicates):
             * `parameters`: an array with all the parameter types in order of
               apparition;
+
             * `mask`: the masking rule;
     * `tables`|`views`|`foreign tables`: optional keys key, each can contain
     a hasmap where:
+
         * each key is a valid relation name of the specified kind;
         * each object contains:
             * `mask`: an optional key, it contains the masking rule;
@@ -255,4 +258,3 @@ SELECT *
  impexp   | table   | test.t1      |  MASKED WHEN c > 10
 (1 row)
 ```
-

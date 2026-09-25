@@ -93,12 +93,16 @@ _Step 1:_ Deploy
 sudo dnf install postgresql16-anonymizer
 ```
 
+<!-- rumdl-disable MD051 -->
+
 This also pulls in the matching `postgresql16-server` package. Fedora packages
 the extension for PostgreSQL 16 only, under versioned package names; this is
 independent of the default PostgreSQL version of your Fedora release (Fedora 44
 ships PostgreSQL 18). For another major version, use
 [our own RPM packages](#install-on-redhat-rocky-linux-alma-linux) or install
 [from source](#install-from-source).
+
+<!-- rumdl-enable MD051 -->
 
 !!! note
 
@@ -536,4 +540,3 @@ sudo yum remove postgresql_anonymizer_17
 ```
 
 Replace 17 by the version of your postgresql instance.
-

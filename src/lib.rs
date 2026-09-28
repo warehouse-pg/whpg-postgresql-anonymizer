@@ -20,16 +20,22 @@ mod noise;
 mod pseudo;
 mod random;
 pub mod re;
-mod replica_masking;
 mod rule;
 mod seeded;
-mod static_masking;
 mod utils;
 mod walker;
 
 // Load the SQL functions AFTER the rust functions
 // GCOVR_EXCL_START
 extension_sql_file!("../sql/anon.sql", name = "anon", finalize);
+
+extension_sql!(
+    r#"
+    CREATE SCHEMA IF NOT EXISTS anon;
+    "#,
+    name = "schema",
+    bootstrap
+);
 
 extension_sql_file!(
     "../sql/fake_data_tables.sql",
@@ -79,7 +85,6 @@ mod anon {
     use crate::dummy;
     use crate::impexp;
     use crate::noise;
-    use crate::static_masking::ParallelMaskingWorkerData;
     use fake::Fake;
     use fake::locales::*;
 
@@ -379,133 +384,6 @@ mod anon {
     );
 
     //------------------------------------------------------------------------
-    // Masking engine
-    //------------------------------------------------------------------------
-    use crate::masking;
-
-    #[pg_extern]
-    pub fn masking_value_for_column(r: pg_sys::Oid, c: i32, p: String) -> Option<String> {
-        let (val, _) = masking::masking_value_for_column(r, c, p)?;
-        Some(val)
-    }
-
-    //
-    // The masking engine functions are used by the V1 dynamic masking engine
-    // They are exposed for backward compat' and may be made private in
-    // further versions
-    // Anyway they should not be used as masking filters !
-    //
-    extension_sql!(
-        r#"
-    SECURITY LABEL FOR anon ON FUNCTION anon.masking_value_for_column IS 'UNTRUSTED';
-    "#,
-        name = "unstrust_masking_engine_functions",
-        requires = ["anon"]
-    );
-
-    //------------------------------------------------------------------------
-    // Replica Masking
-    //------------------------------------------------------------------------
-    use crate::replica_masking;
-
-    #[pg_extern]
-    pub fn drop_replica_trigger_for_table(r: pg_sys::Oid) -> Option<bool> {
-        replica_masking::drop_replica_trigger_for_table(r)
-    }
-
-    #[pg_extern]
-    pub fn refresh_replica_trigger_for_table(r: pg_sys::Oid, p: String) -> Option<bool> {
-        replica_masking::refresh_replica_trigger_for_table(r, p)
-    }
-
-    //
-    // The replica masking functions should not be used as masking filters
-    //
-    extension_sql!(
-        r#"
-    SECURITY LABEL FOR anon ON FUNCTION anon.drop_replica_trigger_for_table(OID) IS 'UNTRUSTED';
-    SECURITY LABEL FOR anon ON FUNCTION anon.refresh_replica_trigger_for_table(OID,TEXT) IS 'UNTRUSTED';
-    "#,
-        name = "unstrust_replica_masking_functions",
-        requires = ["anon"]
-    );
-
-    //------------------------------------------------------------------------
-    // Masking engine
-    //------------------------------------------------------------------------
-    use crate::static_masking;
-
-    //
-    // Here way need to declare manually the SQL mapping function because
-    // currently (july 2024), PGRX does not support the REGCLASS type
-    //
-    //    https://github.com/pgcentralfoundation/pgrx/issues/1773
-    //
-    #[pg_extern(sql = "
-        CREATE FUNCTION anon.anonymize_column(tablename OID, colname TEXT, policy TEXT)
-        RETURNS BOOLEAN
-        AS 'MODULE_PATHNAME', 'anonymize_column_wrapper'
-        LANGUAGE C STRICT;
-
-        CREATE FUNCTION anon.anonymize_column(tablename TEXT, colname TEXT, policy TEXT)
-        RETURNS BOOLEAN
-        AS $$ SELECT anon.anonymize_column(tablename::REGCLASS::OID, colname, policy); $$
-        LANGUAGE SQL STRICT;
-
-        CREATE FUNCTION anon.anonymize_column(tablename TEXT, colname NAME, policy TEXT)
-        RETURNS BOOLEAN
-        AS $$ SELECT anon.anonymize_column(tablename::REGCLASS::OID, colname::TEXT, policy); $$
-        LANGUAGE SQL STRICT;
-
-        CREATE FUNCTION anon.anonymize_column(tablename TEXT, colname NAME)
-        RETURNS BOOLEAN
-        AS $$ SELECT anon.anonymize_column(tablename::REGCLASS::OID, colname::TEXT, 'anon'::TEXT); $$
-        LANGUAGE SQL STRICT;
-    ")]
-
-    pub fn anonymize_column(r: pg_sys::Oid, c: String, p: String) -> Option<bool> {
-        static_masking::anonymize_column(r, c, p)
-    }
-
-    #[pg_extern(sql = "
-        CREATE FUNCTION anon.anonymize_table(tablename OID, policy TEXT)
-        RETURNS BOOLEAN
-        AS 'MODULE_PATHNAME', 'anonymize_table_wrapper'
-        LANGUAGE C STRICT;
-
-        CREATE FUNCTION anon.anonymize_table(tablename TEXT, policy TEXT)
-        RETURNS BOOLEAN
-        AS $$ SELECT anon.anonymize_table(tablename::REGCLASS::OID, policy); $$
-        LANGUAGE SQL STRICT;
-
-        CREATE FUNCTION anon.anonymize_table(tablename REGCLASS)
-        RETURNS BOOLEAN
-        AS $$ SELECT anon.anonymize_table(tablename::OID, 'anon'); $$
-        LANGUAGE SQL STRICT;
-
-        CREATE FUNCTION anon.anonymize_table(tablename TEXT)
-        RETURNS BOOLEAN
-        AS $$ SELECT anon.anonymize_table(tablename::REGCLASS::OID, 'anon'); $$
-        LANGUAGE SQL STRICT;
-    ")]
-    pub fn anonymize_table(r: pg_sys::Oid, p: String) -> Option<bool> {
-        static_masking::anonymize_table(r, p)
-    }
-
-    //
-    // The static masking should not be used as masking filters, otherwise
-    // it would create infinite loops !
-    //
-    extension_sql!(
-        r#"
-    SECURITY LABEL FOR anon ON FUNCTION anon.anonymize_column(TEXT,NAME) IS 'UNTRUSTED';
-    SECURITY LABEL FOR anon ON FUNCTION anon.anonymize_table(TEXT) IS 'UNTRUSTED';
-    "#,
-        name = "unstrust_static_masking_functions",
-        requires = ["anon"]
-    );
-
-    //------------------------------------------------------------------------
     // Utils
     //------------------------------------------------------------------------
     use crate::utils;
@@ -514,11 +392,6 @@ mod anon {
     #[pg_extern]
     pub fn get_function_schema(f: String) -> String {
         utils::get_function_schema(f)
-    }
-
-    #[pg_extern]
-    pub fn list_masking_policies() -> Vec<String> {
-        masking::list_masking_policies()
     }
 
     #[pg_extern]
@@ -544,22 +417,6 @@ mod anon {
         impexp::import_database_rules(database_rules, provider.as_ref())
     }
 
-    //------------------------------------------------------------------------
-    // DEBUG
-    //
-    // The functions below are not useful for the end user.
-    // However they can provide priceless information when we need to fix a bug
-    // or develop a new feature.
-    // All functions below are NOT exposed when the extension is compiled
-    // with `cargo pgrx run --release`
-    //
-    //------------------------------------------------------------------------
-    #[cfg(debug_assertions)]
-    #[pg_extern]
-    pub fn get_masking_policy(roleid: pg_sys::Oid) -> Option<String> {
-        masking::get_masking_policy(roleid)
-    }
-
     use image::guess_format;
     #[pg_extern]
     pub fn image_blur(data: Vec<u8>, sigma: default!(f32, 10.0)) -> Vec<u8> {
@@ -570,163 +427,6 @@ mod anon {
             .write_to(&mut output, format)
             .expect("Failed to write image");
         output.into_inner()
-    }
-
-    use pgrx::bgworkers::*;
-    const MAX_BG_WORKERS: i32 = 4;
-    use pgrx::pg_sys::MyProcPid;
-
-    #[pg_extern]
-    pub fn anonymize_database_parallel(
-        jobs: i32,
-        policy: default!(String, "'anon'"),
-    ) -> Option<bool> {
-        let oids = static_masking::get_masked_table_oids(policy.clone()).unwrap();
-        anonymize_tables_parallel(jobs, policy, oids)
-    }
-
-    #[pg_extern]
-    pub fn anonymize_schema_parallel(
-        schemaname: String,
-        jobs: i32,
-        policy: default!(String, "'anon'"),
-    ) -> Option<bool> {
-        let oids =
-            static_masking::get_masked_table_oids_in_schema(schemaname, policy.clone()).unwrap();
-        anonymize_tables_parallel(jobs, policy, oids)
-    }
-
-    /// Dispatch the given masked table OIDs to background workers and wait for
-    /// them.
-    fn anonymize_tables_parallel(
-        jobs: i32,
-        policy: String,
-        oids: Vec<pg_sys::Oid>,
-    ) -> Option<bool> {
-        if crate::guc::ANON_NOSUPERUSER.get() && unsafe { pg_sys::superuser() } {
-            crate::error::should_not_be_superuser().ereport();
-        }
-
-        // Nothing to mask (unknown or empty schema, or no masking rule): return
-        // NULL like the non-parallel functions, so a typo does not look like a
-        // successful run.
-        if oids.is_empty() {
-            return None;
-        }
-
-        let nworkers = jobs.clamp(1, MAX_BG_WORKERS);
-        let notify_pid = unsafe { MyProcPid };
-        let current_db = unsafe { pg_sys::MyDatabaseId };
-        let current_user = unsafe { pg_sys::GetUserId() };
-
-        let mut workers = Vec::new(); // Store background workers
-
-        let nworkers = nworkers.min(oids.len() as i32);
-
-        // A materialized view cannot be masked in place: a worker would fail to
-        // UPDATE it and abort. wait_for_shutdown() cannot report that failure to
-        // the coordinator, so the run would look successful while the data stays
-        // in cleartext (#668). Reject it up front, before launching any worker.
-        let oid_list = oids
-            .iter()
-            .map(|o| {
-                let n: u32 = (*o).into();
-                n.to_string()
-            })
-            .collect::<Vec<_>>()
-            .join(",");
-        let unmaskable = Spi::get_one::<String>(&format!(
-            "SELECT string_agg(oid::regclass::text, ', ' ORDER BY oid::regclass::text) \
-             FROM pg_catalog.pg_class \
-             WHERE oid = ANY(ARRAY[{oid_list}]::oid[]) AND relkind = 'm'"
-        ))
-        .ok()
-        .flatten();
-        if let Some(names) = unmaskable {
-            error!(
-                "Anon: {names} cannot be masked \
-                 (a materialized view cannot be masked in place)"
-            );
-        }
-
-        for group_idx in 0..nworkers {
-            let tables =
-                static_masking::dispatch_tables_oid(nworkers, group_idx + 1, &oids, policy.clone())
-                    .expect("Failed to get split table groups");
-            debug1!(
-                "The full list of tables: {:?} was dispatched for group{} as: {:?}",
-                oids,
-                group_idx + 1,
-                tables
-            );
-            if let Some(tables) = tables {
-                // Mask only the requested tables. dispatch()'s foreign-key
-                // grouping can pull in related tables from other schemas; those
-                // stay out of scope (anonymize_schema_parallel is schema-bounded).
-                let tables: Vec<pg_sys::Oid> =
-                    tables.into_iter().filter(|t| oids.contains(t)).collect();
-                if tables.is_empty() {
-                    continue;
-                }
-                let worker_data = ParallelMaskingWorkerData {
-                    database: current_db,
-                    user: current_user,
-                    policy: policy.clone(),
-                    tables,
-                };
-                let worker_data = serde_json::to_string(&worker_data)
-                    .expect("Failed to serialize bgwriter extra data");
-
-                let worker = BackgroundWorkerBuilder::new(&format!("worker_{}", group_idx))
-                    .set_function("bgw_anon")
-                    .set_library("anon")
-                    .set_notify_pid(notify_pid)
-                    .set_argument(notify_pid.into_datum())
-                    .set_extra(&worker_data)
-                    .enable_shmem_access(None)
-                    .enable_spi_access()
-                    .load_dynamic();
-                let worker: DynamicBackgroundWorker = worker.expect("Failed to load bg worker");
-                worker
-                    .wait_for_startup()
-                    .expect("Failed to wait for startup");
-                workers.push(worker);
-            }
-        }
-
-        // Wait for all workers to complete and handle their results
-        for (idx, worker) in workers.into_iter().enumerate() {
-            // Get the PID before waiting (while worker is still running)
-            let worker_pid = match worker.pid() {
-                Ok(pid) => {
-                    debug1!("Background worker worker_{} has PID: {}", idx, pid);
-                    Some(pid)
-                }
-                Err(_e) => {
-                    debug1!("Could not get PID for worker worker_{}", idx);
-                    None
-                }
-            };
-
-            // Wait for the worker to finish and handle the result
-            match worker.wait_for_shutdown() {
-                Ok(()) => {
-                    debug1!(
-                        "Background worker worker_{} (PID: {:?}) completed successfully",
-                        idx,
-                        worker_pid
-                    );
-                }
-                Err(_e) => {
-                    debug1!(
-                        "Background worker worerk_{} (PID: {:?}) failed",
-                        idx,
-                        worker_pid
-                    );
-                }
-            }
-        }
-        Some(true)
     }
 }
 
@@ -765,7 +465,6 @@ pub unsafe extern "C-unwind" fn _PG_init() {
 #[pg_schema]
 mod tests {
     use crate::anon::*;
-    use crate::fixture;
     use pgrx::prelude::*;
 
     #[pg_test]
@@ -865,36 +564,6 @@ mod tests {
     fn test_random_string_of_length() {
         assert_eq!(random_string_of_length(0), Some("".to_string()));
         assert_eq!(random_string_of_length(10).unwrap().len(), 10);
-    }
-
-    #[pg_test]
-    fn test_anon_masking_value_for_column() {
-        let oid = fixture::create_table_person();
-        // dropped column
-        assert_eq!(masking_value_for_column(oid, 1, "anon".into()), None);
-        // column without a mask
-        assert_eq!(
-            masking_value_for_column(oid, 2, "anon".into()),
-            Some("firstname".into())
-        );
-        assert_eq!(
-            masking_value_for_column(oid, 2, "does_not_exist".into()),
-            Some("firstname".into())
-        );
-        // masked_column
-        assert_eq!(
-            masking_value_for_column(oid, 3, "anon".into()),
-            Some("CAST(NULL AS text)".into())
-        );
-        assert_eq!(
-            masking_value_for_column(oid, 3, "does_not_exist".into()),
-            Some("lastname".into())
-        );
-    }
-
-    #[pg_test(error = "could not open relation with OID 0")]
-    fn test_anon_masking_value_for_column_invalid_oid() {
-        masking_value_for_column(pg_sys::InvalidOid, 2, "anon".into());
     }
 
     #[pg_test]

@@ -12,15 +12,44 @@ use std::ffi::CStr;
 use std::ffi::CString;
 use std::os::raw::c_char;
 
+pub mod parallel_masking;
+pub mod replica_masking;
+pub mod static_masking;
+
 //----------------------------------------------------------------------------
-// Public functions
+// User facing functions
+//----------------------------------------------------------------------------
+
+#[pg_extern(schema = "anon")]
+/// Return all the registered masking policies
+///
+/// We can't use pg_sys::SplitGUCList(...) here because extension are not
+/// allowed to define custom GUC_LIST_QUOTE variables and thus PGRX does not
+/// support the GUC_LIST_INPUT. So we split the variable here with a very basic
+/// approach (spaces are not handled) and we use `:` as separator to avoid
+/// confusion with traditional GUC_LIST_QUOTE parameters.
+///
+pub fn list_masking_policies() -> Vec<String> {
+    use crate::label_providers::ANON_DEFAULT_MASKING_POLICY;
+
+    let mut masking_policies = vec![ANON_DEFAULT_MASKING_POLICY.into()];
+    masking_policies.append(&mut re::capture_guc_list(
+        guc::ANON_MASKING_POLICIES.get().unwrap_or(c"".into()),
+    ));
+    masking_policies
+}
+
+//----------------------------------------------------------------------------
+// Internal functions
 //----------------------------------------------------------------------------
 
 /// For a given role, returns the policy in which he/she is masked
 /// or the NULL if the role is not masked.
-///
 /// * roleid is the id of the user we want to mask
 ///
+///NOTE:
+/// the function was renamed to differentiate from `get_masking_policy()` above
+/// which is gated by the debug_assertion flag.
 pub fn get_masking_policy(roleid: pg_sys::Oid) -> Option<String> {
     // Possible Improvement : allow masking rule inheritance by checking
     // also the roles that the user belongs to
@@ -44,24 +73,6 @@ pub fn get_masking_policy(roleid: pg_sys::Oid) -> Option<String> {
         .find(|policy| Role::has_mask_in_policy(roleid, policy))
 }
 
-/// Return all the registered masking policies
-///
-/// We can't use pg_sys::SplitGUCList(...) here because extension are not
-/// allowed to define custom GUC_LIST_QUOTE variables and thus PGRX does not
-/// support the GUC_LIST_INPUT. So we split the variable here with a very basic
-/// approach (spaces are not handled) and we use `:` as separator to avoid
-/// confusion with traditional GUC_LIST_QUOTE parameters.
-///
-pub fn list_masking_policies() -> Vec<String> {
-    use crate::label_providers::ANON_DEFAULT_MASKING_POLICY;
-
-    let mut masking_policies = vec![ANON_DEFAULT_MASKING_POLICY.into()];
-    masking_policies.append(&mut re::capture_guc_list(
-        guc::ANON_MASKING_POLICIES.get().unwrap_or(c"".into()),
-    ));
-    masking_policies
-}
-
 /// Returns a String and bool
 ///
 /// The String is the "select clause filters" that will mask the authentic data
@@ -69,7 +80,7 @@ pub fn list_masking_policies() -> Vec<String> {
 ///
 /// the bool indicate is the table as at least one masked column
 ///
-pub fn masking_expressions(relid: pg_sys::Oid, policy: String) -> (String, bool) {
+fn masking_expressions(relid: pg_sys::Oid, policy: String) -> (String, bool) {
     use crate::rule::table::Table;
 
     let mut table_has_one_masked_column = false;
@@ -110,7 +121,7 @@ pub fn masking_expressions(relid: pg_sys::Oid, policy: String) -> (String, bool)
 /// * colnum is the attribute position, numbered from 1 up
 /// * policy is the masking policy
 ///
-pub fn masking_value_for_column(
+fn masking_value_for_column(
     relid: pg_sys::Oid,
     colnum: i32,
     policy: String,
@@ -231,10 +242,6 @@ pub fn parse_subquery(query_sql: String) -> PgBox<pg_sys::RawStmt> {
     // https://doxygen.postgresql.org/pg__list_8h.html#a213ac28ac83471f2a47d4e3918f720b4
     unsafe { PgBox::from_pg(pg_sys::list_nth(raw_parsetree_list, 0) as *mut pg_sys::RawStmt) }
 }
-
-//----------------------------------------------------------------------------
-// Private functions
-//----------------------------------------------------------------------------
 
 /// Decorate a value with a CAST function
 ///

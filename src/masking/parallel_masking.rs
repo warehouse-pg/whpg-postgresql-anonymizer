@@ -1,331 +1,167 @@
-///
-/// # Static Masking
-///
 use crate::error;
-use crate::guc;
-use crate::log;
-use crate::masking;
+use crate::masking::static_masking::anonymize_table;
 use crate::utils;
-use pgrx::PgRelation;
 use pgrx::bgworkers::*;
 use pgrx::prelude::*;
 use serde::Deserialize;
 use serde::Serialize;
-use std::ffi::CString;
-use std::ffi::c_char;
 
-/// Return the SQL assignment which will mask the data in a column
-/// or null when no masking rule was found
-///
-fn column_assignment(relid: pg_sys::Oid, colname: String, policy: String) -> Option<String> {
-    let attname_cstr = CString::new(colname.clone()).unwrap();
-    let attnum = unsafe { pg_sys::get_attnum(relid, attname_cstr.as_ptr() as *const c_char) };
+const MAX_BG_WORKERS: i32 = 4;
+use pgrx::pg_sys::MyProcPid;
 
-    // ignore system columns
-    if attnum < 1 {
-        return None;
-    }
+//------------------------------------------------------------------------
+// User facing function
+//------------------------------------------------------------------------
 
-    let (masking_filter, att_is_masked) =
-        masking::masking_value_for_column(relid, attnum.into(), policy)?;
-
-    if !att_is_masked {
-        return None;
-    }
-
-    Some(format!("{colname:?} = {masking_filter}"))
+#[pg_extern(schema = "anon")]
+fn anonymize_database_parallel(jobs: i32, policy: default!(String, "'anon'")) -> Option<bool> {
+    let oids = get_masked_table_oids(policy.clone()).unwrap();
+    anonymize_tables_parallel(jobs, policy, oids)
 }
 
-/// Return the SQL assignments which will mask the data in a table
-///
-fn table_assignments(relid: pg_sys::Oid, policy: String) -> Option<String> {
-    // SAFETY: `pg_sys::relation_open()` will raise XX000 if the specified oid
-    // isn't a valid relation
-    let relation = unsafe { PgRelation::with_lock(relid, pg_sys::AccessShareLock as i32) };
-
-    let mut assignments = Vec::new();
-    for attribute in relation.tuple_desc().iter() {
-        if attribute.attisdropped {
-            continue;
-        }
-
-        // We do not want the WHEN clause here, it will be treated as an UPDATE .. WHERE instead
-        let (filter_value, att_is_masked) =
-            masking::value_for_att(&relation, attribute, None, policy.clone());
-
-        if att_is_masked {
-            assignments.push(format!(
-                "{:?} = {}",
-                name_data_to_str(&attribute.attname),
-                filter_value
-            ));
-        }
-    }
-
-    if assignments.is_empty() {
-        return None;
-    }
-    Some(assignments.join(", ").to_string())
+#[pg_extern(schema = "anon")]
+fn anonymize_schema_parallel(
+    schemaname: String,
+    jobs: i32,
+    policy: default!(String, "'anon'"),
+) -> Option<bool> {
+    let oids = get_masked_table_oids_in_schema(schemaname, policy.clone()).unwrap();
+    anonymize_tables_parallel(jobs, policy, oids)
 }
 
-/// Return the DROP INDEX / CREATE INDEX statements to drop then rebuild the
-/// droppable indexes of a relation, or None when there are no droppable indexes
-///
-fn droppable_indexes_ddl(relid: pg_sys::Oid) -> Option<(String, String)> {
-    // We only drop plain secondary indexes: unique, constraint, replica identity,
-    // invalid, partitioned, clustered, non-default-tablespace and custom-statistics
-    // indexes are kept, because dropping them would change the table semantics or
-    // lose an attribute pg_get_indexdef() does not restore. Index comments, also
-    // omitted by pg_get_indexdef(), are re-applied after the rebuild.
-    let query = "
-        SELECT format('DROP INDEX %s', i.indexrelid::regclass),
-               pg_catalog.pg_get_indexdef(i.indexrelid)
-               || CASE WHEN pg_catalog.obj_description(i.indexrelid, 'pg_class') IS NOT NULL
-                       THEN format('; COMMENT ON INDEX %s IS %L',
-                                   i.indexrelid::regclass,
-                                   pg_catalog.obj_description(i.indexrelid, 'pg_class'))
-                       ELSE '' END
-        FROM pg_catalog.pg_index i
-        JOIN pg_catalog.pg_class c ON c.oid = i.indexrelid
-        WHERE i.indrelid = $1
-          AND c.relkind = 'i'
-          AND i.indisvalid
-          AND NOT i.indisunique
-          AND NOT i.indisreplident
-          AND NOT i.indisclustered
-          AND c.reltablespace = 0
-          AND NOT EXISTS (SELECT FROM pg_catalog.pg_constraint
-                          WHERE conindid = i.indexrelid)
-          AND NOT EXISTS (SELECT FROM pg_catalog.pg_inherits
-                          WHERE inhrelid = i.indexrelid)
-          AND NOT EXISTS (SELECT FROM pg_catalog.pg_attribute
-                          WHERE attrelid = i.indexrelid
-                            AND COALESCE(attstattarget, -1) <> -1)
-        ORDER BY i.indexrelid";
+/// Dispatch the given masked table OIDs to background workers and wait for
+/// them.
+fn anonymize_tables_parallel(jobs: i32, policy: String, oids: Vec<pg_sys::Oid>) -> Option<bool> {
+    if crate::guc::ANON_NOSUPERUSER.get() && unsafe { pg_sys::superuser() } {
+        crate::error::should_not_be_superuser().ereport();
+    }
 
-    let ddl: Vec<(String, String)> = Spi::connect(|client| {
-        let mut ddl = Vec::new();
-        for row in client.select(query, None, &[relid.into()])? {
-            let drop_stmt = row
-                .get::<String>(1)?
-                .expect("DROP statement should not be null");
-            let create_stmt = row
-                .get::<String>(2)?
-                .expect("CREATE statement should not be null");
-            ddl.push((drop_stmt, create_stmt));
-        }
-        Ok::<_, spi::Error>(ddl)
-    })
-    .expect("Failed to collect the droppable indexes");
-
-    if ddl.is_empty() {
+    // Nothing to mask (unknown or empty schema, or no masking rule): return
+    // NULL like the non-parallel functions, so a typo does not look like a
+    // successful run.
+    if oids.is_empty() {
         return None;
     }
 
-    let drops = ddl
+    let nworkers = jobs.clamp(1, MAX_BG_WORKERS);
+    let notify_pid = unsafe { MyProcPid };
+    let current_db = unsafe { pg_sys::MyDatabaseId };
+    let current_user = unsafe { pg_sys::GetUserId() };
+
+    let mut workers = Vec::new(); // Store background workers
+
+    let nworkers = nworkers.min(oids.len() as i32);
+
+    // A materialized view cannot be masked in place: a worker would fail to
+    // UPDATE it and abort. wait_for_shutdown() cannot report that failure to
+    // the coordinator, so the run would look successful while the data stays
+    // in cleartext (#668). Reject it up front, before launching any worker.
+    let oid_list = oids
         .iter()
-        .map(|(d, _)| d.as_str())
+        .map(|o| {
+            let n: u32 = (*o).into();
+            n.to_string()
+        })
         .collect::<Vec<_>>()
-        .join(";\n");
-    // The droppable indexes all have reltablespace = 0 (they live on the
-    // database's default tablespace). pg_get_indexdef() emits no TABLESPACE
-    // clause, so the rebuild follows default_tablespace, and a non-empty value
-    // would silently move them; force it to '' to rebuild them in place.
-    let creates = std::iter::once("SET LOCAL default_tablespace = ''")
-        .chain(ddl.iter().map(|(_, c)| c.as_str()))
-        .collect::<Vec<_>>()
-        .join(";\n");
-    Some((drops, creates))
-}
-
-/// Check if the relation has a deferrable constraint. Masking such a table
-/// emits SET CONSTRAINTS ALL DEFERRED, which queues trigger events that forbid
-/// CREATE INDEX in the same transaction, so we skip the optimization
-///
-fn relation_has_deferrable_constraint(relid: pg_sys::Oid) -> bool {
-    let query = "
-        SELECT EXISTS (
-            SELECT FROM pg_catalog.pg_constraint
-            WHERE condeferrable AND $1 IN (conrelid, confrelid)
-        )";
-    Spi::connect(|client| {
-        client
-            .select(query, None, &[relid.into()])?
-            .first()
-            .get_one::<bool>()
-    })
-    .expect("Failed to check for deferrable constraints")
-    .unwrap_or(false)
-}
-
-/// Return the DROP INDEX / CREATE INDEX statements to run around the masking of
-/// a relation, or None when the option is off or the optimization does not apply
-///
-fn indexes_to_drop_and_rebuild(relid: pg_sys::Oid, tablename: &str) -> Option<(String, String)> {
-    if !guc::ANON_STATIC_MASKING_DROP_INDEXES.get() {
-        return None;
-    }
-    if relation_has_deferrable_constraint(relid) {
-        notice!(
-            "Table {} has a deferrable constraint, skipping the index drop",
-            tablename
-        );
-        return None;
-    }
-    droppable_indexes_ddl(relid)
-}
-
-/// Apply a masking policy to a column
-pub fn anonymize_column(relid: pg_sys::Oid, colname: String, policy: String) -> Option<bool> {
-    use crate::rule::table::Table;
-
-    if !guc::ANON_STATIC_MASKING.get() {
-        error::feature_not_enabled(
-            "Static Masking",
-            Some("Check the anon.static_masking parameter".to_string()),
-        )
-        .ereport();
-    }
-
-    // We can't apply a tablesample rules to just a column
-    if Table::get_ratio(relid, &policy).is_some() {
-        notice!(
-            "The TABLESAMPLE rule will be ignored.
-            Only anonymize_table() and anonymize_database() can apply sampling rules"
+        .join(",");
+    let unmaskable = Spi::get_one::<String>(&format!(
+        "SELECT string_agg(oid::regclass::text, ', ' ORDER BY oid::regclass::text) \
+         FROM pg_catalog.pg_class \
+         WHERE oid = ANY(ARRAY[{oid_list}]::oid[]) AND relkind = 'm'"
+    ))
+    .ok()
+    .flatten();
+    if let Some(names) = unmaskable {
+        error!(
+            "Anon: {names} cannot be masked \
+             (a materialized view cannot be masked in place)"
         );
     }
 
-    if guc::ANON_NOSUPERUSER.get() && unsafe { pg_sys::superuser() } {
-        error::should_not_be_superuser().ereport();
+    for group_idx in 0..nworkers {
+        let tables = dispatch_tables_oid(nworkers, group_idx + 1, &oids, policy.clone())
+            .expect("Failed to get split table groups");
+        debug1!(
+            "The full list of tables: {:?} was dispatched for group{} as: {:?}",
+            oids,
+            group_idx + 1,
+            tables
+        );
+        if let Some(tables) = tables {
+            // Mask only the requested tables. dispatch()'s foreign-key
+            // grouping can pull in related tables from other schemas; those
+            // stay out of scope (anonymize_schema_parallel is schema-bounded).
+            let tables: Vec<pg_sys::Oid> =
+                tables.into_iter().filter(|t| oids.contains(t)).collect();
+            if tables.is_empty() {
+                continue;
+            }
+            let worker_data = ParallelMaskingWorkerData {
+                database: current_db,
+                user: current_user,
+                policy: policy.clone(),
+                tables,
+            };
+            let worker_data = serde_json::to_string(&worker_data)
+                .expect("Failed to serialize bgwriter extra data");
+
+            let worker = BackgroundWorkerBuilder::new(&format!("worker_{}", group_idx))
+                .set_function("bgw_anon")
+                .set_library("anon")
+                .set_notify_pid(notify_pid)
+                .set_argument(notify_pid.into_datum())
+                .set_extra(&worker_data)
+                .enable_shmem_access(None)
+                .enable_spi_access()
+                .load_dynamic();
+            let worker: DynamicBackgroundWorker = worker.expect("Failed to load bg worker");
+            worker
+                .wait_for_startup()
+                .expect("Failed to wait for startup");
+            workers.push(worker);
+        }
     }
 
-    let tablename = utils::get_relation_qualified_name(relid)?;
+    // Wait for all workers to complete and handle their results
+    for (idx, worker) in workers.into_iter().enumerate() {
+        // Get the PID before waiting (while worker is still running)
+        let worker_pid = match worker.pid() {
+            Ok(pid) => {
+                debug1!("Background worker worker_{} has PID: {}", idx, pid);
+                Some(pid)
+            }
+            Err(_e) => {
+                debug1!("Could not get PID for worker worker_{}", idx);
+                None
+            }
+        };
 
-    let Some(assign) = column_assignment(relid, colname.clone(), policy.clone()) else {
-        warning!(
-            "There is no masking rule for column {:?} in table {}",
-            colname.clone(),
-            tablename
-        );
-        return Some(false);
-    };
-
-    let where_clause = match Table::get_when(relid, &policy) {
-        Some(when) => format!("WHERE {when}"),
-        None => "".to_string(),
-    };
-
-    let sql = format!(
-        "
-        SET CONSTRAINTS ALL DEFERRED;
-        UPDATE {tablename}
-        SET {assign}
-        {where_clause};
-    "
-    );
-    log::debug1!("Anon: {sql}");
-
-    Spi::run(&sql).expect("Failed to anonymize column");
-
+        // Wait for the worker to finish and handle the result
+        match worker.wait_for_shutdown() {
+            Ok(()) => {
+                debug1!(
+                    "Background worker worker_{} (PID: {:?}) completed successfully",
+                    idx,
+                    worker_pid
+                );
+            }
+            Err(_e) => {
+                debug1!(
+                    "Background worker worerk_{} (PID: {:?}) failed",
+                    idx,
+                    worker_pid
+                );
+            }
+        }
+    }
     Some(true)
 }
 
-/// Apply a masking policy to a relation
-pub fn anonymize_table(relid: pg_sys::Oid, policy: String) -> Option<bool> {
-    use crate::rule::table::Table;
+//------------------------------------------------------------------------
+// Internal function
+//------------------------------------------------------------------------
 
-    if !guc::ANON_STATIC_MASKING.get() {
-        error::feature_not_enabled(
-            "Static Masking",
-            Some("Check the anon.static_masking parameter".to_string()),
-        )
-        .ereport();
-    }
-
-    if guc::ANON_NOSUPERUSER.get() && unsafe { pg_sys::superuser() } {
-        error::should_not_be_superuser().ereport();
-    }
-
-    let p = policy.clone();
-    let mut ratio = Table::get_ratio(relid, &p);
-    let tablename = utils::get_relation_qualified_name(relid)?;
-
-    // A sampling ratio rebuilds the relation (CREATE TABLE AS with TABLESAMPLE,
-    // then TRUNCATE + INSERT). That is only safe on a plain ordinary table: on
-    // a view, a foreign table or a materialized view the rewrite fails, and on
-    // a partitioned or inheritance parent the TRUNCATE would cascade and wipe
-    // the child rows. In those cases ignore the ratio (like anonymize_column
-    // does) and fall back to a plain in-place masking UPDATE.
-    if ratio.is_some() && !Table::supports_sampling(relid) {
-        notice!(
-            "The TABLESAMPLE rule will be ignored on {tablename}. \
-            Sampling is only applied to plain tables, not to views, foreign \
-            tables, materialized views or partitioned/inherited tables"
-        );
-        ratio = None;
-    }
-
-    let sql: String = if ratio.is_some() {
-        // If there's a tablesample ratio then we can't simply update the table.
-        // we have to rewrite it completely.
-        //
-        // /!\ If the table has a foreign key, this will likely fail
-        //
-        let Some(masking_subquery) = masking::subquery(relid, false, policy) else {
-            return Some(false);
-        };
-        let relint: u32 = relid.into();
-
-        use fake::{Fake, Faker};
-        let swap_table = format!("anon_swap_{relint}_{}", Faker.fake::<u32>());
-
-        format!(
-            "
-            CREATE TEMPORARY TABLE {swap_table}
-                AS {masking_subquery};
-            TRUNCATE TABLE {tablename};
-            INSERT INTO {tablename} SELECT * FROM {swap_table};
-            DROP TABLE {swap_table};
-        "
-        )
-    } else {
-        let where_clause = match Table::get_when(relid, &policy) {
-            Some(when) => format!("WHERE {when}"),
-            None => "".to_string(),
-        };
-
-        // For compatibility with version 1, instead of returning `Some(false)`
-        // we return None/NULL when no rule is found for the table
-        //
-        let masking_assignments = table_assignments(relid, policy)?;
-        format!(
-            "
-            SET CONSTRAINTS ALL DEFERRED;
-            UPDATE {tablename}
-            SET {masking_assignments}
-            {where_clause}
-        "
-        )
-    };
-
-    // Optionally drop the plain indexes before masking and rebuild them
-    // afterwards. The drop, mask and rebuild are concatenated into a single
-    // Spi::run: the masking `sql` is already multi-statement, and running them
-    // as one statement string keeps them in the caller's single transaction, so
-    // a failed mask rolls the DROP back as well.
-    let indexes = indexes_to_drop_and_rebuild(relid, &tablename);
-    let full_sql = match &indexes {
-        Some((drops, creates)) => format!("{drops};\n{sql};\n{creates}"),
-        None => sql.clone(),
-    };
-
-    log::debug1!("Anon: {full_sql}");
-    Spi::run(&full_sql).expect("Failed to anonymize table");
-
-    Some(true)
-}
-
-pub fn dispatch_tables_oid(
+fn dispatch_tables_oid(
     group_count: i32,
     group_id: i32,
     oids: &[pg_sys::Oid],
@@ -350,12 +186,12 @@ pub fn dispatch_tables_oid(
 }
 
 /// Helper to get all OIDs from pg_masking_rules
-pub fn get_masked_table_oids(policy: String) -> Result<Vec<pg_sys::Oid>, spi::Error> {
+fn get_masked_table_oids(policy: String) -> Result<Vec<pg_sys::Oid>, spi::Error> {
     masked_table_oids(policy, None)
 }
 
 /// Same as get_masked_table_oids, restricted to the tables of one schema
-pub fn get_masked_table_oids_in_schema(
+fn get_masked_table_oids_in_schema(
     schemaname: String,
     policy: String,
 ) -> Result<Vec<pg_sys::Oid>, spi::Error> {
@@ -389,8 +225,12 @@ fn masked_table_oids(
     })
 }
 
+//------------------------------------------------------------------------
+// Background worker
+//------------------------------------------------------------------------
+
 #[derive(Debug, Serialize, Deserialize)]
-pub struct ParallelMaskingWorkerData {
+struct ParallelMaskingWorkerData {
     pub database: pg_sys::Oid,
     pub user: pg_sys::Oid,
     pub policy: String,
@@ -403,7 +243,7 @@ pub struct ParallelMaskingWorkerData {
 // The pid is used to signal its ending to the main caller process.
 #[pg_guard]
 #[unsafe(no_mangle)]
-pub extern "C-unwind" fn bgw_anon(pid: pg_sys::Datum) {
+extern "C-unwind" fn bgw_anon(pid: pg_sys::Datum) {
     let _pid = unsafe { i32::from_polymorphic_datum(pid, false, pg_sys::INT4OID) }
         .expect("This argument was set at worker invocation");
     let worker_data = BackgroundWorker::get_extra();
@@ -494,9 +334,9 @@ pub extern "C-unwind" fn bgw_anon(pid: pg_sys::Datum) {
 #[cfg(any(test, feature = "pg_test"))]
 #[pg_schema]
 mod tests {
+    use super::*;
     use crate::fixture;
     use crate::label_providers::ANON_DEFAULT_MASKING_POLICY;
-    use crate::static_masking::*;
 
     fn assert_dispatch_result(result: Option<Vec<pg_sys::Oid>>, group: i32, expected: usize) {
         assert!(result.is_some());
@@ -510,99 +350,6 @@ mod tests {
                 oids.len()
             );
         }
-    }
-
-    #[pg_test]
-    fn test_column_assignment() {
-        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
-        let relid = fixture::create_table_person();
-        assert_eq!(
-            None,
-            column_assignment(relid, "firstname".to_string(), anon.clone())
-        );
-        assert_eq!(
-            Some("\"lastname\" = CAST(NULL AS text)".to_string()),
-            column_assignment(relid, "lastname".to_string(), anon.clone())
-        );
-    }
-
-    #[pg_test]
-    fn test_column_assignment_with_quotes() {
-        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
-        let relid = fixture::create_table_user();
-        assert_eq!(
-            column_assignment(relid, "Email".to_string(), anon),
-            Some("\"Email\" = CAST(anon.fake_email() AS text)".into())
-        );
-    }
-
-    #[pg_test]
-    fn test_table_assignments() {
-        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
-        let relid = fixture::create_table_person();
-        assert_eq!(table_assignments(relid, "does_not_exits".into()), None);
-        assert_eq!(
-            table_assignments(relid, anon.clone()),
-            Some("\"lastname\" = CAST(NULL AS text)".into())
-        );
-    }
-
-    #[pg_test]
-    fn test_table_assignments_with_quotes() {
-        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
-        let relid = fixture::create_table_user();
-        assert_eq!(
-            table_assignments(relid, anon),
-            Some("\"Email\" = CAST(anon.fake_email() AS text)".into())
-        );
-    }
-
-    #[pg_test]
-    fn test_droppable_indexes_ddl_keeps_constraints() {
-        let relid = fixture::create_table_employee_with_masked_column();
-        assert_eq!(None, droppable_indexes_ddl(relid));
-    }
-
-    #[pg_test]
-    fn test_relation_has_deferrable_constraint() {
-        let employee = fixture::create_table_employee_with_masked_column();
-        assert!(!relation_has_deferrable_constraint(employee));
-        fixture::create_table_call_history_with_masked_column();
-        assert!(relation_has_deferrable_constraint(employee));
-    }
-
-    #[pg_test]
-    fn test_droppable_indexes_ddl_selects_plain_index() {
-        let relid = fixture::create_table_book_with_masked_column();
-        let (drops, creates) = droppable_indexes_ddl(relid).unwrap();
-        assert!(drops.contains("DROP INDEX") && drops.contains("book_author_idx"));
-        assert!(creates.contains("CREATE INDEX book_author_idx"));
-        assert!(!drops.contains("book_pkey"));
-        // the rebuild pins default_tablespace so indexes keep their tablespace
-        assert!(creates.starts_with("SET LOCAL default_tablespace = ''"));
-    }
-
-    #[pg_test]
-    fn test_indexes_to_drop_and_rebuild_disabled() {
-        // book has a droppable index, so None here proves the option gate
-        let relid = fixture::create_table_book_with_masked_column();
-        assert_eq!(None, indexes_to_drop_and_rebuild(relid, "book"));
-    }
-
-    #[pg_test(error = "Anon: Static Masking is not enabled")]
-    fn test_anonymize_column_not_enabled() {
-        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
-        let relid = fixture::create_table_person();
-        fixture::disable_static_masking();
-        anonymize_column(relid, "lastname".to_string(), anon);
-    }
-
-    #[pg_test(error = "Anon: Static Masking is not enabled")]
-    fn test_anonymize_table_not_enabled() {
-        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
-        let relid = fixture::create_table_person();
-        fixture::disable_static_masking();
-        anonymize_table(relid, anon);
     }
 
     #[pg_test]

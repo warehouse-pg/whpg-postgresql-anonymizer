@@ -3,6 +3,7 @@ use crate::error;
 use crate::guc;
 use crate::log;
 use crate::masking;
+use crate::masking::get_masking_policy;
 use crate::utils;
 use crate::walker;
 
@@ -169,7 +170,7 @@ fn pa_rewrite_select(query: &PgBox<pg_sys::Query>) -> Option<bool> {
         return None;
     };
 
-    let masking_policy = masking::get_masking_policy(uid)?;
+    let masking_policy = get_masking_policy(uid)?;
 
     // From here, we know that the user is masked.
 
@@ -236,7 +237,7 @@ fn pa_rewrite_utility(pstmt: &PgBox<pg_sys::PlannedStmt>) {
 
     // Rewrite the utility command only for masked users
     let uid = unsafe { pg_sys::GetUserId() };
-    let Some(policy) = masking::get_masking_policy(uid) else {
+    let Some(policy) = get_masking_policy(uid) else {
         return;
     };
 

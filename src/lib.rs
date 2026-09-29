@@ -16,6 +16,7 @@ mod ldp;
 mod log;
 mod macros;
 mod masking;
+mod masking_functions;
 mod noise;
 mod pseudo;
 mod random;
@@ -417,17 +418,6 @@ mod anon {
         impexp::import_database_rules(database_rules, provider.as_ref())
     }
 
-    use image::guess_format;
-    #[pg_extern]
-    pub fn image_blur(data: Vec<u8>, sigma: default!(f32, 10.0)) -> Vec<u8> {
-        let format = guess_format(&data).expect("Failed to guess image format");
-        let img = image::load_from_memory_with_format(&data, format).expect("Failed to load image");
-        let mut output = std::io::Cursor::new(Vec::new());
-        img.blur(sigma)
-            .write_to(&mut output, format)
-            .expect("Failed to write image");
-        output.into_inner()
-    }
 }
 
 //----------------------------------------------------------------------------
@@ -574,14 +564,6 @@ mod tests {
         );
 
         assert_eq!(get_function_schema("now()".into()), "".to_string());
-    }
-
-    #[pg_test]
-    fn test_image_blur() {
-        let mut file = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        file.push("tests/data/barcode1.jpg");
-        let data = std::fs::read(file).unwrap();
-        image_blur(data.clone(), 99.9);
     }
 }
 

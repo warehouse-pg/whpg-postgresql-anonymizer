@@ -22,7 +22,6 @@ mod pseudo;
 mod random;
 pub mod re;
 mod rule;
-mod seeded;
 mod utils;
 mod walker;
 
@@ -417,7 +416,6 @@ mod anon {
     ) {
         impexp::import_database_rules(database_rules, provider.as_ref())
     }
-
 }
 
 //----------------------------------------------------------------------------

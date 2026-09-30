@@ -378,4 +378,31 @@ $$
 $$, 'impexp'
 );
 
+-- SQL Injection in security label provider
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT anon.import_roles_rules(
+  '{"k":"MASKED"}'::jsonb,
+  $INJ$anon ON ROLE postgres IS NULL; CREATE TEMP TABLE anon_inj_proof(i int); --$INJ$
+);
+
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "test": {
+            "views": {
+                "v IS 'MASKED WHEN c > 10'; CREATE ROLE p; SECURITY LABEL FOR impexp ON test.v": {
+                    "mask": "MASKED WHEN c > 10",
+                    "columns": {}
+                }
+            }
+        }
+    }
+}
+
+$$,
+  $INJ$anon ON ROLE postgres IS NULL; CREATE TEMP TABLE anon_inj_proof(i int); --$INJ$
+);
+
 ROLLBACK;

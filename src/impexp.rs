@@ -59,7 +59,7 @@ fn to_seclabel(profile: &str, kind: SupportedObjects, name: &str, label: &str) -
 
     format!(
         "SECURITY LABEL FOR {} ON {} {} IS $label_{}${}$label_{}$;",
-        profile,
+        quote_identifier(profile),
         kind.to_string().to_uppercase(),
         name,
         random,

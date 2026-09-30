@@ -79,7 +79,7 @@ SELECT employee_id,last_name,birth_date FROM employees;
            9 | Dodsworth | 01-01-1966
 (9 rows)
 
-SELECT count(*) = 1 FROM anon.pg_masking_rules;
+SELECT count(*) = 1 FROM anon.user_rules;
  ?column? 
 ----------
  t
@@ -88,13 +88,13 @@ SELECT count(*) = 1 FROM anon.pg_masking_rules;
 SAVEPOINT before_drop_table;
 DROP TABLE northwind;
 ERROR:  table "northwind" does not exist
-SELECT count(*) = 0 FROM anon.pg_masking_rules;
+SELECT count(*) = 0 FROM anon.user_rules;
 ERROR:  current transaction is aborted, commands ignored until end of transaction block
 ROLLBACK TO before_drop_table;
 SAVEPOINT before_drop_schema;
 DROP SCHEMA northwind CASCADE;
 NOTICE:  drop cascades to table employees
-SELECT count(*) = 0 FROM anon.pg_masking_rules;
+SELECT count(*) = 0 FROM anon.user_rules;
  ?column? 
 ----------
  t
@@ -103,7 +103,7 @@ SELECT count(*) = 0 FROM anon.pg_masking_rules;
 ROLLBACK TO before_drop_schema;
 SAVEPOINT before_drop_column;
 ALTER TABLE employees DROP COLUMN birth_date;
-SELECT count(*) = 0 FROM anon.pg_masking_rules;
+SELECT count(*) = 0 FROM anon.user_rules;
  ?column? 
 ----------
  t

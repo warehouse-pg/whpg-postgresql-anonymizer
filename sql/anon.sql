@@ -902,7 +902,8 @@ CREATE OR REPLACE VIEW anon.seclabels AS
          (quote_ident(nsp.nspname::text) || '.'::text) || quote_ident(rel.relname::text) AS full_objname,
          NULL::text[] AS argtypes,
          l.provider,
-         l.label
+         l.label,
+         NULL::text AS privacy_by_default
     FROM pg_seclabel l
          JOIN pg_class rel ON l.classoid = rel.tableoid AND l.objoid = rel.oid
          JOIN pg_namespace nsp ON rel.relnamespace = nsp.oid
@@ -930,15 +931,53 @@ CREATE OR REPLACE VIEW anon.seclabels AS
          (quote_ident(nsp.nspname::text) || '.'::text) || quote_ident(rel.relname::text) || '.' || quote_ident(att.attname::text) AS full_objname,
          NULL::text[] AS argtypes,
          l.provider,
-         l.label
+         l.label,
+         NULL::text AS privacy_by_default
     FROM pg_seclabel l
          JOIN pg_class rel ON l.classoid = rel.tableoid AND l.objoid = rel.oid
          JOIN pg_attribute att ON rel.oid = att.attrelid AND l.objsubid = att.attnum
          JOIN pg_namespace nsp ON rel.relnamespace = nsp.oid
    WHERE l.objsubid <> 0
      AND provider = ANY (anon.list_masking_policies())
+     AND NOT att.attisdropped
 
   UNION ALL
+
+  -- Columns masked by the privacy by default feature
+  SELECT rel.oid,
+         rel.relname AS objname,
+         CASE
+            WHEN rel.relkind = ANY (ARRAY['r'::"char", 'p'::"char"]) THEN 'table'::text
+            WHEN rel.relkind = 'v'::"char" THEN 'view'::text
+            WHEN rel.relkind = 'm'::"char" THEN 'materialized view'::text
+            WHEN rel.relkind = 'f'::"char" THEN 'foreign table'::text
+            ELSE 'not supported'::text
+         END AS objtype,
+         att.attnum AS objsubid,
+         att.attname::text AS objsubname,
+         'column'::text AS objsubtype,
+         nsp.oid AS objnamespaceoid,
+         nsp.nspname AS objnamespace,
+         (quote_ident(nsp.nspname::text) || '.'::text) || quote_ident(rel.relname::text) || '.' || quote_ident(att.attname::text) AS full_objname,
+         NULL::text[] AS argtypes,
+         lmp.provider AS provider,
+         NULL::text AS label,
+         coalesce(pbd, 'NULL') AS privacy_by_default
+    FROM pg_class rel
+         JOIN pg_attribute att ON rel.oid = att.attrelid
+         JOIN pg_namespace nsp ON rel.relnamespace = nsp.oid
+         LEFT OUTER JOIN pg_catalog.pg_attrdef def ON (att.attrelid, att.attnum) = (def.adrelid, def.adnum)
+         LEFT JOIN LATERAL pg_get_expr(def.adbin, def.adrelid) AS pbd ON TRUE
+         JOIN unnest(anon.list_masking_policies()) AS lmp(provider) ON TRUE
+         LEFT OUTER JOIN pg_seclabel l ON att.attrelid = l.objoid AND att.attnum = l.objsubid AND l.provider = lmp.provider
+   WHERE pg_catalog.current_setting('anon.privacy_by_default')::BOOLEAN
+     AND l.objsubid IS NULL                   -- there is no mask
+     AND att.attnum > 0                       -- it's not a system attribute
+     AND nsp.nspname NOT IN ('information_schema', 'pg_catalog', 'pg_toast', 'anon')
+     AND NOT att.attisdropped
+
+  UNION ALL
+
 
   -- Functions
   SELECT l.objoid,
@@ -961,7 +1000,8 @@ CREATE OR REPLACE VIEW anon.seclabels AS
               ORDER BY a.ord
          ) AS argtypes,
          l.provider,
-         l.label
+         l.label,
+         NULL::text AS privacy_by_default
     FROM pg_seclabel l
          JOIN pg_proc pro ON l.classoid = pro.tableoid AND l.objoid = pro.oid
          JOIN pg_namespace nsp ON pro.pronamespace = nsp.oid
@@ -982,7 +1022,8 @@ CREATE OR REPLACE VIEW anon.seclabels AS
          quote_ident(nsp.nspname::text) AS full_objname,
          NULL::text[] AS argtypes,
          l.provider,
-         l.label
+         l.label,
+         NULL::text AS privacy_by_default
     FROM pg_seclabel l
          JOIN pg_namespace nsp ON l.classoid = nsp.tableoid AND l.objoid = nsp.oid
    WHERE l.objsubid = 0
@@ -991,20 +1032,21 @@ CREATE OR REPLACE VIEW anon.seclabels AS
   UNION ALL
 
   -- Database
- SELECT l.objoid,
-        dat.datname AS objname,
-        'database'::text AS objtype,
-        NULL::int AS objsubid,
-        NULL::text AS objsubname,
-        NULL::text AS objsubtype,
-        NULL::oid AS objnamespaceoid,
-        NULL::name AS objnamespace,
-        quote_ident(dat.datname::text) AS objname,
-        NULL::text[] AS argtypes,
-        l.provider,
-        l.label
-   FROM pg_shseclabel l
-       JOIN pg_database dat ON l.classoid = dat.tableoid AND l.objoid = dat.oid
+  SELECT l.objoid,
+         dat.datname AS objname,
+         'database'::text AS objtype,
+         NULL::int AS objsubid,
+         NULL::text AS objsubname,
+         NULL::text AS objsubtype,
+         NULL::oid AS objnamespaceoid,
+         NULL::name AS objnamespace,
+         quote_ident(dat.datname::text) AS objname,
+         NULL::text[] AS argtypes,
+         l.provider,
+         l.label,
+         NULL::text AS privacy_by_default
+    FROM pg_shseclabel l
+        JOIN pg_database dat ON l.classoid = dat.tableoid AND l.objoid = dat.oid
 
   UNION ALL
 
@@ -1020,7 +1062,8 @@ CREATE OR REPLACE VIEW anon.seclabels AS
          quote_ident(rol.rolname::text) AS full_objname,
          NULL::text[] AS argtypes,
          l.provider,
-         l.label
+         l.label,
+         NULL::text AS privacy_by_default
     FROM pg_shseclabel l
         JOIN pg_authid rol ON l.classoid = rol.tableoid AND l.objoid = rol.oid
    WHERE provider = ANY (anon.list_masking_policies())
@@ -1033,7 +1076,8 @@ CREATE OR REPLACE VIEW anon.all_rules AS
   SELECT provider,
          coalesce(objsubtype, objtype) AS objtype,
          full_objname,
-         label
+         coalesce(label, privacy_by_default) AS label,
+         (label IS NULL AND privacy_by_default IS NOT NULL) AS from_privacy_by_default
     FROM anon.seclabels;
 
 -- List all system rules set by PostgreSQL Anonymizer or in the pg_catalog
@@ -1042,7 +1086,8 @@ CREATE OR REPLACE VIEW anon.sys_rules AS
   SELECT provider,
          coalesce(objsubtype, objtype) AS objtype,
          full_objname,
-         label
+         coalesce(label, privacy_by_default) AS label,
+         (label IS NULL AND privacy_by_default IS NOT NULL) AS from_privacy_by_default
     FROM anon.seclabels
    WHERE objnamespaceoid::oid = ANY (ARRAY['anon'::regnamespace, 'pg_catalog'::regnamespace]::oid[]);
 
@@ -1051,10 +1096,16 @@ CREATE OR REPLACE VIEW anon.user_rules AS
   SELECT provider,
          coalesce(objsubtype, objtype) AS objtype,
          full_objname,
-         label
+         coalesce(label, privacy_by_default) AS label,
+         (label IS NULL AND privacy_by_default IS NOT NULL) AS from_privacy_by_default
     FROM anon.seclabels
    WHERE objnamespaceoid != ALL (ARRAY['anon'::regnamespace, 'pg_catalog'::regnamespace]::oid[])
       OR objnamespaceoid IS NULL; -- roles have no schema
 
+
+GRANT SELECT ON anon.seclabels TO PUBLIC;
+GRANT SELECT ON anon.all_rules TO PUBLIC;
+GRANT SELECT ON anon.user_rules TO PUBLIC;
+GRANT SELECT ON anon.sys_rules TO PUBLIC;
 
 RESET search_path;

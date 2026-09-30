@@ -229,17 +229,20 @@ SELECT anon.anonymize_column('employee','xxxxxxxxxxxxxxxx') IS FALSE;
 -- Remove all masking rules
 ROLLBACK TO after_init;
 SELECT anon.remove_masks_for_all_columns();
-SELECT COUNT(*)=0 FROM anon.pg_masking_rules;
+-- The tablesample rule for http_logs
+SELECT COUNT(*)=1 FROM anon.user_rules;
 
 -- Remove all masking rules with a policy
 ROLLBACK TO after_init;
 SELECT anon.remove_masks_for_all_columns('anon');
-SELECT COUNT(*)=0 FROM anon.pg_masking_rules;
+-- The tablesample rule for http_logs
+SELECT COUNT(*)=1 FROM anon.user_rules;
 
 -- Remove all masking rules with an empty policy
 ROLLBACK TO after_init;
 SELECT anon.remove_masks_for_all_columns('devtests');
-SELECT COUNT(*)!=0 FROM anon.pg_masking_rules;
+-- The tablesample rule for http_logs
+SELECT COUNT(*)!=1 FROM anon.user_rules;
 
 -- FIX #497 - Masking a column with quotes
 ROLLBACK TO after_init;

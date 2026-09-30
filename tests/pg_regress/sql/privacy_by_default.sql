@@ -26,17 +26,17 @@ INSERT INTO public.access_logs VALUES
 ('2015-07-22', '999', '192.168.42.2', '/index.html', 'Chrome/97','Linux','fr_FR')
 ;
 
-SECURITY LABEL FOR anon ON COLUMN public.access_logs.operating_system
+SECURITY LABEL FOR impexp ON COLUMN public.access_logs.operating_system
 IS 'NOT MASKED';
-
 
 SAVEPOINT initial_state;
 
 -- 1: Before Anonymization
-SELECT count(*)=7 AS test1 FROM anon.pg_masking_rules;
+-- all 7 columns of public.access_logs
+SELECT count(*)=7 AS test1 FROM anon.user_rules WHERE provider = 'impexp';
 
 -- 2: Authentic data is replaced by NULL or default value
-SELECT anon.anonymize_table('public.access_logs');
+SELECT anon.anonymize_table('public.access_logs', 'impexp');
 SELECT bool_and(date_open IS NULL) AS test2a FROM public.access_logs;
 SELECT bool_and(browser = 'unkown') AS test2b FROM public.access_logs;
 
@@ -51,9 +51,12 @@ ALTER TABLE public.access_logs
   ALTER COLUMN date_open
   SET NOT NULL;
 
+-- all 7 columns of public.access_logs
+SELECT count(*)=7 AS test1 FROM anon.user_rules WHERE provider = 'impexp';
+
 DO $$
 BEGIN
-  SELECT anon.anonymize_table('public.access_logs') as test4;
+  SELECT anon.anonymize_table('public.access_logs', 'impexp') as test4;
 EXCEPTION
   WHEN not_null_violation THEN
     RAISE NOTICE 'OK : not_null_violation error catched';
@@ -74,7 +77,7 @@ ALTER TABLE public.access_logs
   ADD CONSTRAINT osfk
   FOREIGN KEY (operating_system) REFERENCES os (name) MATCH FULL;
 
-SELECT anon.anonymize_table('public.access_logs') as test5;
+SELECT anon.anonymize_table('public.access_logs', 'impexp') as test5;
 
 ROLLBACK TO initial_state;
 
@@ -84,7 +87,7 @@ ALTER TABLE public.access_logs
   ADD CONSTRAINT session_id_unique
   UNIQUE (session_id);
 
-SELECT anon.anonymize_table('public.access_logs') as test6;
+SELECT anon.anonymize_table('public.access_logs', 'impexp') as test6;
 
 ROLLBACK TO initial_state;
 
@@ -93,7 +96,7 @@ ALTER TABLE public.access_logs
   ADD CONSTRAINT date_check
   CHECK (date_open >= '2000-01-01');
 
-SELECT anon.anonymize_table('public.access_logs') as test7;
+SELECT anon.anonymize_table('public.access_logs', 'impexp') as test7;
 
 ROLLBACK TO initial_state;
 
@@ -125,7 +128,7 @@ SELECT anon.init();
 
 CREATE ROLE dump_anon;
 
-SECURITY LABEL FOR anon ON ROLE dump_anon IS 'MASKED';
+SECURITY LABEL FOR impexp ON ROLE dump_anon IS 'MASKED';
 
 GRANT USAGE ON SCHEMA anon TO dump_anon;
 GRANT SELECT ON ALL TABLES IN SCHEMA anon TO dump_anon;
@@ -141,5 +144,12 @@ FROM (SELECT val FROM anon.last_name ) AS x
 LIMIT 1;
 
 ROLLBACK TO initial_state;
+
+-- 12: Export
+
+-- displays only 'public.access_logs'
+SELECT a FROM anon.export_current_database_rules('impexp') AS a;
+-- displays nothing
+SELECT a FROM anon.export_current_database_rules(NULL) AS a;
 
 ROLLBACK;

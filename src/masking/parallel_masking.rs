@@ -1,4 +1,5 @@
 use crate::error;
+use crate::guc;
 use crate::masking::static_masking::anonymize_table;
 use crate::utils;
 use pgrx::bgworkers::*;
@@ -101,6 +102,7 @@ fn anonymize_tables_parallel(jobs: i32, policy: String, oids: Vec<pg_sys::Oid>) 
                 user: current_user,
                 policy: policy.clone(),
                 tables,
+                guc_privacy_by_default: crate::guc::ANON_PRIVACY_BY_DEFAULT.get(),
             };
             let worker_data = serde_json::to_string(&worker_data)
                 .expect("Failed to serialize bgwriter extra data");
@@ -203,16 +205,30 @@ fn masked_table_oids(
     policy: String,
     schema: Option<String>,
 ) -> Result<Vec<pg_sys::Oid>, spi::Error> {
-    let query = "
-        SELECT DISTINCT s.objoid
-        FROM pg_catalog.pg_seclabel s
-        JOIN pg_catalog.pg_class c ON c.oid = s.objoid
-        JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-        WHERE s.classoid = 'pg_class'::regclass
-        AND s.provider = $1
-        AND c.relkind IN ('r', 'p', 'm')
-        AND ($2 IS NULL OR n.nspname = $2)
-    ";
+    let query = if !guc::ANON_PRIVACY_BY_DEFAULT.get() {
+        "
+            SELECT DISTINCT s.objoid
+            FROM pg_catalog.pg_seclabel s
+            JOIN pg_catalog.pg_class c ON c.oid = s.objoid
+            JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE s.classoid = 'pg_class'::regclass
+            AND s.provider = $1
+            AND c.relkind IN ('r', 'p', 'm')
+            AND ($2 IS NULL OR n.nspname = $2)
+        "
+    } else {
+        // in anon.seclabels table and partition share the table tag
+        "
+            SELECT DISTINCT objoid
+            FROM anon.seclabels s
+            JOIN pg_catalog.pg_class c ON c.oid = s.objoid
+            JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+            WHERE s.objtype IN ('table', 'materialized view')
+            AND s.provider = $1
+            AND ($2 IS NULL OR n.nspname = $2)
+        "
+    };
+
     Spi::connect(|client| {
         let mut oids = Vec::new();
         for row in client.select(query, None, &[policy.into(), schema.into()])? {
@@ -234,6 +250,7 @@ struct ParallelMaskingWorkerData {
     pub database: pg_sys::Oid,
     pub user: pg_sys::Oid,
     pub policy: String,
+    pub guc_privacy_by_default: bool,
     pub tables: Vec<pg_sys::Oid>,
 }
 
@@ -245,7 +262,7 @@ struct ParallelMaskingWorkerData {
 #[unsafe(no_mangle)]
 extern "C-unwind" fn bgw_anon(pid: pg_sys::Datum) {
     let _pid = unsafe { i32::from_polymorphic_datum(pid, false, pg_sys::INT4OID) }
-        .expect("This argument was set at worker invocation");
+        .expect("The process pid was sent during worker invocation");
     let worker_data = BackgroundWorker::get_extra();
     let worker_data: ParallelMaskingWorkerData =
         serde_json::from_str(worker_data).expect("Failed to deserialize bgworker extra data");
@@ -254,6 +271,18 @@ extern "C-unwind" fn bgw_anon(pid: pg_sys::Datum) {
         Some(worker_data.database),
         Some(worker_data.user),
     );
+
+    // We set the privacy_by_default to on if it was set in the leader's session
+    if worker_data.guc_privacy_by_default {
+        unsafe {
+            pg_sys::SetConfigOption(
+                c"anon.privacy_by_default".as_ptr(),
+                c"true".as_ptr(),
+                pg_sys::GucContext::PGC_SUSET,
+                pg_sys::GucSource::PGC_S_SESSION,
+            )
+        };
+    };
 
     info!(
         "Background worker {} (PID: {:?}) started with tables oids: {:?}",
@@ -557,14 +586,9 @@ mod tests {
         let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_10_tables_with_fk_masked();
 
-        // i want to be sure that for 2 groups, tables are well distributed
-        //          group_id |                tables                | sum_rows
-        // ----------+--------------------------------------+----------
-        //         1 | {235763,235770,235782,235794,235806...} |      320
-        //         2 | {235811,235842} |      320
-        // (2 rows)
-        // in group 1 i expect 8 tables and oid are valid
-        // in group 2 i expect 2 tables and oid are valid
+        // I want to be sure that for 2 groups, tables are well distributed
+        // * group 1 i expect 8 tables and oid are valid
+        // * group 2 i expect 2 tables and oid are valid
         let oids = get_masked_table_oids(anon.clone()).unwrap();
 
         let result = dispatch_tables_oid(2, 1, &oids, anon.clone()).unwrap();
@@ -585,13 +609,10 @@ mod tests {
         let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_10_tables_with_fk_masked();
 
-        // for 3 groups
-        //  group_id |                tables                | sum_rows
-        // ----------+--------------------------------------+----------
-        //         1 | {235763,235770,235782,235794,235854} |      320
-        //         2 | {235811,235818,235830,235842}        |      220
-        //         3 | {235806}                             |      100
-        // (3 rows)
+        // For 3 groups, the expected repartition is;
+        // * grp 1: 5 tables
+        // * grp 2: 4 tables
+        // * grp 3: 1 table
         let oids = get_masked_table_oids(anon.clone()).unwrap();
         let result = dispatch_tables_oid(3, 1, &oids, anon.clone()).unwrap();
         assert_dispatch_result(result, 1, 8);
@@ -609,18 +630,13 @@ mod tests {
     fn test_get_10_linked_tables_by_masked_fk_4_groups() {
         // given 8 linked tables with masking rules on fk,
         // 2 tables with masking rules but not linked,
-        //then linked tables with their fk anon should be in the same group.
-        //         test=# with c1 as (
-        //     SELECT array_agg(attrelid) as array_agg FROM anon.pg_masking_rules
-        //     )
-        // select anon.dispatch(4,c1.array_agg) from c1;
-        //             dispatch
-        // ---------------------------------
-        //  (1,"{33948,33955,33967,33979}")
-        //  (2,"{33996,34003,34015,34027}")
-        //  (3,{33991})
-        //  (4,{34039})
-        // (4 rows)
+        // then linked tables with their fk anon should be in the same group.
+        //
+        // The expected repartition is;
+        // * grp 1: 4 tables
+        // * grp 2: 4 tables
+        // * grp 3: 1 table
+        // * grp 4: 1 table
 
         let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
         let _relid1 = fixture::create_10_tables_with_fk_masked();

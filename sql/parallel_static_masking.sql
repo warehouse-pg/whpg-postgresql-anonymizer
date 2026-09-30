@@ -13,11 +13,21 @@ AS
 $$
 WITH RECURSIVE
     is_masked_oid AS (
-        SELECT sl.objoid AS relid,            -- Table OID
-               sl.objsubid::integer AS attnum -- Column Attribute Number
-         FROM pg_seclabel sl
-        WHERE sl.provider = policy
-          AND sl.objsubid > 0
+         SELECT sl.objoid AS relid,            -- Table OID
+                sl.objsubid::integer AS attnum -- Column Attribute Number
+          FROM pg_seclabel sl
+         WHERE NOT pg_catalog.current_setting('anon.privacy_by_default')::BOOLEAN
+           AND sl.provider = policy
+           AND sl.objsubid > 0
+
+         UNION ALL
+
+         SELECT sl.objoid AS relid,            -- Table OID
+                sl.objsubid::integer AS attnum -- Column Attribute Number
+          FROM anon.seclabels sl
+         WHERE pg_catalog.current_setting('anon.privacy_by_default')::BOOLEAN
+           AND sl.provider = policy
+           AND sl.objsubid > 0
     ),
     children AS (
 

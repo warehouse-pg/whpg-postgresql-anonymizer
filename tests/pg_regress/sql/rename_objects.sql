@@ -62,26 +62,26 @@ SELECT anon.anonymize_column('employees','birth_date');
 
 SELECT employee_id,last_name,birth_date FROM employees;
 
-SELECT count(*) = 1 FROM anon.pg_masking_rules;
+SELECT count(*) = 1 FROM anon.user_rules;
 
 RESET ROLE;
 
 SAVEPOINT before_rename_schema;
 ALTER SCHEMA northwind RENAME TO nw;
-SELECT count(*) = 1 FROM anon.pg_masking_rules;
+SELECT count(*) = 1 FROM anon.user_rules;
 SELECT employee_id,last_name,birth_date FROM nw.employees;
 ROLLBACK TO before_rename_schema;
 
 
 SAVEPOINT before_rename_table;
 ALTER TABLE employees RENAME TO new_employees;
-SELECT count(*) = 1 FROM anon.pg_masking_rules;
+SELECT count(*) = 1 FROM anon.user_rules;
 SELECT employee_id,last_name,birth_date FROM new_employees;
 ROLLBACK TO before_rename_table;
 
 SAVEPOINT before_rename_column;
 ALTER TABLE employees RENAME COLUMN birth_date TO date_of_birth;
-SELECT count(*) = 0 FROM anon.pg_masking_rules;
+SELECT count(*) = 0 FROM anon.user_rules;
 SELECT employee_id,last_name,date_of_birth FROM employees;
 ROLLBACK TO before_rename_column;
 

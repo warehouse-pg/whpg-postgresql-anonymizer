@@ -34,8 +34,8 @@ SELECT jsonb_pretty(x) FROM anon.export_current_database_rules('impexp') AS F(x)
 
 SELECT provider, objtype, count(*)
   FROM anon.user_rules
- WHERE provider = 'impexp'
  GROUP BY ROLLUP (provider, objtype)
+HAVING provider = 'impexp'
  ORDER BY provider, objtype;
 
 SECURITY LABEL FOR impexp ON ROLE import_anna IS NULL;
@@ -52,8 +52,8 @@ SECURITY LABEL FOR impexp ON FUNCTION pg_catalog.md5(text) IS NULL;
 
 SELECT provider, objtype, count(*)
   FROM anon.user_rules
- WHERE provider = 'impexp'
  GROUP BY ROLLUP (provider, objtype)
+HAVING provider = 'impexp'
  ORDER BY provider, objtype;
 
 SELECT * FROM anon.import_roles_rules(
@@ -106,8 +106,8 @@ $$, 'impexp'
 
 SELECT provider, objtype, count(*)
   FROM anon.user_rules
- WHERE provider = 'impexp'
  GROUP BY ROLLUP (provider, objtype)
+HAVING provider = 'impexp'
  ORDER BY provider, objtype;
 
 ROLLBACK;

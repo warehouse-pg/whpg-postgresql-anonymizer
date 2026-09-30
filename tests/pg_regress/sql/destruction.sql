@@ -31,18 +31,15 @@ IS 'MASKED WITH VALUE 100';
 SELECT anon.anonymize_table('employee');
 
 SELECT count(*)=1
-FROM anon.pg_masking_rules
-WHERE masking_filter = '$$REDACTED$$';
+FROM anon.user_rules
+WHERE label LIKE '%$$REDACTED$$';
 
 SELECT count(*)=1
-FROM anon.pg_masking_rules
-WHERE masking_filter = 'NULL';
+FROM anon.user_rules
+WHERE label LIKE '%NULL%';
 
 SELECT count(*)=1
-FROM anon.pg_masking_rules
-WHERE masking_filter = '100';
-
-
-
+FROM anon.user_rules
+WHERE label LIKE '%100';
 
 ROLLBACK;

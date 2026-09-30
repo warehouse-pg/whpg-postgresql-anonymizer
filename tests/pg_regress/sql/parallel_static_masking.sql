@@ -172,6 +172,40 @@ SELECT pg_catalog.current_setting('max_worker_processes'),
        anon.anonymize_database_parallel(4,'devtests');
 
 RESET ROLE;
+SET anon.privacy_by_default TO true;
+SET ROLE parallelsm;
+
+SECURITY LABEL FOR devtests ON COLUMN employee.id IS 'NOT MASKED';
+SECURITY LABEL FOR devtests ON COLUMN employee.phone IS 'NOT MASKED';
+SECURITY LABEL FOR devtests ON COLUMN employee.iban IS 'NOT MASKED';
+SECURITY LABEL FOR devtests ON COLUMN call_history.fk_employee_phone IS 'NOT MASKED';
+SECURITY LABEL FOR devtests ON COLUMN profile.customer_id IS 'NOT MASKED';
+
+SELECT anon.anonymize_database_parallel(1,'devtests');
+
+SELECT bool_and(id IS NOT NULL), bool_and(phone IS NOT NULL),
+       bool_and(iban IS NOT NULL), bool_and(firstname IS NULL)
+  FROM employee;
+
+SELECT bool_and(id IS NULL), bool_and(fk_employee_phone IS NOT NULL)
+  FROM call_history;
+
+SELECT bool_and(id IS NULL), bool_and(customer_id IS NOT NULL)
+  FROM profile;
+
+-- Fill the extra data volume
+CREATE TABLE t1(i int);
+CREATE TABLE t2(i int);
+CREATE TABLE t3(i int);
+CREATE TABLE t4(i int);
+CREATE TABLE t5(i int);
+CREATE TABLE t6(i int);
+CREATE TABLE t7(i int);
+
+-- fails
+SELECT anon.anonymize_database_parallel(1,'devtests');
+
+RESET ROLE;
 
 -- Clean up
 ALTER DATABASE contrib_regression RESET anon.static_masking.drop_indexes;
@@ -180,6 +214,7 @@ DROP TABLE employee cascade;
 DROP TABLE call_history cascade;
 DROP TABLE profile cascade;
 DROP TABLE "Users";
+DROP TABLE t1, t2, t3, t4, t5, t6, t7;
 REVOKE USAGE, CREATE ON SCHEMA public         FROM parallelsm;
 REVOKE SELECT        ON TABLE  anon.email     FROM parallelsm;
 REVOKE SELECT        ON TABLE  anon.last_name FROM parallelsm;

@@ -291,7 +291,8 @@ SELECT anon.remove_masks_for_all_columns();
  t
 (1 row)
 
-SELECT COUNT(*)=0 FROM anon.pg_masking_rules;
+-- The tablesample rule for http_logs
+SELECT COUNT(*)=1 FROM anon.user_rules;
  ?column? 
 ----------
  t
@@ -305,7 +306,8 @@ SELECT anon.remove_masks_for_all_columns('anon');
  t
 (1 row)
 
-SELECT COUNT(*)=0 FROM anon.pg_masking_rules;
+-- The tablesample rule for http_logs
+SELECT COUNT(*)=1 FROM anon.user_rules;
  ?column? 
 ----------
  t
@@ -319,7 +321,8 @@ SELECT anon.remove_masks_for_all_columns('devtests');
  t
 (1 row)
 
-SELECT COUNT(*)!=0 FROM anon.pg_masking_rules;
+-- The tablesample rule for http_logs
+SELECT COUNT(*)!=1 FROM anon.user_rules;
  ?column? 
 ----------
  t

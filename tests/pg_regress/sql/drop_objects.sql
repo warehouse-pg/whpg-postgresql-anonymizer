@@ -61,22 +61,22 @@ SELECT anon.anonymize_column('employees','birth_date');
 
 SELECT employee_id,last_name,birth_date FROM employees;
 
-SELECT count(*) = 1 FROM anon.pg_masking_rules;
+SELECT count(*) = 1 FROM anon.user_rules;
 
 SAVEPOINT before_drop_table;
 DROP TABLE northwind;
-SELECT count(*) = 0 FROM anon.pg_masking_rules;
+SELECT count(*) = 0 FROM anon.user_rules;
 ROLLBACK TO before_drop_table;
 
 
 SAVEPOINT before_drop_schema;
 DROP SCHEMA northwind CASCADE;
-SELECT count(*) = 0 FROM anon.pg_masking_rules;
+SELECT count(*) = 0 FROM anon.user_rules;
 ROLLBACK TO before_drop_schema;
 
 SAVEPOINT before_drop_column;
 ALTER TABLE employees DROP COLUMN birth_date;
-SELECT count(*) = 0 FROM anon.pg_masking_rules;
+SELECT count(*) = 0 FROM anon.user_rules;
 ROLLBACK TO before_drop_column;
 
 

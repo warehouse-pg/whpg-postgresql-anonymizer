@@ -517,6 +517,7 @@ fn get_rules_for_provider_in_current_database(
               WHERE provider = $1
                 AND objnamespace IS NOT NULL
                 AND objtype IN ('schema', 'function', 'procedures', 'table', 'foreign table', 'view', 'materialized view')
+                AND label IS NOT NULL
               ORDER BY full_objname, objtype, objsubtype NULLS LAST
          ",
         None,

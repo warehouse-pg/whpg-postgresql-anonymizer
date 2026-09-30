@@ -57,7 +57,8 @@ END$$;
 
 SET ROLE mallory_the_masked_user;
 
-SELECT COUNT(*)=1 FROM anon.pg_masking_rules;
+-- Column: public.t1.t and role: mallory_the_masked_user
+SELECT COUNT(*)=2 FROM anon.user_rules;
 
 -- SHOULD FAIL
 SAVEPOINT fail_seclabel_on_role;

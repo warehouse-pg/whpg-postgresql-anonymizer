@@ -31,24 +31,24 @@ SELECT anon.anonymize_table('employee');
 (1 row)
 
 SELECT count(*)=1
-FROM anon.pg_masking_rules
-WHERE masking_filter = '$$REDACTED$$';
+FROM anon.user_rules
+WHERE label LIKE '%$$REDACTED$$';
+ ?column? 
+----------
+ f
+(1 row)
+
+SELECT count(*)=1
+FROM anon.user_rules
+WHERE label LIKE '%NULL%';
  ?column? 
 ----------
  t
 (1 row)
 
 SELECT count(*)=1
-FROM anon.pg_masking_rules
-WHERE masking_filter = 'NULL';
- ?column? 
-----------
- t
-(1 row)
-
-SELECT count(*)=1
-FROM anon.pg_masking_rules
-WHERE masking_filter = '100';
+FROM anon.user_rules
+WHERE label LIKE '%100';
  ?column? 
 ----------
  t

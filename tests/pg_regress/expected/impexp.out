@@ -75,8 +75,8 @@ SELECT jsonb_pretty(x) FROM anon.export_current_database_rules('impexp') AS F(x)
 
 SELECT provider, objtype, count(*)
   FROM anon.user_rules
- WHERE provider = 'impexp'
  GROUP BY ROLLUP (provider, objtype)
+HAVING provider = 'impexp'
  ORDER BY provider, objtype;
  provider | objtype | count 
 ----------+---------+-------
@@ -86,8 +86,7 @@ SELECT provider, objtype, count(*)
  impexp   | table   |     1
  impexp   | view    |     1
  impexp   |         |     7
-          |         |     7
-(7 rows)
+(6 rows)
 
 SECURITY LABEL FOR impexp ON ROLE import_anna IS NULL;
 SECURITY LABEL FOR impexp ON SCHEMA test IS NULL;
@@ -99,13 +98,12 @@ SECURITY LABEL FOR impexp ON COLUMN test.v.t IS NULL;
 SECURITY LABEL FOR impexp ON FUNCTION pg_catalog.md5(text) IS NULL;
 SELECT provider, objtype, count(*)
   FROM anon.user_rules
- WHERE provider = 'impexp'
  GROUP BY ROLLUP (provider, objtype)
+HAVING provider = 'impexp'
  ORDER BY provider, objtype;
  provider | objtype | count 
 ----------+---------+-------
-          |         |     0
-(1 row)
+(0 rows)
 
 SELECT * FROM anon.import_roles_rules(
 $$
@@ -165,8 +163,8 @@ $$, 'impexp'
 
 SELECT provider, objtype, count(*)
   FROM anon.user_rules
- WHERE provider = 'impexp'
  GROUP BY ROLLUP (provider, objtype)
+HAVING provider = 'impexp'
  ORDER BY provider, objtype;
  provider | objtype | count 
 ----------+---------+-------
@@ -176,8 +174,7 @@ SELECT provider, objtype, count(*)
  impexp   | table   |     1
  impexp   | view    |     1
  impexp   |         |     7
-          |         |     7
-(7 rows)
+(6 rows)
 
 ROLLBACK;
 -- Error: Wrong policy

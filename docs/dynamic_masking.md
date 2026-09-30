@@ -88,6 +88,21 @@ Principles
 [Row Security Policies]: https://www.postgresql.org/docs/current/ddl-rowsecurity.html
 
 
+Generated columns
+------------------------------------------------------------------------------
+
+Generated columns are recomputed from the masked values of their source columns
+by default. To return a generated column's original stored value instead,
+label it as `NOT MASKED` in the active masking policy:
+
+```sql
+SECURITY LABEL FOR anon ON COLUMN users.email_hash IS 'NOT MASKED';
+```
+
+This keeps `email_hash` unchanged while `email` remains dynamically masked.
+Removing the label restores recomputation from masked values.
+
+
 Limitations
 ------------------------------------------------------------------------------
 

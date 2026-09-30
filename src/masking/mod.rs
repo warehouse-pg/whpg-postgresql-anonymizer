@@ -199,7 +199,7 @@ pub fn subquery(relid: pg_sys::Oid, inherit: bool, policy: String) -> Option<Str
         return None;
     }
 
-    let gen_expressions = generation_expressions(relid);
+    let gen_expressions = generation_expressions(relid, &policy);
 
     let tablename = utils::get_relation_qualified_name(relid)?;
 
@@ -264,12 +264,13 @@ fn cast_as_regtype(value: String, atttypid: pg_sys::Oid, atttypmod: i32) -> Stri
     format!("CAST({value} AS {type_extended})")
 }
 
-/// Returns a String and bool
-///
 /// The String is the list of "select clause filters" containing the column
-/// names or the generation expression for generated columns.
+/// names or the generation expression for generated columns, unless they are
+/// explicitly NOT MASKED in the active policy.
 ///
-fn generation_expressions(relid: pg_sys::Oid) -> String {
+fn generation_expressions(relid: pg_sys::Oid, policy: &str) -> String {
+    use crate::rule::column::Column;
+
     let mut table_has_one_generated_column = false;
 
     // SAFETY: `pg_sys::relation_open()` will raise XX000
@@ -282,7 +283,10 @@ fn generation_expressions(relid: pg_sys::Oid) -> String {
             continue;
         }
         let attname_quoted = utils::quote_name_data(&attribute.attname);
-        let generation_expression = default_for_att(&relation, attribute, true);
+        let generation_expression = default_for_att(&relation, attribute, true).filter(|_| {
+            !Column::from_seclabel(relid, attribute.attnum as i32, policy)
+                .is_ok_and(|rule| rule.is_not_masked())
+        });
 
         if let Some(filter_value) = generation_expression {
             table_has_one_generated_column = true;

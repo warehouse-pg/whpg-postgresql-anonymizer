@@ -49,6 +49,76 @@ WHERE name = 'Michael Jordan';
  t
 (1 row)
 
+-- NOT MASKED preserves the stored value while the source remains masked.
+SECURITY LABEL FOR anon ON COLUMN nba.player.height_in IS 'NOT MASKED';
+SET ROLE bob;
+SELECT height_cm = 188 AND height_in = 198 / 2.54
+FROM nba.player
+WHERE name = 'Michael Jordan';
+ ?column? 
+----------
+ t
+(1 row)
+
+COPY (
+  SELECT height_in = 231 / 2.54
+  FROM nba.player
+  WHERE name = 'Manute Bol'
+) TO STDOUT;
+t
+RESET ROLE;
+-- The exemption also applies with privacy by default enabled.
+SET anon.privacy_by_default TO true;
+SET ROLE bob;
+SELECT bool_and(height_in = (height_cm + 10) / 2.54) FROM nba.player;
+ bool_and 
+----------
+ t
+(1 row)
+
+RESET ROLE;
+SET anon.privacy_by_default TO false;
+-- Other generated columns still use the masked source value.
+ALTER TABLE nba.player ADD COLUMN height_mm INT
+  GENERATED ALWAYS AS (height_cm * 10) STORED;
+SET ROLE bob;
+SELECT height_in = 198 / 2.54 AND height_mm = 1880
+FROM nba.player
+WHERE name = 'Michael Jordan';
+ ?column? 
+----------
+ t
+(1 row)
+
+RESET ROLE;
+-- A label in another policy does not prevent recomputation.
+SECURITY LABEL FOR anon ON COLUMN nba.player.height_in IS NULL;
+SECURITY LABEL FOR devtests ON COLUMN nba.player.height_in IS 'NOT MASKED';
+SET ROLE bob;
+SELECT height_cm = 188 AND height_in = 188 / 2.54
+FROM nba.player
+WHERE name = 'Michael Jordan';
+ ?column? 
+----------
+ t
+(1 row)
+
+RESET ROLE;
+-- NOT MASKED is also respected when a non-default policy is active.
+SECURITY LABEL FOR devtests ON COLUMN nba.player.height_cm
+  IS 'MASKED WITH VALUE 188';
+SECURITY LABEL FOR anon ON ROLE bob IS NULL;
+SECURITY LABEL FOR devtests ON ROLE bob IS 'MASKED';
+SET ROLE bob;
+SELECT height_cm = 188 AND height_in = 198 / 2.54 AND height_mm = 1880
+FROM nba.player
+WHERE name = 'Michael Jordan';
+ ?column? 
+----------
+ t
+(1 row)
+
+RESET ROLE;
 SET anon.transparent_dynamic_masking TO false;
 SET ROLE bob;
 --

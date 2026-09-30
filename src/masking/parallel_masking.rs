@@ -107,6 +107,11 @@ fn anonymize_tables_parallel(jobs: i32, policy: String, oids: Vec<pg_sys::Oid>) 
             let worker_data = serde_json::to_string(&worker_data)
                 .expect("Failed to serialize bgwriter extra data");
 
+            assert!(
+                worker_data.len() < 128,
+                "Worker init failed: The exta data sent to the worker is too big (>127 chars)"
+            );
+
             let worker = BackgroundWorkerBuilder::new(&format!("worker_{}", group_idx))
                 .set_function("bgw_anon")
                 .set_library("anon")
@@ -245,12 +250,25 @@ fn masked_table_oids(
 // Background worker
 //------------------------------------------------------------------------
 
+/// The parallel masking worker data sent by the leader
+///
+/// The parallel worker starts a new session, all parameters set in
+/// the leader's environment must be sent via this struct to be
+/// initialised in the workers's session.
+///
+/// This area is limited to 128 chars including the null terminator. To
+/// save space we serialize with small name. IT DOESN'T SOLVE THE PROBLEM.
 #[derive(Debug, Serialize, Deserialize)]
 struct ParallelMaskingWorkerData {
+    #[serde(rename = "d")]
     pub database: pg_sys::Oid,
+    #[serde(rename = "u")]
     pub user: pg_sys::Oid,
+    #[serde(rename = "p")]
     pub policy: String,
+    #[serde(rename = "g")]
     pub guc_privacy_by_default: bool,
+    #[serde(rename = "t")]
     pub tables: Vec<pg_sys::Oid>,
 }
 

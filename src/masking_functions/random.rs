@@ -9,6 +9,10 @@ use pgrx::prelude::*;
 use rand::Rng;
 use std::str::FromStr;
 
+// Random functions must be marked PARALLEL RESTRICTED because they access
+// a backend-local state that the system cannot synchronize across workers.
+// https://www.postgresql.org/docs/current/parallel-safety.html#PARALLEL-LABELING
+
 //----------------------------------------------------------------------------
 // Range Conversions
 //----------------------------------------------------------------------------
@@ -96,7 +100,8 @@ fn range_isize_from_i64(r: Range<i64>) -> Option<core::ops::Range<isize>> {
 // because fake-rs generates dates with year 0 (e.g. 0000-10-14)
 // and Postgres does not accept that
 // https://github.com/cksac/fake-rs/issues/177
-pub fn date() -> pgrx::datum::TimestampWithTimeZone {
+#[pg_extern(schema = "anon", parallel_restricted)]
+fn random_date() -> pgrx::datum::TimestampWithTimeZone {
     let day_one = "1900-01-01T00:00:00+00:00";
     let d = chrono::DateTime::parse_from_rfc3339(day_one).unwrap();
     let val: String = DateTimeAfter(EN, d.into()).fake();
@@ -125,7 +130,8 @@ pub fn date_before(t: pgrx::datum::TimestampWithTimeZone)
 }
 */
 
-pub fn time() -> pgrx::datum::Time {
+#[pg_extern(schema = "anon", parallel_restricted)]
+fn random_time() -> pgrx::datum::Time {
     let val: String = fake::faker::chrono::raw::Time(EN).fake();
     pgrx::datum::Time::from_str(&val).unwrap()
 }
@@ -134,35 +140,111 @@ pub fn time() -> pgrx::datum::Time {
 // Numbers
 //----------------------------------------------------------------------------
 
-pub fn bigint(r: Range<i64>) -> Option<i64> {
+// BIGINT
+
+#[pg_extern(schema = "anon", parallel_restricted)]
+fn random_in_int8range(r: Range<i64>) -> Option<i64> {
     Some(i64::try_from(range_isize_from_i64(r)?.fake::<isize>()).expect("Out of Bound"))
 }
 
-pub fn double_precision(r: Range<pgrx::AnyNumeric>) -> Option<f64> {
-    Some(range_f64(r)?.fake::<f64>())
+// +1 because the stop parameter is inclusive
+// but the range upper bound is exclusive
+#[pg_extern(schema = "anon", parallel_restricted)]
+fn random_bigint_between(start: i64, stop: i64) -> Option<i64> {
+    random_in_int8range(Range::<i64>::new(start, stop + 1))
 }
 
-pub fn int(r: Range<i32>) -> Option<i32> {
+// INT
+#[pg_extern(schema = "anon", parallel_restricted)]
+fn random_in_int4range(r: Range<i32>) -> Option<i32> {
     Some(i32::try_from(range_isize(r)?.fake::<isize>()).expect("Out of Bound"))
 }
 
-pub fn number_with_format(format: String) -> String {
+// +1 because the stop parameter is inclusive
+// but the range upper bound is exclusive
+#[pg_extern(schema = "anon", parallel_restricted)]
+fn random_int_between(start: i32, stop: i32) -> Option<i32> {
+    random_in_int4range(Range::<i32>::new(start, stop + 1))
+}
+
+// numbers
+// String representations of a number
+
+#[pg_extern(schema = "anon", parallel_restricted)]
+fn random_number_with_format(format: String) -> String {
     NumberWithFormat(EN, &format).fake()
 }
 
-pub fn numeric(r: Range<pgrx::AnyNumeric>) -> Option<pgrx::AnyNumeric> {
+// PHONE
+#[pg_extern(schema = "anon", parallel_restricted)]
+fn random_phone() -> String {
+    random_number_with_format("0#########".to_string())
+}
+
+#[pg_extern(schema = "anon", parallel_restricted)]
+fn random_phone_with_format(format: String) -> String {
+    random_number_with_format(format)
+}
+
+// Return `prefix` followed by 9 random digits
+#[pg_extern(
+    schema = "anon",
+    name = "random_phone",
+    parallel_restricted,
+    cost = 100
+)]
+fn random_phone_with_prefix(prefix: String) -> String {
+    random_number_with_format(format!("{prefix}#########"))
+}
+
+#[pg_extern(schema = "anon", parallel_restricted)]
+fn random_zip() -> String {
+    random_number_with_format("#####".to_string())
+}
+
+//
+// FLOATS
+//
+
+#[pg_extern(schema = "anon", parallel_restricted)]
+pub fn random_double_precision(r: Range<pgrx::AnyNumeric>) -> Option<f64> {
+    Some(range_f64(r)?.fake::<f64>())
+}
+
+#[pg_extern(schema = "anon", name = "random_double_precision", parallel_restricted)]
+fn random_double_precision_between(start: f64, stop: f64) -> Option<f64> {
+    let range = Range::<AnyNumeric>::new(
+        AnyNumeric::try_from(start).unwrap(),
+        AnyNumeric::try_from(stop).unwrap(),
+    );
+    random_double_precision(range)
+}
+
+#[pg_extern(schema = "anon", parallel_restricted)]
+fn random_in_numrange(r: Range<pgrx::AnyNumeric>) -> Option<pgrx::AnyNumeric> {
     Some(pgrx::AnyNumeric::try_from(range_f64(r)?.fake::<f64>()).expect("Out of Bound"))
 }
 
-pub fn real(r: Range<pgrx::AnyNumeric>) -> Option<f32> {
+#[pg_extern(schema = "anon", parallel_restricted)]
+fn random_real(r: Range<pgrx::AnyNumeric>) -> Option<f32> {
     Some(range_f32(r)?.fake::<f32>())
+}
+
+#[pg_extern(schema = "anon", name = "random_real", parallel_restricted)]
+fn random_real_between(start: f32, stop: f32) -> Option<f32> {
+    let range = Range::<AnyNumeric>::new(
+        AnyNumeric::try_from(start).unwrap(),
+        AnyNumeric::try_from(stop).unwrap(),
+    );
+    random_real(range)
 }
 
 //----------------------------------------------------------------------------
 // Strings
 //----------------------------------------------------------------------------
 
-pub fn string(r: Range<i32>) -> Option<String> {
+#[pg_extern(schema = "anon", parallel_restricted)]
+fn random_string(r: Range<i32>) -> Option<String> {
     Some(range_usize(r)?.fake::<String>())
 }
 
@@ -171,7 +253,13 @@ pub fn string(r: Range<i32>) -> Option<String> {
 /// Until version 3.2.2 this was a SQL wrapper calling string() with
 /// `int4range(l,l+1)`. The bounds are built the same way, including the int4
 /// overflow that l = INT_MAX used to raise.
-pub fn string_of_length(l: i32) -> Option<String> {
+#[pg_extern(
+    schema = "anon",
+    name = "random_string",
+    parallel_restricted,
+    cost = 100
+)]
+fn random_string_of_length(l: i32) -> Option<String> {
     if l == i32::MAX {
         pgrx::ereport!(
             ERROR,
@@ -190,6 +278,7 @@ pub fn string_of_length(l: i32) -> Option<String> {
 // GPS Coordinates using the Point type
 //----------------------------------------------------------------------------
 
+#[pg_extern(schema = "anon", parallel_restricted)]
 pub fn random_gps_coordinates() -> pgrx::pg_sys::Point {
     // This rounding method has problems with big and tiny numbers. For GPS
     // coordinates, it shouldn't matter since it's clamped between (-180° and
@@ -204,6 +293,7 @@ pub fn random_gps_coordinates() -> pgrx::pg_sys::Point {
 // Points
 //----------------------------------------------------------------------------
 
+#[pg_extern(schema = "anon", parallel_restricted)]
 pub fn random_point_in_box(rect: pgrx::pg_sys::BOX) -> pgrx::pg_sys::Point {
     // Any two opposite corners can be supplied on input of a box, but the values
     // will be reordered by PostgreSQL as needed to store the upper right and lower
@@ -223,33 +313,121 @@ use pgrx::prelude::*;
 #[cfg(any(test, feature = "pg_test"))]
 #[pg_schema]
 mod tests {
-    use crate::random::*;
+    use super::*;
 
     #[pg_test]
-    fn test_int() {
-        assert!(int(pgrx::Range::<i32>::new(1, 10)).is_some());
-        assert!(int(pgrx::Range::<i32>::new(-10, -1)).is_some());
-        assert_eq!(int(pgrx::Range::<i32>::new(1, 2)), Some(1));
-        assert!(int(pgrx::Range::<i32>::new(None, 10)).is_none());
-        assert!(int(pgrx::Range::<i32>::new(1, None)).is_none());
-        assert!(int(pgrx::Range::<i32>::new(None, None)).is_none());
+    fn test_random_time() {
+        assert!(random_time().into_datum().is_some());
     }
 
     #[pg_test]
-    fn test_string() {
-        assert!(string(pgrx::Range::<i32>::new(1, 10)).is_some());
-        assert!(string(pgrx::Range::<i32>::new(None, 10)).is_none());
-        assert!(string(pgrx::Range::<i32>::new(1, None)).is_none());
-        assert!(string(pgrx::Range::<i32>::new(None, None)).is_none());
+    fn test_random_date() {
+        assert!(random_date().into_datum().is_some());
+    }
+
+    #[pg_test]
+    fn test_random_in_int8range() {
+        let range = Range::<i64>::new(1, 10);
+        assert!(random_in_int8range(range).is_some());
+    }
+
+    #[pg_test]
+    fn test_random_bigint_between() {
+        assert!(random_bigint_between(1, 10).is_some());
+    }
+
+    #[pg_test]
+    fn test_random_in_int4range() {
+        let range = Range::<i32>::new(1, 10);
+        assert!(random_in_int4range(range).is_some());
+    }
+
+    #[pg_test]
+    fn test_random_int_between() {
+        assert!(random_int_between(1, 10).is_some());
+    }
+
+    #[pg_test]
+    fn test_random_number_with_format() {
+        let format = "###-###".to_string();
+        assert!(random_number_with_format(format).into_datum().is_some());
+    }
+
+    #[pg_test]
+    fn test_random_double_precision() {
+        assert!(random_double_precision_between(111.1, 999.9).unwrap() > 0.0);
+        assert!(random_double_precision_between(111.1, 999.9).unwrap() < 1000.0);
+    }
+
+    #[pg_test]
+    fn test_random_in_numrange() {
+        let range = Range::<AnyNumeric>::new(AnyNumeric::from(1), AnyNumeric::from(10));
+        assert!(random_in_numrange(range).is_some());
+    }
+
+    #[pg_test]
+    fn test_random_real() {
+        assert!(random_real_between(1.1, 10.333).unwrap() > 0.0);
+        assert!(random_real_between(1.1, 10.333).unwrap() < 11.0);
+    }
+
+    #[pg_test]
+    fn test_random_phone() {
+        assert!(random_phone().into_datum().is_some());
+    }
+
+    #[pg_test]
+    fn test_random_phone_with_format() {
+        let format = "###-###-####".to_string();
+        assert!(random_phone_with_format(format).into_datum().is_some());
+    }
+
+    #[pg_test]
+    fn test_random_phone_with_prefix() {
+        let phone = random_phone_with_prefix("0033".to_string());
+        assert_eq!(phone.len(), 13);
+        assert!(phone.starts_with("0033"));
+        assert!(phone.chars().all(|c| c.is_ascii_digit()));
+    }
+
+    #[pg_test]
+    fn test_random_zip() {
+        assert!(random_zip().into_datum().is_some());
+    }
+
+    #[pg_test]
+    fn test_random_string() {
+        let range = Range::<i32>::new(5, 10);
+        assert!(random_string(range).is_some());
+        assert!(random_string(pgrx::Range::<i32>::new(1, 10)).is_some());
+        assert!(random_string(pgrx::Range::<i32>::new(None, 10)).is_none());
+        assert!(random_string(pgrx::Range::<i32>::new(1, None)).is_none());
+        assert!(random_string(pgrx::Range::<i32>::new(None, None)).is_none());
+    }
+
+    #[pg_test]
+    fn test_random_string_of_length() {
+        assert_eq!(random_string_of_length(0), Some("".to_string()));
+        assert_eq!(random_string_of_length(10).unwrap().len(), 10);
+    }
+
+    #[pg_test]
+    fn test_int() {
+        assert_eq!(random_in_int4range(pgrx::Range::<i32>::new(1, 2)), Some(1));
+        assert!(random_in_int4range(pgrx::Range::<i32>::new(1, 10)).is_some());
+        assert!(random_in_int4range(pgrx::Range::<i32>::new(-10, -1)).is_some());
+        assert!(random_in_int4range(pgrx::Range::<i32>::new(None, 10)).is_none());
+        assert!(random_in_int4range(pgrx::Range::<i32>::new(1, None)).is_none());
+        assert!(random_in_int4range(pgrx::Range::<i32>::new(None, None)).is_none());
     }
 
     #[pg_test]
     fn test_bigint() {
-        assert!(bigint(pgrx::Range::<i64>::new(1, 10)).is_some());
-        assert!(bigint(pgrx::Range::<i64>::new(-10, -1)).is_some());
-        assert!(bigint(pgrx::Range::<i64>::new(None, 10)).is_none());
-        assert!(bigint(pgrx::Range::<i64>::new(1, None)).is_none());
-        assert!(bigint(pgrx::Range::<i64>::new(None, None)).is_none());
+        assert!(random_in_int8range(pgrx::Range::<i64>::new(1, 10)).is_some());
+        assert!(random_in_int8range(pgrx::Range::<i64>::new(-10, -1)).is_some());
+        assert!(random_in_int8range(pgrx::Range::<i64>::new(None, 10)).is_none());
+        assert!(random_in_int8range(pgrx::Range::<i64>::new(1, None)).is_none());
+        assert!(random_in_int8range(pgrx::Range::<i64>::new(None, None)).is_none());
     }
 
     #[pg_test]
@@ -264,7 +442,9 @@ mod tests {
         assert!(range_f32(pgrx::Range::<pgrx::AnyNumeric>::new(minus_one, minus_ten)).is_some());
         assert!(range_f32(pgrx::Range::<pgrx::AnyNumeric>::new(None, six)).is_none());
         assert!(range_f32(pgrx::Range::<pgrx::AnyNumeric>::new(two, None)).is_none());
-        assert!(double_precision(pgrx::Range::<pgrx::AnyNumeric>::new(None, None)).is_none());
+        assert!(
+            random_double_precision(pgrx::Range::<pgrx::AnyNumeric>::new(None, None)).is_none()
+        );
     }
 
     #[pg_test]
@@ -290,13 +470,16 @@ mod tests {
         let ten = pgrx::AnyNumeric::from(10);
         let minus_one = pgrx::AnyNumeric::from(-1);
         let minus_ten = pgrx::AnyNumeric::from(-10);
-        assert!(double_precision(pgrx::Range::<pgrx::AnyNumeric>::new(one, ten)).is_some());
+        assert!(random_double_precision(pgrx::Range::<pgrx::AnyNumeric>::new(one, ten)).is_some());
         assert!(
-            double_precision(pgrx::Range::<pgrx::AnyNumeric>::new(minus_ten, minus_one)).is_some()
+            random_double_precision(pgrx::Range::<pgrx::AnyNumeric>::new(minus_ten, minus_one))
+                .is_some()
         );
-        assert!(double_precision(pgrx::Range::<pgrx::AnyNumeric>::new(None, six)).is_none());
-        assert!(double_precision(pgrx::Range::<pgrx::AnyNumeric>::new(two, None)).is_none());
-        assert!(double_precision(pgrx::Range::<pgrx::AnyNumeric>::new(None, None)).is_none());
+        assert!(random_double_precision(pgrx::Range::<pgrx::AnyNumeric>::new(None, six)).is_none());
+        assert!(random_double_precision(pgrx::Range::<pgrx::AnyNumeric>::new(two, None)).is_none());
+        assert!(
+            random_double_precision(pgrx::Range::<pgrx::AnyNumeric>::new(None, None)).is_none()
+        );
     }
 
     #[pg_test]
@@ -307,11 +490,14 @@ mod tests {
         let ten = pgrx::AnyNumeric::from(10);
         let minus_one = pgrx::AnyNumeric::from(-1);
         let minus_ten = pgrx::AnyNumeric::from(-10);
-        assert!(numeric(pgrx::Range::<pgrx::AnyNumeric>::new(one, ten)).is_some());
-        assert!(numeric(pgrx::Range::<pgrx::AnyNumeric>::new(minus_ten, minus_one)).is_some());
-        assert!(numeric(pgrx::Range::<pgrx::AnyNumeric>::new(None, six)).is_none());
-        assert!(numeric(pgrx::Range::<pgrx::AnyNumeric>::new(two, None)).is_none());
-        assert!(numeric(pgrx::Range::<pgrx::AnyNumeric>::new(None, None)).is_none());
+        assert!(random_in_numrange(pgrx::Range::<pgrx::AnyNumeric>::new(one, ten)).is_some());
+        assert!(
+            random_in_numrange(pgrx::Range::<pgrx::AnyNumeric>::new(minus_ten, minus_one))
+                .is_some()
+        );
+        assert!(random_in_numrange(pgrx::Range::<pgrx::AnyNumeric>::new(None, six)).is_none());
+        assert!(random_in_numrange(pgrx::Range::<pgrx::AnyNumeric>::new(two, None)).is_none());
+        assert!(random_in_numrange(pgrx::Range::<pgrx::AnyNumeric>::new(None, None)).is_none());
     }
 
     #[pg_test]
@@ -322,16 +508,16 @@ mod tests {
         let ten = pgrx::AnyNumeric::from(10);
         let minus_one = pgrx::AnyNumeric::from(-1);
         let minus_ten = pgrx::AnyNumeric::from(-10);
-        assert!(real(pgrx::Range::<pgrx::AnyNumeric>::new(one, ten)).is_some());
-        assert!(real(pgrx::Range::<pgrx::AnyNumeric>::new(minus_ten, minus_one)).is_some());
-        assert!(real(pgrx::Range::<pgrx::AnyNumeric>::new(None, six)).is_none());
-        assert!(real(pgrx::Range::<pgrx::AnyNumeric>::new(two, None)).is_none());
-        assert!(real(pgrx::Range::<pgrx::AnyNumeric>::new(None, None)).is_none());
+        assert!(random_real(pgrx::Range::<pgrx::AnyNumeric>::new(one, ten)).is_some());
+        assert!(random_real(pgrx::Range::<pgrx::AnyNumeric>::new(minus_ten, minus_one)).is_some());
+        assert!(random_real(pgrx::Range::<pgrx::AnyNumeric>::new(None, six)).is_none());
+        assert!(random_real(pgrx::Range::<pgrx::AnyNumeric>::new(two, None)).is_none());
+        assert!(random_real(pgrx::Range::<pgrx::AnyNumeric>::new(None, None)).is_none());
     }
 
     #[pg_test]
     fn test_date() {
-        assert!(!date().to_string().is_empty());
+        assert!(!random_date().to_string().is_empty());
     }
 
     /*
@@ -352,11 +538,11 @@ mod tests {
 
     #[pg_test]
     fn test_time() {
-        assert!(!time().to_string().is_empty());
+        assert!(!random_time().to_string().is_empty());
     }
 
     #[pg_test]
     fn test_number_with_format() {
-        assert_eq!(number_with_format("###-###".to_string()).len(), 7);
+        assert_eq!(random_number_with_format("###-###".to_string()).len(), 7);
     }
 }

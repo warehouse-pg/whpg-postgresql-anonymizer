@@ -17,7 +17,6 @@ mod log;
 mod macros;
 mod masking;
 mod masking_functions;
-mod noise;
 mod pseudo;
 mod random;
 pub mod re;
@@ -84,7 +83,6 @@ mod anon {
     //------------------------------------------------------------------------
     use crate::dummy;
     use crate::impexp;
-    use crate::noise;
     use fake::Fake;
     use fake::locales::*;
 
@@ -329,17 +327,6 @@ mod anon {
     #[pg_extern(name = "random_string", parallel_restricted, cost = 100)]
     pub fn random_string_of_length(l: i32) -> Option<String> {
         random::string_of_length(l)
-    }
-
-    // GPS coordinates
-
-    #[pg_extern()]
-    pub fn noisy_gps_coordinates(
-        origin: pgrx::pg_sys::Point,
-        radius: default!(f64, "10.0"),
-        is_metric: default!(bool, "true"),
-    ) -> pgrx::pg_sys::Point {
-        noise::noisy_gps_coordinates(origin, radius, is_metric)
     }
 
     #[pg_extern()]

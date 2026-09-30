@@ -4,10 +4,11 @@ use rand::Rng;
 // GPS Coordinates using the Point type
 //----------------------------------------------------------------------------
 
-pub fn noisy_gps_coordinates(
+#[pgrx::pg_extern(schema = "anon")]
+fn noisy_gps_coordinates(
     origin: pgrx::pg_sys::Point,
-    radius: f64,
-    is_metric: bool,
+    radius: pgrx::default!(f64, "10.0"),
+    is_metric: pgrx::default!(bool, "true"),
 ) -> pgrx::pg_sys::Point {
     // find where we want to go in a circle around origin
     let angle = rand::thread_rng().gen_range(0.0..(2.0 * std::f64::consts::PI));

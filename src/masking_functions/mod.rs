@@ -1,3 +1,4 @@
+mod dummy;
 mod image;
 mod ldp;
 mod noise;

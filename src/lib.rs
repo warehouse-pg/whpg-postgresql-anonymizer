@@ -4,7 +4,6 @@ use pgrx::prelude::*;
 use std::ffi::CString;
 
 mod compat;
-mod dummy;
 mod error;
 mod fixture;
 mod guc;
@@ -57,11 +56,6 @@ extension_sql_file!("../sql/replica_masking.sql", requires = ["anon"]);
 extension_sql_file!("../sql/custom_values.sql", requires = ["anon"]);
 extension_sql_file!("../sql/array.sql", requires = ["anon"]);
 
-extension_sql_file!(
-    "../sql/data/street_name.sql",
-    requires = ["anon", anon::dummy_street_name]
-);
-
 // GCOVR_EXCL_STOP
 
 pgrx::pg_module_magic!();
@@ -74,143 +68,8 @@ pgrx::pg_module_magic!();
 
 #[pg_schema]
 mod anon {
-    use pgrx::prelude::*;
-
-    //------------------------------------------------------------------------
-    // Dummy Functions
-    //------------------------------------------------------------------------
-    use crate::dummy;
     use crate::impexp;
-    use fake::Fake;
-    use fake::locales::*;
-
-    // Address
-    use fake::faker::address::raw::*;
-    dummy::declare_l10n_fn_String!(dummy_city_prefix, CityPrefix);
-    dummy::declare_l10n_fn_String!(dummy_city_suffix, CitySuffix);
-    dummy::declare_l10n_fn_String!(dummy_city_name, CityName);
-    dummy::declare_l10n_fn_String!(dummy_country_name, CountryName);
-    dummy::declare_l10n_fn_String!(dummy_country_code, CountryCode);
-    dummy::declare_l10n_fn_String!(dummy_street_suffix, StreetSuffix);
-    dummy::declare_l10n_fn_String!(dummy_street_name, StreetName);
-    dummy::declare_l10n_fn_String!(dummy_timezone, TimeZone);
-    dummy::declare_l10n_fn_String!(dummy_state_name, StateName);
-    dummy::declare_l10n_fn_String!(dummy_state_abbr, StateAbbr);
-    dummy::declare_l10n_fn_String!(dummy_secondary_address_type, SecondaryAddressType);
-    dummy::declare_l10n_fn_String!(dummy_secondary_address, SecondaryAddress);
-    dummy::declare_l10n_fn_String!(dummy_zip_code, ZipCode);
-    dummy::declare_l10n_fn_String!(dummy_post_code, PostCode);
-    dummy::declare_l10n_fn_String!(dummy_building_number, BuildingNumber);
-    dummy::declare_l10n_fn_String!(dummy_latitude, Latitude);
-    dummy::declare_l10n_fn_String!(dummy_longitude, Longitude);
-    //dummy::declare_l10n_fn_String!(dummy_Geohash(precision: u8);
-
-    // Administrative
-    use fake::faker::administrative::raw::*;
-    dummy::declare_french_fn_String!(dummy_health_insurance_code, HealthInsuranceCode);
-
-    // Automotive
-    use fake::faker::automotive::raw::*;
-    dummy::declare_french_fn_String!(dummy_licence_plate, LicencePlate);
-
-    // Barcode
-    use fake::faker::barcode::raw::*;
-    dummy::declare_l10n_fn_String!(dummy_isbn, Isbn);
-    dummy::declare_l10n_fn_String!(dummy_isbn13, Isbn13);
-
-    // Color
-    use fake::faker::color::raw::*;
-    dummy::declare_l10n_fn_String!(dummy_hex_color, HexColor);
-    dummy::declare_l10n_fn_String!(dummy_rgb_color, RgbColor);
-    dummy::declare_l10n_fn_String!(dummy_rgba_color, RgbaColor);
-    dummy::declare_l10n_fn_String!(dummy_hsl_color, HslColor);
-    dummy::declare_l10n_fn_String!(dummy_hsla_color, HslaColor);
-    dummy::declare_l10n_fn_String!(dummy_color, Color);
-
-    // Company
-    use fake::faker::company::raw::*;
-    dummy::declare_l10n_fn_String!(dummy_company_suffix, CompanySuffix);
-    dummy::declare_l10n_fn_String!(dummy_company_name, CompanyName);
-    dummy::declare_l10n_fn_String!(dummy_buzzword, Buzzword);
-    dummy::declare_l10n_fn_String!(dummy_buzzword_middle, BuzzwordMiddle);
-    dummy::declare_l10n_fn_String!(dummy_buzzword_tail, BuzzwordTail);
-    dummy::declare_l10n_fn_String!(dummy_catchphrase, CatchPhrase);
-    dummy::declare_l10n_fn_String!(dummy_bs_verb, BsVerb);
-    dummy::declare_l10n_fn_String!(dummy_bs_adj, BsAdj);
-    dummy::declare_l10n_fn_String!(dummy_bs_noun, BsNoun);
-    dummy::declare_l10n_fn_String!(dummy_bs, Bs);
-    dummy::declare_l10n_fn_String!(dummy_profession, Profession);
-    dummy::declare_l10n_fn_String!(dummy_industry, Industry);
-
-    // Creditcard
-    use fake::faker::creditcard::raw::*;
-    dummy::declare_l10n_fn_String!(dummy_credit_card_number, CreditCardNumber);
-
-    // Currency
-    use fake::faker::currency::raw::*;
-    dummy::declare_l10n_fn_String!(dummy_currency_code, CurrencyCode);
-    dummy::declare_l10n_fn_String!(dummy_currency_name, CurrencyName);
-    dummy::declare_l10n_fn_String!(dummy_currency_symbol, CurrencySymbol);
-
-    // Filesystem
-    use fake::faker::filesystem::raw::*;
-    dummy::declare_l10n_fn_String!(dummy_file_path, FilePath);
-    dummy::declare_l10n_fn_String!(dummy_file_name, FileName);
-    dummy::declare_l10n_fn_String!(dummy_file_extension, FileExtension);
-    dummy::declare_l10n_fn_String!(dummy_dir_path, DirPath);
-
-    // Finance
-    use fake::faker::finance::raw::*;
-    dummy::declare_l10n_fn_String!(dummy_bic, Bic);
-    dummy::declare_l10n_fn_String!(dummy_isin, Isin);
-
-    // HTTP
-    use fake::faker::http::raw::*;
-    dummy::declare_l10n_fn_String!(dummy_rfc_status_code, RfcStatusCode);
-    dummy::declare_l10n_fn_String!(dummy_valid_statux_code, ValidStatusCode);
-
-    // Internet
-    use fake::faker::internet::raw::*;
-    dummy::declare_l10n_fn_String!(dummy_free_email_provider, FreeEmailProvider);
-    dummy::declare_l10n_fn_String!(dummy_domain_suffix, DomainSuffix);
-    dummy::declare_l10n_fn_String!(dummy_free_email, FreeEmail);
-    dummy::declare_l10n_fn_String!(dummy_safe_email, SafeEmail);
-    dummy::declare_l10n_fn_String!(dummy_username, Username);
-    //dummy::declare_l10n_fn_with_range_to_string!(dummy_password,Password);
-    //dummy::declare_l10n_fn_String!(dummy_Password(len_range: Range<usize>);
-    dummy::declare_l10n_fn_String!(dummy_ipv4, IPv4);
-    dummy::declare_l10n_fn_String!(dummy_ipv6, IPv6);
-    dummy::declare_l10n_fn_String!(dummy_ip, IP);
-    dummy::declare_l10n_fn_String!(dummy_mac_address, MACAddress);
-    dummy::declare_l10n_fn_String!(dummy_user_agent, UserAgent);
-
-    // Lorem
-    use fake::faker::lorem::raw::*;
-    dummy::declare_l10n_fn_String!(dummy_word, Word);
-    dummy::declare_l10n_fn_with_range_to_string!(dummy_words, Words);
-    //dummy::declare_l10n_fn_with_range_to_string!(dummy_sentence,Sentence);
-    //dummy::declare_l10n_fn_with_range_to_string!(dummy_sentences,Sentences);
-
-    // Person
-    use fake::faker::name::raw::*;
-    dummy::declare_l10n_fn_String!(dummy_first_name, FirstName);
-    dummy::declare_l10n_fn_String!(dummy_last_name, LastName);
-    dummy::declare_l10n_fn_String!(dummy_title, Title);
-    dummy::declare_l10n_fn_String!(dummy_suffix, Suffix);
-    dummy::declare_l10n_fn_String!(dummy_name, Name);
-    dummy::declare_l10n_fn_String!(dummy_name_with_title, NameWithTitle);
-
-    // Phone Number
-    use fake::faker::phone_number::raw::*;
-    dummy::declare_l10n_fn_String!(dummy_phone_number, PhoneNumber);
-    dummy::declare_l10n_fn_String!(dummy_cell_number, CellNumber);
-
-    // UUID
-    use fake::uuid::*;
-    dummy::declare_fn_String!(dummy_uuidv1, UUIDv1);
-    dummy::declare_fn_String!(dummy_uuidv3, UUIDv3);
-    dummy::declare_fn_String!(dummy_uuidv4, UUIDv4);
-    dummy::declare_fn_String!(dummy_uuidv5, UUIDv5);
+    use pgrx::prelude::*;
 
     //------------------------------------------------------------------------
     // Pseudonymization of primary keys

@@ -67,15 +67,22 @@ fn ldp_grrm_pttt(value: i32, kept_percentage: f64, max_v: i32) -> i32 {
     ldp_grrm(value, epsilon, max_v)
 }
 
+//----------------------------------------------------------------------------
+// Tests
+//----------------------------------------------------------------------------
+
+#[allow(unused_imports)]
+use pgrx::prelude::*;
+
 #[cfg(any(test, feature = "pg_test"))]
 #[pg_schema]
 mod tests {
-    use pgrx::prelude::*;
+    use super::*;
 
     #[pg_test]
     fn test_ldp_grrm_bounds() {
         for _ in 0..100 {
-            let result = crate::ldp::ldp_grrm(5, 1.0, 10);
+            let result = ldp_grrm(5, 1.0, 10);
             assert!(result >= 1 && result <= 10);
         }
     }
@@ -83,7 +90,7 @@ mod tests {
     #[pg_test]
     fn test_ldp_grrm_pttt_bounds() {
         for _ in 0..100 {
-            let result = crate::ldp::ldp_grrm_pttt(5, 0.65, 10);
+            let result = ldp_grrm_pttt(5, 0.65, 10);
             assert!(result >= 1 && result <= 10);
         }
     }
@@ -91,13 +98,13 @@ mod tests {
     #[pg_test]
     #[should_panic(expected = "Epsilon must be greater than 0")]
     fn test_invalid_epsilon() {
-        crate::ldp::ldp_grrm(5, 0.0, 10);
+        ldp_grrm(5, 0.0, 10);
     }
 
     #[pg_test]
     #[should_panic(expected = "MAX_V must be >= 2")]
     fn test_invalid_max_v() {
-        crate::ldp::ldp_grrm(5, 1.0, 1);
+        ldp_grrm(5, 1.0, 1);
     }
 
     #[pg_test]
@@ -107,7 +114,7 @@ mod tests {
         for value in 1..=10 {
             for _ in 0..50 {
                 // Use very low epsilon to force lies most of the time
-                let result = crate::ldp::ldp_grrm(value, 0.01, 10);
+                let result = ldp_grrm(value, 0.01, 10);
                 // Result should still be in valid range
                 assert!(result >= 1 && result <= 10);
             }

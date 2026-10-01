@@ -12,7 +12,6 @@ mod hooks;
 mod impexp;
 mod input;
 mod label_providers;
-mod ldp;
 mod log;
 mod macros;
 mod masking;
@@ -212,7 +211,6 @@ mod anon {
     dummy::declare_fn_String!(dummy_uuidv3, UUIDv3);
     dummy::declare_fn_String!(dummy_uuidv4, UUIDv4);
     dummy::declare_fn_String!(dummy_uuidv5, UUIDv5);
-
 
     //------------------------------------------------------------------------
     // Pseudonymization of primary keys

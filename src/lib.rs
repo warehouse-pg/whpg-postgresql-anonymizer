@@ -15,7 +15,6 @@ mod log;
 mod macros;
 mod masking;
 mod masking_functions;
-mod pseudo;
 pub mod re;
 mod rule;
 mod utils;
@@ -44,11 +43,9 @@ extension_sql_file!(
     requires = ["fake_data_tables"]
 );
 
+extension_sql_file!("../sql/bindings.sql", requires = ["anon"]);
 extension_sql_file!("../sql/fake.sql", requires = ["init"]);
 extension_sql_file!("../sql/hash.sql", requires = ["init"]);
-extension_sql_file!("../sql/pseudo.sql", requires = ["init"]);
-
-extension_sql_file!("../sql/bindings.sql", requires = ["anon"]);
 extension_sql_file!("../sql/random.sql", requires = ["anon"]);
 extension_sql_file!("../sql/static_masking.sql", requires = ["anon"]);
 extension_sql_file!("../sql/parallel_static_masking.sql", requires = ["anon"]);
@@ -69,35 +66,6 @@ pgrx::pg_module_magic!();
 #[pg_schema]
 mod anon {
     use pgrx::prelude::*;
-
-    //------------------------------------------------------------------------
-    // Pseudonymization of primary keys
-    //------------------------------------------------------------------------
-    use crate::pseudo;
-
-    // Their SQL ancestors were SECURITY DEFINER only to reach `anon.shift`
-    // through current_setting(), which refuses a SUPERUSER_ONLY parameter.
-    // Reading the GUC variable directly needs no privilege of its own, so the
-    // clause is gone and these functions now run as their caller.
-
-    #[pg_extern(parallel_safe, cost = 100)]
-    pub fn pseudo_shift(i: i64) -> i64 {
-        pseudo::shift(i)
-    }
-
-    #[pg_extern(parallel_safe, cost = 100)]
-    pub fn pseudo_xor(i: i64) -> i64 {
-        pseudo::xor(i)
-    }
-
-    extension_sql!(
-        r#"
-    SECURITY LABEL FOR anon ON FUNCTION anon.pseudo_shift(BIGINT) IS 'RESTRICTED';
-    SECURITY LABEL FOR anon ON FUNCTION anon.pseudo_xor(BIGINT) IS 'RESTRICTED';
-    "#,
-        name = "restrict_pseudo_functions",
-        requires = [pseudo_shift, pseudo_xor]
-    );
 
     //------------------------------------------------------------------------
     // Utils

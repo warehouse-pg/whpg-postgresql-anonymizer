@@ -1,7 +1,4 @@
-use pgrx::pgrx_macros::extension_sql_file;
 use pgrx::prelude::*;
-#[allow(unused_imports)]
-use std::ffi::CString;
 
 mod compat;
 mod error;
@@ -24,6 +21,7 @@ mod walker;
 // GCOVR_EXCL_START
 extension_sql_file!("../sql/anon.sql", name = "anon", finalize);
 
+// All external functions are defined in the anon schema
 extension_sql!(
     r#"
     CREATE SCHEMA IF NOT EXISTS anon;
@@ -57,30 +55,20 @@ extension_sql_file!("../sql/array.sql", requires = ["anon"]);
 
 pgrx::pg_module_magic!();
 
-//----------------------------------------------------------------------------
-// External Functions
-//----------------------------------------------------------------------------
-
-// All external functions are defined in the anon schema
-
 #[pg_schema]
 mod anon {}
-
-//----------------------------------------------------------------------------
-// Initialization
-//----------------------------------------------------------------------------
 
 const ANON: &core::ffi::CStr = c"anon";
 
 /// _PG_init() is called when the module is loaded, not when the extension
 /// is created. There is presently no way to unload a loaded module.
 ///
-/// # Safety
-///
 /// The `#[pg_guard]` macro ensures that Rust `panic!()` and Postgres
 /// `elog(ERROR)` are properly handled by PGRX. So even if the `extern 'C'
 /// functions are declared `unsafe`, they are actually "less unsafe"  than some
 /// C functions because of this guard.
+///
+/// There's no unit test for _PG_init() because we can't call it directly
 ///
 #[pg_guard]
 pub unsafe extern "C-unwind" fn _PG_init() {
@@ -91,24 +79,6 @@ pub unsafe extern "C-unwind" fn _PG_init() {
     guc::register_gucs();
     label_providers::register_label_providers();
     log::debug1!("Anon: extension initialized");
-}
-
-//----------------------------------------------------------------------------
-// Unit tests
-//----------------------------------------------------------------------------
-
-#[cfg(any(test, feature = "pg_test"))]
-#[pg_schema]
-mod tests {
-    use crate::anon::*;
-    use pgrx::prelude::*;
-
-    #[pg_test]
-    #[ignore]
-    fn test_pg_init() {
-        // not sure how to handle the _PG_init() tests at this level
-        // This function is tested via `make regress`
-    }
 }
 
 /// This module is required by `cargo pgrx test` invocations.

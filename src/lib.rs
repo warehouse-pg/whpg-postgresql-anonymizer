@@ -45,9 +45,6 @@ extension_sql_file!("../sql/bindings.sql", requires = ["anon"]);
 extension_sql_file!("../sql/fake.sql", requires = ["init"]);
 extension_sql_file!("../sql/hash.sql", requires = ["init"]);
 extension_sql_file!("../sql/random.sql", requires = ["anon"]);
-extension_sql_file!("../sql/static_masking.sql", requires = ["anon"]);
-extension_sql_file!("../sql/parallel_static_masking.sql", requires = ["anon"]);
-extension_sql_file!("../sql/replica_masking.sql", requires = ["anon"]);
 extension_sql_file!("../sql/custom_values.sql", requires = ["anon"]);
 extension_sql_file!("../sql/array.sql", requires = ["anon"]);
 

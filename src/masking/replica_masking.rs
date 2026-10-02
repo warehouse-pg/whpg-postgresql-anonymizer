@@ -12,6 +12,8 @@ use pgrx::prelude::*;
 // User facing functions
 //------------------------------------------------------------------------
 
+extension_sql_file!("../../sql/replica_masking.sql", requires = ["anon"]);
+
 #[pg_extern(schema = "anon")]
 /// Remove the masking trigger from a table
 ///

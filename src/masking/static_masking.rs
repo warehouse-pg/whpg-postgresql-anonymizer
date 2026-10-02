@@ -13,6 +13,8 @@ use std::ffi::c_char;
 // User facing function
 //------------------------------------------------------------------------
 
+extension_sql_file!("../../sql/static_masking.sql", requires = ["anon"]);
+
 //NOTE:
 // Here we need to declare manually the SQL mapping function because
 // currently (july 2024), PGRX does not support the REGCLASS type

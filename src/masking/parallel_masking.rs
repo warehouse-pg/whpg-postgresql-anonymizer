@@ -14,6 +14,8 @@ use pgrx::pg_sys::MyProcPid;
 // User facing function
 //------------------------------------------------------------------------
 
+extension_sql_file!("../../sql/parallel_static_masking.sql", requires = ["anon"]);
+
 #[pg_extern(schema = "anon")]
 fn anonymize_database_parallel(jobs: i32, policy: default!(String, "'anon'")) -> Option<bool> {
     let oids = get_masked_table_oids(policy.clone()).unwrap();

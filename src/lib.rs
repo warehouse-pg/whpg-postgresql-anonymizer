@@ -68,7 +68,6 @@ pgrx::pg_module_magic!();
 
 #[pg_schema]
 mod anon {
-    use crate::impexp;
     use pgrx::prelude::*;
 
     //------------------------------------------------------------------------
@@ -109,29 +108,6 @@ mod anon {
     #[pg_extern]
     pub fn get_function_schema(f: String) -> String {
         utils::get_function_schema(f)
-    }
-
-    #[pg_extern]
-    pub fn export_current_database_rules(provider: default!(String, "'anon'")) -> pgrx::JsonB {
-        impexp::export_current_database_rules(provider.as_ref())
-    }
-
-    #[pg_extern]
-    pub fn export_roles_rules(provider: default!(String, "'anon'")) -> pgrx::JsonB {
-        impexp::export_role_rules(provider.as_ref())
-    }
-
-    #[pg_extern(volatile, parallel_unsafe)]
-    pub fn import_roles_rules(role_rules: pgrx::JsonB, provider: default!(String, "'anon'")) {
-        impexp::import_role_rules(role_rules, provider.as_ref())
-    }
-
-    #[pg_extern(volatile, parallel_unsafe)]
-    pub fn import_database_rules(
-        database_rules: pgrx::JsonB,
-        provider: default!(String, "'anon'"),
-    ) {
-        impexp::import_database_rules(database_rules, provider.as_ref())
     }
 }
 

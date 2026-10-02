@@ -364,10 +364,10 @@ impl SchemaRules {
                     let parmlist = fndata
                         .parameters
                         .iter()
-                        .map(|parm| {
+                        .map(|param| {
                             Spi::get_one::<String>(&format!(
                                 "SELECT {}::regtype::text",
-                                quote_literal(parm)
+                                quote_literal(param)
                             ))
                             .expect("invalid type name in imported function rule")
                             .expect("null type name in imported function rule")
@@ -389,7 +389,7 @@ impl SchemaRules {
     }
 }
 
-/// A relations can be a table (classic, partitionned or foreign) or a view
+/// A relations can be a table (classic, partitioned or foreign) or a view
 /// (classic or materialized). They can contain columns which can be masked
 /// The seclabels are stored in this structure
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -533,9 +533,10 @@ fn get_rules_for_provider_in_current_database(
 /// Export all roles rules for a provider
 ///
 /// The function declaration in PostgreSQL makes the provider default to "anon"
-pub fn export_role_rules(provider: &str) -> pgrx::JsonB {
+#[pg_extern(schema = "anon")]
+fn export_roles_rules(provider: default!(String, "'anon'")) -> pgrx::JsonB {
     Spi::connect(|client| {
-        let roles = get_roles_rules_for_provider(client, provider)
+        let roles = get_roles_rules_for_provider(client, &provider)
             .expect("Error while fetching roles rules for a provider");
 
         pgrx::JsonB(serde_json::to_value(roles).expect("Serialization error"))
@@ -545,9 +546,10 @@ pub fn export_role_rules(provider: &str) -> pgrx::JsonB {
 /// Export all the current database rules for a provider
 ///
 /// The function declaration in PostgreSQL makes the provider default to "anon"
-pub fn export_current_database_rules(provider: &str) -> pgrx::JsonB {
+#[pg_extern(schema = "anon")]
+fn export_current_database_rules(provider: default!(String, "'anon'")) -> pgrx::JsonB {
     Spi::connect(|client| {
-        let database = get_rules_for_provider_in_current_database(client, provider)
+        let database = get_rules_for_provider_in_current_database(client, &provider)
             .expect("Error while fetching the current database rules for provider");
 
         pgrx::JsonB(serde_json::to_value(database).expect("Serialization error"))
@@ -557,13 +559,14 @@ pub fn export_current_database_rules(provider: &str) -> pgrx::JsonB {
 /// Import a jsonb object that contains role rules for a provider
 ///
 /// The function declaration in PostgreSQL makes the provider default to "anon"
-pub fn import_role_rules(rules: pgrx::JsonB, provider: &str) {
+#[pg_extern(schema = "anon", volatile, parallel_unsafe)]
+fn import_roles_rules(rules: pgrx::JsonB, provider: default!(String, "'anon'")) {
     let roles: HashMap<String, String> =
         serde_json::from_value(rules.0).expect("Serialization error");
 
     for (role_name, role_data) in &roles {
         let query = to_seclabel(
-            provider,
+            &provider,
             SupportedObjects::Role,
             &quote_identifier(role_name),
             role_data,
@@ -578,13 +581,14 @@ pub fn import_role_rules(rules: pgrx::JsonB, provider: &str) {
 /// database
 ///
 /// The function declaration in PostgreSQL makes the provider default to "anon"
-pub fn import_database_rules(rules: pgrx::JsonB, provider: &str) {
+#[pg_extern(schema = "anon", volatile, parallel_unsafe)]
+pub fn import_database_rules(rules: pgrx::JsonB, provider: default!(String, "'anon'")) {
     let database: DatabaseRules = serde_json::from_value(rules.0).expect("Serialization error");
     let current_database: String = Spi::get_one("SELECT current_database()::text")
         .expect("Failed to retrieve current database name")
         .expect("No current database");
 
-    for query in database.to_seclabels(current_database.as_ref(), provider) {
+    for query in database.to_seclabels(current_database.as_ref(), &provider) {
         log::debug1!("{query:}");
         Spi::run(&query).expect("Failed to create seclabel");
     }

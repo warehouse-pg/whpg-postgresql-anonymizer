@@ -23,6 +23,12 @@ use std::ffi::c_char;
 /// At this stage, there's no way to know if the schema does really exists. We
 ///  simply deduce the schema name as it is provided.
 ///
+/// Used by the V1 masking engine
+///
+/// TODO: Remove this in V4
+/// https://gitlab.com/dalibo/postgresql_anonymizer/-/work_items/705
+///
+#[pg_extern(schema = "anon")]
 pub fn get_function_schema(function_call: String) -> String {
     if function_call.is_empty() {
         error::function_call_is_empty().ereport();

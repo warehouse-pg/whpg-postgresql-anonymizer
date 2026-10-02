@@ -64,20 +64,7 @@ pgrx::pg_module_magic!();
 // All external functions are defined in the anon schema
 
 #[pg_schema]
-mod anon {
-    use pgrx::prelude::*;
-
-    //------------------------------------------------------------------------
-    // Utils
-    //------------------------------------------------------------------------
-    use crate::utils;
-
-    /// Used by the V1 masking engine
-    #[pg_extern]
-    pub fn get_function_schema(f: String) -> String {
-        utils::get_function_schema(f)
-    }
-}
+mod anon {}
 
 //----------------------------------------------------------------------------
 // Initialization
@@ -120,17 +107,7 @@ mod tests {
     #[ignore]
     fn test_pg_init() {
         // not sure how to handle the _PG_init() tests at this level
-        // This function is tested via `make installcheck`
-    }
-
-    #[pg_test]
-    fn test_anon_get_function_schema() {
-        assert_eq!(
-            get_function_schema("pg_catalog.now()".into()),
-            "pg_catalog".to_string()
-        );
-
-        assert_eq!(get_function_schema("now()".into()), "".to_string());
+        // This function is tested via `make regress`
     }
 }
 

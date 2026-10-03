@@ -14,6 +14,7 @@ use std::ffi::c_char;
 //------------------------------------------------------------------------
 
 extension_sql_file!("../../sql/static_masking.sql", requires = ["anon"]);
+extension_sql_file!("../../sql/static_noise.sql", requires = ["anon"]);
 
 //NOTE:
 // Here we need to declare manually the SQL mapping function because

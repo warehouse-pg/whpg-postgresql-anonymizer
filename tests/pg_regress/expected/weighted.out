@@ -1,0 +1,29 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS anon;
+DROP TABLE IF EXISTS patient;
+CREATE TABLE patient AS
+SELECT
+	n as id,
+	anon.dummy_name() as name,
+	anon.random_int_between(110,220) as height_cm,
+	anon.weighted_pick(ARRAY[ 0.7,0.2,0.1],ARRAY['brown', 'blue', 'green'] ) AS eyes
+FROM generate_series(1,10000) AS n;
+SELECT anon.weighted_pick(ARRAY[ 0.7,0.2,0.1],ARRAY['brown', 'blue', 'green'] ) IN ('brown', 'blue', 'green');
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT anon.weighted_pick(ARRAY[]::float[],ARRAY[]::text[] ) IS NULL;
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT bool_and(anon.weighted_pick(ARRAY[10.0,-1.0],ARRAY['a','b']) = 'a') FROM generate_series(1,1000) n;
+ bool_and 
+----------
+ t
+(1 row)
+
+ROLLBACK;

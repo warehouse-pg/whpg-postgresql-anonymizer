@@ -273,7 +273,8 @@ fn column_assignment(relid: pg_sys::Oid, colname: String, policy: String) -> Opt
         return None;
     }
 
-    Some(format!("{colname:?} = {masking_filter}"))
+    let quoted_colname = pgrx::spi::quote_identifier(&colname);
+    Some(format!("{quoted_colname} = {masking_filter}"))
 }
 
 /// Return the SQL assignments which will mask the data in a table
@@ -293,12 +294,9 @@ fn table_assignments(relid: pg_sys::Oid, policy: String) -> Option<String> {
         let (filter_value, att_is_masked) =
             value_for_att(&relation, attribute, None, policy.clone());
 
+        let quoted_attname = utils::quote_name_data(&attribute.attname);
         if att_is_masked {
-            assignments.push(format!(
-                "{:?} = {}",
-                name_data_to_str(&attribute.attname),
-                filter_value
-            ));
+            assignments.push(format!("{quoted_attname} = {filter_value}"));
         }
     }
 
@@ -435,8 +433,18 @@ mod tests {
             column_assignment(relid, "firstname".to_string(), anon.clone())
         );
         assert_eq!(
-            Some("\"lastname\" = CAST(NULL AS text)".to_string()),
+            Some("lastname = CAST(NULL AS text)".to_string()),
             column_assignment(relid, "lastname".to_string(), anon.clone())
+        );
+    }
+
+    #[pg_test]
+    fn test_column_assignement_weird_names() {
+        let anon = ANON_DEFAULT_MASKING_POLICY.to_string();
+        let relid = fixture::create_table_with_weird_columns();
+        assert_eq!(
+            Some("\"-\" = CAST('x' AS text)".to_string()),
+            column_assignment(relid, "-".to_string(), anon.clone())
         );
     }
 
@@ -457,7 +465,7 @@ mod tests {
         assert_eq!(table_assignments(relid, "does_not_exits".into()), None);
         assert_eq!(
             table_assignments(relid, anon.clone()),
-            Some("\"lastname\" = CAST(NULL AS text)".into())
+            Some("lastname = CAST(NULL AS text)".into())
         );
     }
 

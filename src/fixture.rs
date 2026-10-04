@@ -895,3 +895,46 @@ pub fn create_masked_tables_in_two_schemas() -> ((String, pg_sys::Oid), (String,
         .unwrap();
     (("sch_a".to_string(), ta), ("sch_b".to_string(), tb))
 }
+
+#[allow(dead_code)]
+pub fn create_table_with_weird_columns() -> pg_sys::Oid {
+    Spi::connect_mut(|client| {
+        client
+            .update(
+                r##"
+            CREATE TABLE test_weird_columns (
+                "my""column"                  TEXT,  -- my"column
+                U&"another\000acolumn"        TEXT,  -- newline (U+000A)
+                U&"carriage\000dreturn"       TEXT,  -- carriage return
+                U&"tab\0009here"              TEXT,  -- tab
+                "back\slash"                  TEXT,  -- literal backslash
+                U&"double\\backslash"         TEXT,  -- backslash via U& escape
+                "select"                      TEXT,  -- reserved word
+                "  leading and trailing  "    TEXT,
+                "dot.in.name"                 TEXT,
+                "semi;colon--not a comment"   TEXT,
+                "percent%s %I {0} ${x}"       TEXT,  -- format/template bait
+                "single'quote"                TEXT,
+                "emoji 🚀"                     TEXT,
+                U&"emoji via escape \+01F680" TEXT,
+                "日本語"                      TEXT,
+                "1starts_with_digit"          TEXT,
+                "-"                           TEXT
+            );
+            SECURITY LABEL FOR anon ON COLUMN test_weird_columns."my""column" IS $$MASKED WITH VALUE 'x'$$;
+            SECURITY LABEL FOR anon ON COLUMN test_weird_columns."-" IS $$MASKED WITH VALUE 'x'$$;
+        "##,
+                None,
+                &[],
+            )
+            .unwrap();
+
+        client
+            .select("SELECT 'test_weird_columns'::REGCLASS::OID", None, &[])
+            .unwrap()
+            .first()
+            .get_one::<pg_sys::Oid>()
+            .unwrap()
+    })
+    .unwrap()
+}

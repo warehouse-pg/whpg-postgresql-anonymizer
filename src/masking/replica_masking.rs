@@ -139,11 +139,10 @@ fn trigger_new_assignments(relid: pg_sys::Oid, policy: String) -> Option<String>
 
         // Typically in a for a NEW assignment (INSERT or UPDATE),
         // we only want to overwrite the value of the masked columns
+        let quoted_attname = utils::quote_name_data(&attribute.attname);
         if att_is_masked {
             assignments.push(format!(
-                "NEW.{:?} = (SELECT {} FROM (SELECT NEW.* ) AS n);",
-                name_data_to_str(&attribute.attname),
-                filter_value
+                "NEW.{quoted_attname} = (SELECT {filter_value} FROM (SELECT NEW.*) AS n);"
             ));
         }
     }
@@ -176,9 +175,7 @@ mod tests {
         );
         assert_eq!(
             trigger_new_assignments(relid, anon.clone()),
-            Some(
-                "NEW.\"lastname\" = (SELECT CAST(NULL AS text) FROM (SELECT NEW.* ) AS n);".into()
-            )
+            Some("NEW.lastname = (SELECT CAST(NULL AS text) FROM (SELECT NEW.*) AS n);".into())
         );
     }
 
@@ -190,7 +187,7 @@ mod tests {
         assert_eq!(
             trigger_new_assignments(relid, anon),
             Some(
-                "NEW.\"Email\" = (SELECT CAST(anon.fake_email() AS text) FROM (SELECT NEW.* ) AS n);"
+                "NEW.\"Email\" = (SELECT CAST(anon.fake_email() AS text) FROM (SELECT NEW.*) AS n);"
                 .into()
             )
         );

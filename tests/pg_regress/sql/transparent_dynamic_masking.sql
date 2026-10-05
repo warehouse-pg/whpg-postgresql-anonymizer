@@ -153,6 +153,21 @@ ROLLBACK TO error_anon_role_is_masked;
 DELETE FROM creditcard WHERE id = 1;
 ROLLBACK TO error_anon_role_is_masked;
 
+-- Modifying CTEs are forbidden
+WITH d AS (DELETE FROM creditcard WHERE id = 1 RETURNING id) SELECT * FROM d;
+ROLLBACK TO error_anon_role_is_masked;
+
+WITH i AS (INSERT INTO creditcard VALUES (2, '0000') RETURNING id) SELECT * FROM i;
+ROLLBACK TO error_anon_role_is_masked;
+
+WITH u AS (UPDATE creditcard SET digits = '9999' WHERE id = 1 RETURNING id) SELECT * FROM u;
+ROLLBACK TO error_anon_role_is_masked;
+
+-- a write in a CTE, on a masked table
+WITH d AS (DELETE FROM "Phone" RETURNING phone_number) SELECT * FROM d;
+ROLLBACK TO error_anon_role_is_masked;
+
+
 -- Bug #452 : check that volatile functions work with transparent dynamic masking
 RESET ROLE;
 
@@ -182,6 +197,7 @@ SELECT bool_and(name IS NULL) FROM public.person;
 
 -- The ONLY clause is respected
 SELECT count(*) = 0 FROM ONLY public.person;
+
 
 
 ROLLBACK;

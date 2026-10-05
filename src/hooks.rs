@@ -170,6 +170,10 @@ fn pa_rewrite_select(query: &PgBox<pg_sys::Query>) -> Option<bool> {
         return None;
     };
 
+    if query.hasModifyingCTE {
+        error::insufficient_privilege("role is masked".into()).ereport();
+    }
+
     let masking_policy = get_masking_policy(uid)?;
 
     // From here, we know that the user is masked.
@@ -233,6 +237,10 @@ fn pa_rewrite_utility(pstmt: &PgBox<pg_sys::PlannedStmt>) {
     // Rewrite the utility command only if transparent dynamic masking is enabled
     if !guc::ANON_TRANSPARENT_DYNAMIC_MASKING.get() {
         return;
+    }
+
+    if pstmt.hasModifyingCTE {
+        error::insufficient_privilege("role is masked".into()).ereport();
     }
 
     // Rewrite the utility command only for masked users

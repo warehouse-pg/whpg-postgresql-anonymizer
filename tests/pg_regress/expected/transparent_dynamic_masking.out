@@ -151,9 +151,13 @@ FROM baltimore.locations;
 (1 row)
 
 SAVEPOINT error_anon_role_is_masked;
---
+-- SECURITY LABEL is forbidden
+CREATE TEMP TABLE tmp_phone AS SELECT '' AS phone_owner, '' AS phone_number; -- TEMP is granted to PUBLIC by default
+SECURITY LABEL FOR anon ON COLUMN tmp_phone.phone_number
+  IS 'MASKED WITH FUNCTION pg_catalog.concat((SELECT phone_number FROM "Phone" LIMIT 1), $$$$)';
+ERROR:  Anon: role is masked
+ROLLBACK TO error_anon_role_is_masked;
 -- EXPLAIN is forbidden
---
 EXPLAIN ANALYZE SELECT * FROM "Phone";
 ERROR:  Anon: role is masked
 ROLLBACK TO error_anon_role_is_masked;

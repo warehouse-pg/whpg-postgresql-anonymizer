@@ -192,7 +192,7 @@ fn pa_rewrite_select(query: &PgBox<pg_sys::Query>) -> Option<bool> {
         error::insufficient_privilege("role is masked".to_string()).ereport();
     }
 
-    // Dont't error on SET RESET BEGIN ROLLBACK ...
+    // Don't error on SET RESET BEGIN ROLLBACK ...
     // Copy and cursors a captured in the process utility hook
     if query.commandType != pgrx::pg_sys::CmdType::CMD_UTILITY {
         ereport_on_nosuperuser_guc_violation();
@@ -258,10 +258,12 @@ fn pa_rewrite_utility(pstmt: &PgBox<pg_sys::PlannedStmt>) {
     // * EXPLAIN can leak metadata to the masked roles
     // * TRUNCATE / DELETE is not allowed because masked roles are read-only
     // * INSERT / UPDATE may be allowed in the future, but for now are not supported
+    // * SECURITY LABEL because masked roles should not write masking rules
     //
     unsafe {
         if pgrx::is_a(pstmt.utilityStmt, pg_sys::NodeTag::T_ExplainStmt)
             || pgrx::is_a(pstmt.utilityStmt, pg_sys::NodeTag::T_TruncateStmt)
+            || pgrx::is_a(pstmt.utilityStmt, pg_sys::NodeTag::T_SecLabelStmt)
         {
             error::insufficient_privilege("role is masked".to_string()).ereport();
         }

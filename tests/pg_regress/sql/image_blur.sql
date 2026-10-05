@@ -4,12 +4,13 @@ CREATE EXTENSION anon CASCADE;
 
 SELECT anon.init();
 
- CREATE ROLE image_blur WITH LOGIN;
- GRANT EXECUTE ON FUNCTION pg_catalog.pg_read_binary_file (text) TO image_blur;
+CREATE ROLE image_blur WITH LOGIN;
+GRANT EXECUTE ON FUNCTION pg_catalog.pg_read_binary_file (text) TO image_blur;
 
- CREATE SCHEMA shipping AUTHORIZATION image_blur;
+CREATE SCHEMA shipping AUTHORIZATION image_blur;
 
- SET ROLE image_blur;
+SET ROLE image_blur;
+
 
 -- Delivery_address
 CREATE TABLE shipping.delivery_address (
@@ -31,6 +32,20 @@ IS 'MASKED WITH FUNCTION anon.image_blur(sensitive_barcode,1.0)';
 
 SECURITY LABEL FOR anon ON COLUMN shipping.delivery_address.image_data
 IS 'MASKED WITH FUNCTION anon.image_blur(image_data)';
+
+SAVEPOINT init;
+
+-- Error: Sigma is too big
+SELECT anon.image_blur('not_a_real_image'::BYTEA,100000);
+ROLLBACK TO init;
+
+-- Error: Sigma is not finite
+SELECT anon.image_blur('not_a_real_image'::BYTEA,'infinity'::real);
+ROLLBACK TO init;
+
+-- Error: Sigma is too small
+SELECT anon.image_blur('not_a_real_image'::BYTEA,-1);
+ROLLBACK TO init;
 
 SELECT anon.anonymize_table('shipping.delivery_address');
 

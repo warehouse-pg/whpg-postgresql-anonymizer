@@ -26,6 +26,7 @@ fake = { version = "5.1.0", features = ["bigdecimal", "chrono", "http", "rust_de
 fastrand = "2.5.0"
 image = "0.25.10"
 md-5 = "0.10.6" # /!\ upgrade might break things
+nutype = "0.8.0"
 paste = "1.0"
 pgrx = "0.19.3"
 rand = "0.8.5" # /!\ upgrade might break things

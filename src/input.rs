@@ -11,6 +11,7 @@ use std::os::raw::c_char;
 enum InputError<'a> {
     Empty(),
     Invalid(&'a str),
+    NoSubLink,
     NotAFunction(&'a str),
     NotATrustedSchema(&'a str),
     Unqualified(&'a str),
@@ -33,6 +34,8 @@ impl std::fmt::Display for InputError<'_> {
             Unqualified(expr) => write!(f, "{expr} is not qualified"),
 
             Untrusted(expr) => write!(f, "{expr} is UNTRUSTED"),
+
+            NoSubLink => write!(f, "Subqueries are forbidden in masking rules"),
         }
     }
 }
@@ -49,6 +52,7 @@ pub enum Reason {
     SchemaNotTrusted,
     FunctionUntrusted,
     FunctionUnqualified,
+    NoSubLink,
 }
 
 /// check that an expression is a valid masking function
@@ -80,6 +84,7 @@ pub fn check_function(expr: &str, policy: &'static str) -> Result<(), String> {
             Reason::SchemaNotTrusted => Err(NotATrustedSchema(expr).to_string()),
             Reason::FunctionUntrusted => Err(Untrusted(expr).to_string()),
             Reason::FunctionUnqualified => Err(Unqualified(expr).to_string()),
+            Reason::NoSubLink => Err(NoSubLink.to_string()),
         };
     }
     Ok(())
@@ -168,6 +173,7 @@ pub fn check_when(expr: &str, policy: &'static str) -> Result<(), String> {
             Reason::SchemaNotTrusted => Err(NotATrustedSchema(expr).to_string()),
             Reason::FunctionUntrusted => Err(Untrusted(expr).to_string()),
             Reason::FunctionUnqualified => Err(Unqualified(expr).to_string()),
+            Reason::NoSubLink => Err(NoSubLink.to_string()),
         };
     }
 

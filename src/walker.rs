@@ -159,6 +159,11 @@ extern "C-unwind" fn is_untrusted_walker(
     // Fetch and cast the context
     let mut context = unsafe { PgBox::<TreeWalker>::from_pg(context_ptr as *mut TreeWalker) };
 
+    if unsafe { pgrx::is_a(node, pg_sys::NodeTag::T_SubLink) } {
+        context.reason = Some(input::Reason::NoSubLink);
+        return true;
+    }
+
     if unsafe { pgrx::is_a(node, pg_sys::NodeTag::T_FuncCall) } {
         let fc = unsafe { PgBox::from_pg(node as *mut pg_sys::FuncCall) };
 

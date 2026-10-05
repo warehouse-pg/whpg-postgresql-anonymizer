@@ -54,4 +54,9 @@ IS 'MASKED WITH FUNCTION public.lower(people.name) ';
 SECURITY LABEL FOR anon ON COLUMN people.name
 IS 'MASKED WITH VALUE NULL';
 
+-- TEST 7 subquery
+CREATE TEMP TABLE tmp_people AS SELECT '' as name;
+SECURITY LABEL FOR anon ON COLUMN tmp_people.name
+  IS 'MASKED WITH FUNCTION pg_catalog.concat((SELECT p.name FROM public.people p LIMIT 1), $$$$)';
+
 ROLLBACK;

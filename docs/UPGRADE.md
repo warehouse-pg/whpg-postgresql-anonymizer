@@ -8,6 +8,16 @@ The operation `ALTER EXTENSION ... UPDATE ...` is not supported.
 
 You need to drop and recreate the extension after every upgrade.
 
+Upgrade to version 3.3 and further versions
+-------------------------------------------------------------------------------
+
+### Subqueries in masking rules
+
+In previous versions, using a subquery inside a maskig rule was allowed but
+undocumented. It is now forbidden. To write complex masking rules, it is
+recommended to create custom masking functions.
+
+
 Upgrade to version 3.2 and further versions
 -------------------------------------------------------------------------------
 

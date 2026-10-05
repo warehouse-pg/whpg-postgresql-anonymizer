@@ -2,6 +2,8 @@ BEGIN;
 
 CREATE EXTENSION anon;
 
+SAVEPOINT init;
+
 -- Address
 
 SELECT anon.dummy_city_prefix() IS NOT NULL;
@@ -140,5 +142,39 @@ SELECT anon.dummy_first_name() ~ '^[[:ascii:]]*$';
 SELECT anon.dummy_first_name_locale('fr_FR') IS NOT NULL;
 SELECT anon.dummy_first_name_locale('ar_SA') IS NOT NULL;
 SELECT anon.dummy_first_name_locale('ja_JP') IS NOT NULL;
+
+--
+-- Forbidden ranges
+--
+
+-- Empty
+SELECT anon.dummy_words(int4range(5, 5));
+ROLLBACK TO init;
+SELECT anon.dummy_words('empty'::int4range);
+ROLLBACK TO init;
+
+-- Unbounded
+SELECT anon.dummy_words(int4range(NULL, 10));
+ROLLBACK TO init;
+SELECT anon.dummy_words(int4range(1, NULL));
+ROLLBACK TO init;
+SELECT anon.dummy_words('(,)'::int4range);
+ROLLBACK TO init;
+
+-- TooSmall
+SELECT anon.dummy_words(int4range(0, 10));
+ROLLBACK TO init;
+SELECT anon.dummy_words(int4range(-3, 10));
+ROLLBACK TO init;
+SELECT anon.dummy_words(int4range(-2147483648, 10));
+ROLLBACK TO init;
+
+-- TooLarge
+SELECT anon.dummy_words('[2000000000,2000000001)'::int4range);
+ROLLBACK TO init;
+SELECT anon.dummy_words(int4range(1, 1002));
+ROLLBACK TO init;
+SELECT anon.dummy_words(int4range(1, 2147483646));
+ROLLBACK TO init;
 
 ROLLBACK;

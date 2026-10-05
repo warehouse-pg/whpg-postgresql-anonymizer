@@ -1,4 +1,7 @@
+use core::ops::Range;
+use pgrx::datum::{Range as PgRange, RangeBound};
 use pgrx::prelude::*;
+use std::fmt;
 
 //
 // Loading custom fake data
@@ -7,6 +10,87 @@ extension_sql_file!(
     "../../sql/data/street_name.sql",
     requires = ["anon", dummy_street_name]
 );
+
+//
+// SaneRange
+//
+// We're parsing the input to avoid unwanted values (See [issue 690])
+//
+// Basically the SaneRange is a transition state between the Postgres range
+// and the standard range we pass to faker
+//
+//     PgRange ---> SaneRange ---> core::ops::Range
+//
+// [issue 690]: https://gitlab.com/dalibo/postgresql_anonymizer/-/work_items/690
+//
+
+// MAX_ITEMS bounds the count of items, not their size. If a fake.rs generator like
+// `paragraphs` can produce long strings per item, we have to multiply by a realistic
+// per-item size.
+// For now we keep a low value and wait for users to complain if it's not enough.
+const MAX_ITEMS: usize = 1_000;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum SaneRangeError {
+    Empty,
+    Unbounded,
+    TooSmall,
+    TooLarge,
+}
+
+impl fmt::Display for SaneRangeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Empty => write!(f, "range is empty"),
+            Self::Unbounded => write!(f, "range must have a lower and an upper bound"),
+            Self::TooSmall => write!(f, "range lower bound must be at least 1"),
+            Self::TooLarge => write!(f, "range upper bound must be at most {MAX_ITEMS}"),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SaneRange(Range<usize>);
+
+impl SaneRange {
+    pub fn into_range(self) -> Range<usize> {
+        self.0
+    }
+}
+
+impl TryFrom<PgRange<i32>> for SaneRange {
+    type Error = SaneRangeError;
+
+    fn try_from(r: PgRange<i32>) -> Result<Self, Self::Error> {
+        if r.is_empty() {
+            return Err(SaneRangeError::Empty);
+        }
+
+        // Normalize to half-open [start, end) using i64 so +1 can't overflow.
+        let start: i64 = match r.lower() {
+            Some(RangeBound::Inclusive(v)) => i64::from(*v),
+            Some(RangeBound::Exclusive(v)) => i64::from(*v) + 1,
+            _ => return Err(SaneRangeError::Unbounded),
+        };
+        let end: i64 = match r.upper() {
+            Some(RangeBound::Inclusive(v)) => i64::from(*v) + 1,
+            Some(RangeBound::Exclusive(v)) => i64::from(*v),
+            _ => return Err(SaneRangeError::Unbounded),
+        };
+
+        if start < 1 {
+            return Err(SaneRangeError::TooSmall);
+        }
+        if end <= start {
+            return Err(SaneRangeError::Empty);
+        }
+        if end - 1 > MAX_ITEMS as i64 {
+            return Err(SaneRangeError::TooLarge);
+        }
+
+        Ok(Self(start as usize..end as usize))
+    }
+}
 
 ///
 /// Call a faking function based on its name and locale
@@ -52,20 +136,19 @@ macro_rules! range_usize {
 
 #[macro_export]
 macro_rules! dummy_with_range {
-    ($struct: ident, $locale: ident, $range_i32: ident ) => {
-        match &$locale as &str{
-//            "ar_SA" => $struct(AR_SA,crate::range_usize!($range_i32)).fake::<Vec<String>>().join(" "),
-            "en_US" => $struct(EN,$crate::range_usize!($range_i32)).fake::<Vec<String>>().join(" "),
-            "fr_FR" => $struct(FR_FR,$crate::range_usize!($range_i32)).fake::<Vec<String>>().join(" "),
-            "ja_JP" => $struct(JA_JP,$crate::range_usize!($range_i32)).fake::<Vec<String>>().join(" "),
-            "pt_BR" => $struct(PT_BR,$crate::range_usize!($range_i32)).fake::<Vec<String>>().join(" "),
-            "zh_CN" => $struct(ZH_CN,$crate::range_usize!($range_i32)).fake::<Vec<String>>().join(" "),
-            "zh_TW" => $struct(ZH_TW,$crate::range_usize!($range_i32)).fake::<Vec<String>>().join(" "),
-            _       => panic!(  "Anon: {} is not a supported locale",
-                                $locale
-                        ),
+    ($struct: ident, $locale: ident, $sane_range: ident) => {{
+        let range: core::ops::Range<usize> = $sane_range.into_range();
+        match &$locale as &str {
+            //          "ar_SA" => $struct(AR_SA,$range).fake::<Vec<String>>().join(" "),
+            "en_US" => $struct(EN, range).fake::<Vec<String>>().join(" "),
+            "fr_FR" => $struct(FR_FR, range).fake::<Vec<String>>().join(" "),
+            "ja_JP" => $struct(JA_JP, range).fake::<Vec<String>>().join(" "),
+            "pt_BR" => $struct(PT_BR, range).fake::<Vec<String>>().join(" "),
+            "zh_CN" => $struct(ZH_CN, range).fake::<Vec<String>>().join(" "),
+            "zh_TW" => $struct(ZH_TW, range).fake::<Vec<String>>().join(" "),
+            _ => panic!("Anon: {} is not a supported locale", $locale),
         }
-    }
+    }};
 }
 
 /// Create a Rust binding for a function that has only a French locale
@@ -131,26 +214,32 @@ macro_rules! declare_l10n_fn_with_range_to_string {
             #[pg_extern(schema="anon")]
             pub fn [ < $name _locale > ](
                     locale: String,
-                    r: pgrx::Range<i32>)
+                    range: pgrx::Range<i32>)
                 -> String {
-                return $crate::dummy_with_range!($struct,locale,r);
+                let range = SaneRange::try_from(range)
+                    .unwrap_or_else(|e| pgrx::error!("Anon: invalid range: {e}"));
+                return $crate::dummy_with_range!($struct,locale,range);
             }
         }
 
         #[pg_extern(schema = "anon")]
-        pub fn $name(r: pgrx::Range<i32>) -> String {
+        pub fn $name(range: pgrx::Range<i32>) -> String {
             let locale = $crate::guc::ANON_DUMMY_LOCALE
                 .get()
                 .unwrap_or(c"en_us".into())
                 .into_string()
                 .expect("should be a string");
-            return $crate::dummy_with_range!($struct, locale, r);
+
+            let range = SaneRange::try_from(range)
+                .unwrap_or_else(|e| pgrx::error!("Anon: invalid range: {e}"));
+
+            return $crate::dummy_with_range!($struct, locale, range);
         }
     };
 }
 
-use fake::Fake;
 use fake::locales::*;
+use fake::Fake;
 
 // Address
 use fake::faker::address::raw::*;

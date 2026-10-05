@@ -1,5 +1,6 @@
 BEGIN;
 CREATE EXTENSION anon;
+SAVEPOINT init;
 -- Address
 SELECT anon.dummy_city_prefix() IS NOT NULL;
  ?column? 
@@ -494,4 +495,44 @@ SELECT anon.dummy_first_name_locale('ja_JP') IS NOT NULL;
  t
 (1 row)
 
+--
+-- Forbidden ranges
+--
+-- Empty
+SELECT anon.dummy_words(int4range(5, 5));
+ERROR:  Anon: invalid range: range is empty
+ROLLBACK TO init;
+SELECT anon.dummy_words('empty'::int4range);
+ERROR:  Anon: invalid range: range is empty
+ROLLBACK TO init;
+-- Unbounded
+SELECT anon.dummy_words(int4range(NULL, 10));
+ERROR:  Anon: invalid range: range must have a lower and an upper bound
+ROLLBACK TO init;
+SELECT anon.dummy_words(int4range(1, NULL));
+ERROR:  Anon: invalid range: range must have a lower and an upper bound
+ROLLBACK TO init;
+SELECT anon.dummy_words('(,)'::int4range);
+ERROR:  Anon: invalid range: range must have a lower and an upper bound
+ROLLBACK TO init;
+-- TooSmall
+SELECT anon.dummy_words(int4range(0, 10));
+ERROR:  Anon: invalid range: range lower bound must be at least 1
+ROLLBACK TO init;
+SELECT anon.dummy_words(int4range(-3, 10));
+ERROR:  Anon: invalid range: range lower bound must be at least 1
+ROLLBACK TO init;
+SELECT anon.dummy_words(int4range(-2147483648, 10));
+ERROR:  Anon: invalid range: range lower bound must be at least 1
+ROLLBACK TO init;
+-- TooLarge
+SELECT anon.dummy_words('[2000000000,2000000001)'::int4range);
+ERROR:  Anon: invalid range: range upper bound must be at most 1000
+ROLLBACK TO init;
+SELECT anon.dummy_words(int4range(1, 1002));
+ERROR:  Anon: invalid range: range upper bound must be at most 1000
+ROLLBACK TO init;
+SELECT anon.dummy_words(int4range(1, 2147483646));
+ERROR:  Anon: invalid range: range upper bound must be at most 1000
+ROLLBACK TO init;
 ROLLBACK;

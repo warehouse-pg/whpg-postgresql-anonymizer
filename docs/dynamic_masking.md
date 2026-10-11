@@ -106,7 +106,9 @@ Removing the label restores recomputation from masked values.
 Limitations
 ------------------------------------------------------------------------------
 
-* Masked roles are not allowed to use EXPLAIN
+* Masked roles are not allowed to use `EXPLAIN`
+* Masked roles are not allowed to define `SECURITY LABELS`
+* Prepared statements are shared between roles (see below)
 
 
 How to unmask a role
@@ -117,3 +119,31 @@ Simply remove the security label like this:
 ```sql
 SECURITY LABEL FOR anon ON ROLE bob IS NULL;
 ```
+
+Transparent Dynamic Masking and Prepared Statements
+------------------------------------------------------------------------------
+
+Transparent dynamic masking works by rewriting a query when PostgreSQL
+analyzes it. Prepared statements (`PREPARE`), PL/pgSQL functions and
+other cached plans are analyzed once and then reused, so the masking
+decision must be re-evaluated whenever it could change.
+
+To guarantee this, the extension marks every query analyzed on the current
+role, in the same way PostgreSQL does for Row Level Security.
+
+As a result, a cached plan is analyzed again when:
+
+* the current role changes (for instance with `SET ROLE`), so a plan
+  prepared by an unmasked role is never reused by a masked role;
+* a masking rule is declared, changed or removed, or a role is masked or
+  unmasked with `SECURITY LABEL`, so plans prepared before the change
+  are rebuilt with the new rules.
+
+These steps ensure that prepared statements and PL/pgSQL functions behave
+the same way as regular queries when run by a masked user.
+
+The trade-off is that a new execution plan must be regenerated, which may be
+less performant, each time a cached plan is reused by a different role in
+the session or the masking rules change. The impact is usually small, but
+applications that frequently switch roles and rely heavily on prepared
+statements may notice it.

@@ -238,8 +238,8 @@ macro_rules! declare_l10n_fn_with_range_to_string {
     };
 }
 
-use fake::locales::*;
 use fake::Fake;
+use fake::locales::*;
 
 // Address
 use fake::faker::address::raw::*;

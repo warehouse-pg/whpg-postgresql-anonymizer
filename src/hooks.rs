@@ -38,8 +38,28 @@ pub unsafe fn register_hooks() {
         query: *mut pg_sys::Query,
         jumble_state: *mut pg_sys::JumbleState,
     ) {
+        if guc::ANON_TRANSPARENT_DYNAMIC_MASKING.get() {
+            let mut query_boxed = unsafe { PgBox::from_pg(query) };
+
+            // When dynamic masking is enabled, every query is tagged with
+            // `hasRowSecurity` which indicates that the query is related
+            // to the current role. The cached plan will only be used for
+            // that role.
+            //
+            // If any another role tries to use a cached plan created by
+            // someone else, then the plan will be reevaluated.
+            //
+            query_boxed.hasRowSecurity = true;
+
+            // rewrite the query if needed
+            pa_rewrite_select(&query_boxed);
+
+            // We modified the query, let's give it back to Postgres
+            query_boxed.into_pg();
+        }
+
+        // Call the next hook, if any
         unsafe {
-            pa_rewrite_select(&PgBox::from_pg(query));
             if let Some(prev_hook) = PREV_POST_PARSE_ANALYZE_HOOK {
                 pg_guard_ffi_boundary(|| prev_hook(parse_state, query, jumble_state));
             }

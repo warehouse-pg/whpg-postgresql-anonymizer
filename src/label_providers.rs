@@ -141,6 +141,15 @@ unsafe extern "C-unwind" fn masking_policy_object_relabel(
         /* Any other label is refused */
         _ => error::feature_not_supported("Labeling this object").ereport(),
     }
+
+    /*
+     * A masking rule appeared, changed or disappeared.
+     * Any cached plan built previously is potentially invalid
+     * So we force re-analysis.
+     */
+    unsafe {
+        pg_sys::CacheInvalidateRelcacheAll();
+    }
 }
 
 fn relabel_column(label: &str) {

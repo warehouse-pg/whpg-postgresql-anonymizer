@@ -17,7 +17,7 @@ spec:
       type: string
       # We need to build against the oldest GLIBC available, so we're currently
       # using a rockylinux8 image
-      default: "@sha256:555b1c0f8aa3d6991dbddf2c0c122e6abe93ac839a0c2e0921acd2dc857db159"
+      default: "@sha256:b2ace12a0e235b9a9ae962b0ef8742c556929c017ea6a8abf8073bb2ef04e7e8" # PGRX 0.19.3
       description: |
         Version of docker image used to build and test the extension.
         Prefixed with ':' or '@'

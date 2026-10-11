@@ -1,5 +1,7 @@
 BEGIN;
 
+\set VERBOSITY terse
+
 CREATE EXTENSION anon;
 
 CREATE ROLE identity WITH LOGIN;

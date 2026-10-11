@@ -4,6 +4,8 @@
 --
 BEGIN;
 
+\set VERBOSITY terse
+
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 
 CREATE ROLE elev_rangevar_user_attacker WITH LOGIN;

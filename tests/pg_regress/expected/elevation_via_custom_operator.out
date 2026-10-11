@@ -3,6 +3,7 @@
 -- gain super user authority.
 --
 BEGIN;
+\set VERBOSITY terse
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 CREATE ROLE elev_ope_user_attacker WITH LOGIN;
 CREATE ROLE elev_ope_user_superuser WITH LOGIN SUPERUSER;

@@ -7,6 +7,8 @@
 
 BEGIN;
 
+\set VERBOSITY terse
+
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 
 CREATE ROLE import_anna LOGIN;

@@ -25,14 +25,14 @@ SECURITY LABEL FOR anon ON ROLE skynet IS 'MASKED';
 GRANT SELECT ON TABLE passwd TO skynet;
 
 -- STEP 3 : Declare the masking rules
-SECURITY LABEL FOR anon ON COLUMN passwd.username
-IS 'MASKED WITH FUNCTION anon.dummy_last_name()';
+SECURITY LABEL FOR anon ON COLUMN passwd.login
+IS 'MASKED WITH FUNCTION anon.dummy_username()';
 
-SELECT count(*)=1 FROM passwd WHERE username = 'root';
+SELECT count(*)=1 FROM passwd WHERE login = 'root';
 
 -- STEP 4 : Connect with the masked user
 SET ROLE skynet;
-SELECT count(*)=0 FROM passwd WHERE username = 'root';
+SELECT count(*)=0 FROM passwd WHERE login = 'root';
 
 --  CLEAN
 RESET ROLE;

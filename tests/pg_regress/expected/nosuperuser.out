@@ -3,6 +3,7 @@
 -- is enforced in static and dynamic masking.
 --
 BEGIN;
+\set VERBOSITY terse
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 CREATE ROLE user_attacker WITH LOGIN;
 CREATE ROLE user_lambda WITH LOGIN;

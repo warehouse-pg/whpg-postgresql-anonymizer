@@ -1,6 +1,6 @@
-use pgrx::PgSqlErrorCode::*;
 #[allow(unused_imports)]
 use pgrx::prelude::*;
+use pgrx::PgSqlErrorCode::*;
 
 #[derive(Clone)]
 pub struct AnonError {
@@ -62,6 +62,14 @@ pub fn function_is_not_valid(function_call: &str) -> AnonError {
         ERRCODE_INVALID_NAME,
         format!("'{function_call}' is not a valid function call"),
         None,
+    )
+}
+
+pub fn inherited_column_not_masked_on_parent(col: &str) -> AnonError {
+    AnonError::new(
+        ERRCODE_FEATURE_NOT_SUPPORTED,
+        format!("column {col} is masked on a child table but not on the parent"),
+        Some("Declare a masking rule for this column on the parent".into()),
     )
 }
 

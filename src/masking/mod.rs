@@ -8,9 +8,11 @@ use crate::utils;
 use md5::{Digest, Md5};
 use pgrx::PgRelation;
 use pgrx::prelude::*;
+use pgrx::list::old_list::PgList;
 use std::ffi::CStr;
 use std::ffi::CString;
 use std::os::raw::c_char;
+use std::collections::HashMap;
 
 pub mod parallel_masking;
 pub mod replica_masking;
@@ -37,6 +39,38 @@ pub fn list_masking_policies() -> Vec<String> {
         guc::ANON_MASKING_POLICIES.get().unwrap_or(c"".into()),
     ));
     masking_policies
+}
+
+// For a given parent table, check if a column is masked on one children
+// then it should also be masked on the parent
+pub fn check_child_rules(parent: pg_sys::Oid, policy: &str) -> Result<(),error::AnonError>
+{
+    let parent_rules = masking_rules(parent, policy);
+    let list = unsafe {
+        pg_sys::find_all_inheritors(parent, pg_sys::AccessShareLock as i32, std::ptr::null_mut())
+    };
+    let children = unsafe {
+        PgList::<pg_sys::Oid>::from_pg(list)
+    };
+
+    for child in children.iter_oid() {
+        if child == parent {
+            continue;
+        }
+
+        let child_rules = masking_rules(child, policy);
+
+        for (col, child_rule) in &child_rules {
+            // child-only columns are ignored: the parent query can't expose them
+            let Some(parent_rule) = parent_rules.get(col) else { continue };
+
+            // Simplified rule: masked on the child, no rule on the parent
+            if child_rule.is_some() && parent_rule.is_none() {
+                return Err(error::inherited_column_not_masked_on_parent(col))
+            }
+        }
+     }
+     Ok(())
 }
 
 //----------------------------------------------------------------------------
@@ -111,6 +145,36 @@ fn masking_expressions(relid: pg_sys::Oid, policy: String) -> (String, bool) {
         expressions.join(", ").to_string(),
         table_has_one_masked_column,
     )
+}
+
+
+/// Return all the masking rules of a relation
+///
+///   `col => None` if the column is not masked,
+///   `col => Some(expression)` if it is
+///
+fn masking_rules(relid: pg_sys::Oid, policy: &str) -> HashMap<String, Option<String>> {
+    use crate::rule::table::Table;
+
+    // SAFETY: relation_open() will raise an error if the oid isn't a valid relation
+    // The opened relation is automatically closed when the object is dropped
+    let relation = unsafe { PgRelation::with_lock(relid, pg_sys::AccessShareLock as i32) };
+    let when = Table::get_when(relid, policy);
+
+    let mut rules = HashMap::new();
+    for attribute in relation.tuple_desc().iter() {
+        if attribute.attisdropped {
+            continue;
+        }
+        let (expression, is_masked) =
+            value_for_att(&relation, attribute, when.clone(), policy.to_string());
+
+        // Keyed by column NAME (never attnum),
+        // so different column order and late ATTACH PARTITION are handled.
+        let name = utils::quote_name_data(&attribute.attname);
+        rules.insert(name.into(), if is_masked { Some(expression) } else { None });
+    }
+    rules
 }
 
 /// Returns the masking filter that will mask the authentic data

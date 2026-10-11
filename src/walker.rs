@@ -15,8 +15,8 @@ use crate::log;
 use crate::masking;
 use crate::utils;
 use pgrx::*;
-use std::ffi::CString;
 use std::ffi::c_char;
+use std::ffi::CString;
 
 ///
 /// TreeWalker is the context object that will passed along at each stage
@@ -235,6 +235,12 @@ unsafe extern "C-unwind" fn rewrite_walker(
         // This is a subquery, continue to the next node
         if rte.relid == 0.into() {
             return false;
+        }
+
+        // the query may access to inheritors tables
+        if rte.inh && unsafe { pg_sys::has_subclass(rte.relid) }
+        && let Err(e) = masking::check_child_rules(rte.relid, &policy) {
+                e.ereport();
         }
 
         // Create the Masking Sub Query (msq) that will replace the relation

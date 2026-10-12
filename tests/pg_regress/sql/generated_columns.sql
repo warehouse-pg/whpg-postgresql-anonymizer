@@ -1,6 +1,7 @@
 BEGIN;
 
 CREATE EXTENSION anon;
+SET LOCAL client_min_messages = error;
 
 CREATE SCHEMA nba;
 

@@ -7,6 +7,7 @@
 BEGIN;
 
 CREATE EXTENSION anon;
+SET LOCAL client_min_messages = error;
 
 SECURITY LABEL FOR anon ON FUNCTION pg_catalog.floor(NUMERIC) IS 'TRUSTED';
 SECURITY LABEL FOR anon ON FUNCTION pg_catalog.random() IS 'TRUSTED';

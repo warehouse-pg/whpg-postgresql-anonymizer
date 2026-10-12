@@ -174,6 +174,7 @@ CONTEXT:  SQL statement "
         SET name = CAST(NULL AS text)
         ;
         RESET row_security;
+        ANALYZE nba.player;
     "
 ROLLBACK TO SAVEPOINT rls;
 --
@@ -186,6 +187,7 @@ CONTEXT:  SQL statement "
             SET name = CAST(NULL AS text), first_match = CAST(pg_catalog.date_trunc('year',first_match)  AS date), last_match = CAST(pg_catalog.date_trunc('year',last_match)  AS date)
             ;
             RESET row_security;
+            ANALYZE nba.player;
         "
 ROLLBACK TO SAVEPOINT rls;
 --
@@ -198,6 +200,7 @@ CONTEXT:  SQL statement "
             SET name = CAST(NULL AS text), first_match = CAST(pg_catalog.date_trunc('year',first_match)  AS date), last_match = CAST(pg_catalog.date_trunc('year',last_match)  AS date)
             ;
             RESET row_security;
+            ANALYZE nba.player;
         "
 SQL function "anonymize_database" statement 1
 ROLLBACK TO SAVEPOINT rls;
@@ -220,6 +223,7 @@ CONTEXT:  SQL statement "
         SET name = CAST(NULL AS text)
         ;
         RESET row_security;
+        ANALYZE nba.player;
     "
 ROLLBACK TO SAVEPOINT rls;
 --
@@ -257,6 +261,7 @@ CONTEXT:  SQL statement "
         SET name = CAST(NULL AS text)
         ;
         RESET row_security;
+        ANALYZE nba.player;
     "
 ROLLBACK TO SAVEPOINT rls;
 --

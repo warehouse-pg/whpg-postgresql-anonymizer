@@ -4,10 +4,10 @@ use crate::log;
 use crate::masking::subquery;
 use crate::masking::value_for_att;
 use crate::utils;
-use pgrx::PgRelation;
 use pgrx::prelude::*;
-use std::ffi::CString;
+use pgrx::PgRelation;
 use std::ffi::c_char;
+use std::ffi::CString;
 
 //------------------------------------------------------------------------
 // User facing function
@@ -96,6 +96,8 @@ fn anonymize_column(r: pg_sys::Oid, c: String, p: String) -> Option<bool> {
         None => "".to_string(),
     };
 
+    // We analyze the whole table because there might be multivariate statistics
+    // on it. We would miss them if we only analyze the column.
     let sql = format!(
         "
         SET CONSTRAINTS ALL DEFERRED;
@@ -104,6 +106,7 @@ fn anonymize_column(r: pg_sys::Oid, c: String, p: String) -> Option<bool> {
         SET {assign}
         {where_clause};
         RESET row_security;
+        ANALYZE {tablename};
     "
     );
     log::debug1!("Anon: {sql}");
@@ -221,6 +224,7 @@ pub fn anonymize_table(r: pg_sys::Oid, p: String) -> Option<bool> {
             INSERT INTO {tablename} ({columns}) OVERRIDING SYSTEM VALUE
             SELECT {columns} FROM {swap_table};
             DROP TABLE {swap_table};
+            ANALYZE {tablename};
         "
         )
     } else {
@@ -241,6 +245,7 @@ pub fn anonymize_table(r: pg_sys::Oid, p: String) -> Option<bool> {
             SET {masking_assignments}
             {where_clause};
             RESET row_security;
+            ANALYZE {tablename};
         "
         )
     };

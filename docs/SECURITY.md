@@ -110,3 +110,49 @@ _Principle of Least Privilege_. When it's set to `on`, users with the
 
 You should use the guc `anon.nouperuser` for your deployments, as the TRUSTED
 mechanism is likely be removed in future versions.
+
+
+Static masking good practices
+------------------------------------------------------------------------------
+
+PostgreSQL keeps a small subset of the data in its system catalogs for both
+univariate and multivariate statistics such as for most-common-values and
+histograms.
+
+This data can still be visible after static anonymization has been performed.
+Usually a substantial amount of data is modified and an autoanalyze will run on
+the tables. Whether and when this happens depends on the cluster configuration
+and table size. Furthermore, there is no way to predict when autoanalyze will
+run.
+
+If a `pg_dump --statistics` (v18) runs immediately after static anonymization,
+it could export unmasked data.
+
+Therefore every static masking function attempts to run an `ANALYZE` command on
+the target relation at the end of the process. This command requires ownership of
+the relevant object, the `MAINTAIN` privilege on it (v17) or membership in the
+`pg_maintain` role (v17). If the user lacks the required privilege a warning
+will be issued and the execution will continue without error.
+
+Example:
+
+```text
+-- Before PostgreSQL 17
+WARNING:  skipping "hundred" --- only table or database owner can analyze it
+```
+
+```text
+-- After PostgreSQL 17
+WARNING:  permission denied to analyze "player", skipping it
+```
+
+Unfortunately, there is no easy way to intercept the aforementioned warning from
+the extension. If the version you are running allows it, grant the appropriate
+privilege to the anonymization user, otherwise run the `ANALYZE` command
+separately with a privileged user.
+
+More generally, it is a good idea to check for table bloat and consider running
+`VACUUM FULL` or `REPACK` where appropriate. For tables that are not rebuilt,
+running `VACUUM FREEZE` may help prevent transaction ID wraparound issues and the
+resulting need for aggressive autovacuum activity later on.
+

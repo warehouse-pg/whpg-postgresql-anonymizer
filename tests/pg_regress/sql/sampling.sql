@@ -2,11 +2,21 @@ BEGIN;
 
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 
-SET client_min_messages = notice;
+--
+-- CREATE an owner and objects with it
+--
+CREATE ROLE the_creator;
+GRANT USAGE, CREATE ON SCHEMA public TO the_creator;
+SET ROLE the_creator;
 
 CREATE TABLE hundred AS
 SELECT generate_series(1,100) AS h;
 
+RESET ROLE;
+
+--
+-- Set SECURITY LABELS
+--
 SAVEPOINT before_error_invalid_label;
   SECURITY LABEL FOR anon ON TABLE hundred IS 'INVALID LABEL';
 ROLLBACK TO before_error_invalid_label;
@@ -59,11 +69,15 @@ SET anon.transparent_dynamic_masking TO false;
 -- Static Masking
 --
 
-SET ROLE jimmy;
+-- Use the_creator since the owner can ANALYZE without warnings
+SET ROLE the_creator;
+SET LOCAL client_min_messages = notice;
 
 -- This should raise a notice
 SELECT anon.anonymize_column('hundred','h');
 
+SET client_min_messages = error;
+SET ROLE jimmy;
 -- The sampling rule is ignored, the table is NOT sampled
 SELECT count(*) = 100 FROM hundred;
 

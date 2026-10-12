@@ -8,6 +8,11 @@ do that with different methods:
 * [Shuffling a column](#shuffling)
 * [Adding noise to a column](#adding-noise-to-a-column)
 
+Anonymization also tries to recompute the statistics on the objects it operates
+on. Please refer to the [security] page for information on this topic and more
+general security consideration regarding static anonymization.
+
+[security]: SECURITY.md
 
 **These methods will destroy the original data. Use with care.**
 
@@ -75,6 +80,7 @@ Step 3: Replace authentic data in the masked columns :
 
 ```sql
 SELECT anon.anonymize_database();
+ANALYZE;
 
 SELECT * FROM customer;
 
@@ -149,6 +155,7 @@ For instance, if you defined a masking policy named "rgpd", you can apply it wit
 ```sql
 SELECT anon.anonymize_table('customer','rgpd');
 SELECT anon.anonymize_column('customer','zipcode','rgpd');
+ANALYZE;
 ```
 
 By default, there's a single masking policy named "anon".
@@ -165,6 +172,7 @@ Instead of using `anon.anonymize_database()`, you can use the parallel version:
 
 ```sql
 SELECT anon.anonymize_database_parallel(4);
+ANALYZE;
 ```
 
 The parameter specifies the number of parallel workers to use. The function will:
@@ -233,6 +241,7 @@ maintaining them row by row:
 ```sql
 SET anon.static_masking.drop_indexes = on;
 SELECT anon.anonymize_database();
+ANALYZE;
 ```
 
 The parameter is `off` by default and only affects performance, never the

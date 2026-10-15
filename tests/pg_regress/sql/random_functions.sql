@@ -58,6 +58,11 @@ SELECT anon.random_in(NULL::DATE[]) IS NULL;
 SELECT avg(anon.random_in(ARRAY[1,2,3]))::INT = 2 FROM generate_series(1,100);
 SELECT pg_typeof(anon.random_in(ARRAY['yes','no','maybe'])) = 'TEXT'::REGTYPE;
 
+-- see https://gitlab.com/dalibo/postgresql_anonymizer/-/work_items/726
+SELECT count(*) = 3000
+FROM (SELECT anon.random_in('[0:2]={red,green,blue}'::text[]) AS v FROM generate_series(1, 3000)) as one_of
+WHERE v IS NOT NULL;
+
 -- ENUM
 CREATE TYPE CARD AS ENUM ('visa', 'mastercard', 'amex');
 SELECT pg_typeof(anon.random_in(enum_range(null::CARD))) = 'CARD'::REGTYPE;

@@ -111,7 +111,8 @@ CREATE OR REPLACE FUNCTION anon.random_in(
 )
 RETURNS ANYELEMENT AS
 $$
-  SELECT a[pg_catalog.floor(pg_catalog.random()*array_length(a,1)+1)]
+    SELECT (ARRAY(SELECT pg_catalog.unnest(a)))
+         [pg_catalog.floor(pg_catalog.random() * pg_catalog.cardinality(a))::INT + 1]
 $$
   LANGUAGE SQL
   VOLATILE

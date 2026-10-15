@@ -63,6 +63,11 @@ SELECT count(*) = 3000
 FROM (SELECT anon.random_in('[0:2]={red,green,blue}'::text[]) AS v FROM generate_series(1, 3000)) as one_of
 WHERE v IS NOT NULL;
 
+WITH
+  random_value AS (SELECT anon.random_in(ARRAY[['red','green'],['blue','white']]) AS v FROM generate_series(1, 3000)),
+  statline AS (SELECT coalesce(v, 'total') as label, count(*) AS value_count FROM random_value AS f WHERE f.v IS NOT NULL GROUP BY rollup(v) ORDER BY 2 ASC)
+SELECT value_count = 3000 FROM statline WHERE label = 'total';
+
 -- ENUM
 CREATE TYPE CARD AS ENUM ('visa', 'mastercard', 'amex');
 SELECT pg_typeof(anon.random_in(enum_range(null::CARD))) = 'CARD'::REGTYPE;

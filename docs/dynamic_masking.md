@@ -106,9 +106,12 @@ Removing the label restores recomputation from masked values.
 Limitations
 ------------------------------------------------------------------------------
 
-* Masked roles are not allowed to use `EXPLAIN`
-* Masked roles are not allowed to define `SECURITY LABELS`
-* Prepared statements are shared between roles (see below)
+Masked roles are not allowed to :
+
+* use `EXPLAIN`
+* define `SECURITY LABELS`
+* use cached plans prepared by another role (see below)
+* read views defined as `SECURITY INVOKER`
 
 
 How to unmask a role

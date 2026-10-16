@@ -232,6 +232,12 @@ unsafe extern "C-unwind" fn rewrite_walker(
             return false;
         }
 
+        // Security invoker views are not supported
+        // See issue #697
+        if let Err(e) = masking::check_security_invoker_view(rte.relid) {
+            e.ereport();
+        }
+
         // This is a subquery, continue to the next node
         if rte.relid == 0.into() {
             return false;

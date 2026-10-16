@@ -73,6 +73,40 @@ pub fn check_child_rules(parent: pg_sys::Oid, policy: &str) -> Result<(),error::
      Ok(())
 }
 
+/// Error if a given relation is a view defined as security invoker
+///
+/// For now, we have no way to properly handle this.
+///
+// TODO: remove this in v4.0
+#[cfg(feature = "pg14")]
+pub fn check_security_invoker_view(_relid: pg_sys::Oid) -> Result<(),error::AnonError> {
+    Ok(())
+}
+
+#[cfg(not(feature = "pg14"))]
+pub fn check_security_invoker_view(relid: pg_sys::Oid) -> Result<(),error::AnonError> {
+
+    // SAFETY: relation_open() will raise an error if the oid isn't a valid relation
+    // The opened relation is automatically closed when the object is dropped
+    let relation = unsafe { PgRelation::with_lock(relid, pg_sys::AccessShareLock as i32) };
+
+    if ! relation.is_view() {
+        return Ok(());
+    }
+    if relation.rd_options.is_null() {
+        return Ok(());
+    }
+
+    let opts = unsafe {
+        PgBox::<pg_sys::ViewOptions>::from_pg(relation.rd_options as *mut pg_sys::ViewOptions)
+    };
+
+    if !opts.is_null() && opts.security_invoker {
+        return Err(error::not_implemented_yet());
+    }
+    Ok(())
+}
+
 //----------------------------------------------------------------------------
 // Internal functions
 //----------------------------------------------------------------------------

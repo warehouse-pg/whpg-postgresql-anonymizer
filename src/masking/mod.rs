@@ -243,6 +243,24 @@ pub fn parse_subquery(query_sql: String) -> PgBox<pg_sys::RawStmt> {
     unsafe { PgBox::from_pg(pg_sys::list_nth(raw_parsetree_list, 0) as *mut pg_sys::RawStmt) }
 }
 
+/// Type name for `atttypid`/`atttypmod`, including the typmod when it is set.
+///
+/// `format_type_extended` with `FORMAT_TYPE_TYPEMOD_GIVEN` omits a typmod of
+/// -1 and otherwise prints it: `integer`, `character varying(30)`, `"char"(4)`.
+///
+fn regtype_name(atttypid: pg_sys::Oid, atttypmod: i32) -> String {
+    unsafe {
+        CStr::from_ptr(pg_sys::format_type_extended(
+            atttypid,
+            atttypmod,
+            pg_sys::FORMAT_TYPE_TYPEMOD_GIVEN.try_into().unwrap(),
+        ))
+    }
+    .to_str()
+    .unwrap()
+    .to_string()
+}
+
 /// Decorate a value with a CAST function
 ///
 /// Example: the value `1` will be transformed into `CAST(1 AS INT)`
@@ -252,16 +270,18 @@ pub fn parse_subquery(query_sql: String) -> PgBox<pg_sys::RawStmt> {
 /// * atttypmod is the type modifier (for ARRAY types)
 ///
 fn cast_as_regtype(value: String, atttypid: pg_sys::Oid, atttypmod: i32) -> String {
-    let type_extended = unsafe {
-        CStr::from_ptr(pg_sys::format_type_extended(
-            atttypid,
-            atttypmod,
-            pg_sys::FORMAT_TYPE_TYPEMOD_GIVEN.try_into().unwrap(),
-        ))
-    }
-    .to_str()
-    .unwrap();
-    format!("CAST({value} AS {type_extended})")
+    format!("CAST({value} AS {})", regtype_name(atttypid, atttypmod))
+}
+
+/// `NULL::<column type>` for the privacy-by-default fallback.
+///
+/// A bare NULL in the masking subquery is type unknown. PostgreSQL resolves
+/// it to text before an outer query sees it, so a later UNION cannot match
+/// the real column type. This cast is applied even when strict mode is off.
+/// Explicit `MASKED WITH VALUE NULL` still goes through `decorate_mask`.
+///
+fn null_as_regtype(atttypid: pg_sys::Oid, atttypmod: i32) -> String {
+    format!("NULL::{}", regtype_name(atttypid, atttypmod))
 }
 
 /// The String is the list of "select clause filters" containing the column
@@ -418,7 +438,7 @@ fn decorate_mask(
 ///     - the function or value from the masking rule
 ///     - the "generation expression" of a generated column
 ///     - the default value of the column
-///     - "NULL"
+///     - "NULL::column_type"
 ///
 pub fn value_for_att(
     rel: &PgRelation,
@@ -472,12 +492,12 @@ pub fn value_for_att(
             // mask with the default value
             return (default_value, true);
         }
-        // no default value, mask with "NULL"
-        return ("NULL".to_string(), true);
+        // atthasdef is set, but there is no usable default
+        return (null_as_regtype(att.atttypid, att.atttypmod), true);
     }
 
-    // No default value, "NULL" (the literal value) is the last possibility
-    ("NULL".to_string(), true)
+    // No default value: NULL cast to the column type is the last possibility
+    (null_as_regtype(att.atttypid, att.atttypmod), true)
 }
 
 //----------------------------------------------------------------------------
@@ -739,6 +759,74 @@ mod tests {
             "CASE WHEN CAST(1=1 AS BOOL) THEN CAST(NULL AS text) ELSE lastname END"
         );
         assert!(masked6);
+    }
+
+    #[pg_test]
+    fn test_value_for_att_privacy_by_default() {
+        Spi::run(
+            "
+            CREATE TABLE privacy_by_default_atts (
+                score INTEGER,
+                firstname VARCHAR(30),
+                label TEXT DEFAULT 'default_value',
+                public_name TEXT,
+                ratio NUMERIC GENERATED ALWAYS AS (score / 2.54) STORED
+            );
+
+            SECURITY LABEL FOR anon ON COLUMN privacy_by_default_atts.public_name
+            IS 'NOT MASKED';
+            ",
+        )
+        .unwrap();
+
+        Spi::run("SET anon.privacy_by_default TO true").unwrap();
+
+        let relid =
+            Spi::get_one::<pg_sys::Oid>("SELECT 'privacy_by_default_atts'::REGCLASS::OID")
+                .unwrap()
+                .expect("should be an OID");
+        let relation = unsafe { PgRelation::with_lock(relid, pg_sys::AccessShareLock as i32) };
+        let when = Table::get_when(relid, "anon");
+        let desc = relation.tuple_desc();
+
+        let att_score = desc.get(0).unwrap();
+        let att_firstname = desc.get(1).unwrap();
+        let att_label = desc.get(2).unwrap();
+        let att_public_name = desc.get(3).unwrap();
+        let att_ratio = desc.get(4).unwrap();
+
+        // No default and no masking rule: final NULL fallback, typed.
+        let (val_score, masked_score) =
+            value_for_att(&relation, att_score, when.clone(), "anon".into());
+        assert_eq!(val_score, "NULL::integer");
+        assert!(masked_score);
+
+        // Typmod is kept, the same way format_type_extended prints it.
+        let (val_firstname, masked_firstname) =
+            value_for_att(&relation, att_firstname, when.clone(), "anon".into());
+        assert_eq!(val_firstname, "NULL::character varying(30)");
+        assert!(masked_firstname);
+
+        // A real default is used as-is, not replaced by a NULL cast.
+        let (val_label, masked_label) =
+            value_for_att(&relation, att_label, when.clone(), "anon".into());
+        assert_eq!(val_label, "'default_value'::text");
+        assert!(masked_label);
+
+        // NOT MASKED reveals the column name.
+        let (val_public_name, masked_public_name) =
+            value_for_att(&relation, att_public_name, when.clone(), "anon".into());
+        assert_eq!(val_public_name, "public_name");
+        assert!(!masked_public_name);
+
+        // atthasdef is set, but default_for_att finds no usable default
+        // because the column is generated.
+        let (val_ratio, masked_ratio) =
+            value_for_att(&relation, att_ratio, when.clone(), "anon".into());
+        assert_eq!(val_ratio, "NULL::numeric");
+        assert!(masked_ratio);
+
+        Spi::run("SET anon.privacy_by_default TO false").unwrap();
     }
 
     #[pg_test]

@@ -108,9 +108,9 @@ SECURITY LABEL FOR anon ON COLUMN nba.player.first_match
 SECURITY LABEL FOR anon ON COLUMN nba.player.last_match
   IS  $$ MASKED WITH FUNCTION pg_catalog.date_trunc('year',last_match) $$;
 
---
+-------------------------------------------------------------------------------
 -- Dynamic masking
---
+-------------------------------------------------------------------------------
 
 --
 -- Sheila runs analytic requests on the player stats.
@@ -126,7 +126,7 @@ CREATE POLICY analytics_on_retired_players ON nba.player TO sheila
 
 SECURITY LABEL FOR anon ON ROLE sheila IS 'MASKED';
 
-GRANT USAGE ON SCHEMA nba TO sheila;
+GRANT USAGE, CREATE ON SCHEMA nba TO sheila;
 GRANT ALL ON ALL TABLES IN SCHEMA nba TO sheila;
 
 SET anon.transparent_dynamic_masking TO true;
@@ -158,5 +158,116 @@ UPDATE nba.player SET last_match = '2024-10-23' WHERE name = 'DeAndre Jordan';
 SET ROLE sheila;
 
 SELECT COUNT(*) = 47 FROM nba.player;
+
+-------------------------------------------------------------------------------
+--- Static Masking
+-------------------------------------------------------------------------------
+
+RESET ROLE;
+SECURITY LABEL FOR anon ON ROLE sheila IS NULL;
+SET ROLE sheila;
+SAVEPOINT rls;
+
+--
+-- Fails: some data won't be anonymized because of the RLS filter
+--
+SELECT anon.anonymize_column('nba.player', 'name');
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_table('nba.player');
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_database();
+ROLLBACK TO SAVEPOINT rls;
+
+RESET ROLE;
+--
+-- Add a TABLESAMPLE
+--
+SECURITY LABEL FOR anon ON TABLE nba.player IS 'TABLESAMPLE BERNOULLI(50)';
+
+SET ROLE sheila;
+SAVEPOINT rls;
+
+--
+-- Fails: only the data visible by the role will be sampled
+--
+SELECT anon.anonymize_column('nba.player', 'name');
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_table('nba.player');
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_database();
+ROLLBACK TO SAVEPOINT rls;
+
+RESET ROLE;
+--
+-- New role "bob": he is the owner of the table, the RLS policy doesn't apply to
+-- him but he RLS is forced.
+--
+CREATE ROLE bob LOGIN;
+GRANT USAGE, CREATE ON SCHEMA nba TO bob;
+GRANT ALL ON ALL TABLES IN SCHEMA nba TO bob;
+ALTER TABLE nba.player OWNER TO bob;
+ALTER TABLE nba.player FORCE ROW LEVEL SECURITY;
+
+SET ROLE bob;
+SAVEPOINT rls;
+
+--
+-- Still Fails ... bob has to have BYPASSRLS or be the owner with
+-- ALTER TABLE NO FORCE ROW LEVEL SECURITY on the table (default)
+--
+SELECT anon.anonymize_column('nba.player', 'name');
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_table('nba.player');
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_database();
+ROLLBACK TO SAVEPOINT rls;
+
+RESET ROLE;
+--
+-- Bob now has BYPASSRLS
+--
+ALTER ROLE bob WITH BYPASSRLS;
+
+SET ROLE bob;
+SAVEPOINT rls;
+
+--
+-- Pass! the user has BYPASSRLS
+--
+SELECT anon.anonymize_column('nba.player', 'name');
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_table('nba.player');
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_database();
+SAVEPOINT rls;
+
+RESET ROLE;
+--
+-- Bob is now the owner fo nba.player with NO FORCE ROW LEVEL SECURITY
+--
+ALTER ROLE bob WITH NOBYPASSRLS;
+ALTER TABLE nba.player NO FORCE ROW LEVEL SECURITY;
+SET ROLE bob;
+SAVEPOINT rls;
+
+--
+-- Pass! RLS is forced to off for him (the default)
+--
+SELECT anon.anonymize_column('nba.player', 'name');
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_table('nba.player');
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_database();
+SAVEPOINT rls;
 
 ROLLBACK;

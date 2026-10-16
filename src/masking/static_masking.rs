@@ -95,9 +95,11 @@ fn anonymize_column(r: pg_sys::Oid, c: String, p: String) -> Option<bool> {
     let sql = format!(
         "
         SET CONSTRAINTS ALL DEFERRED;
+        SET row_security TO 'off';
         UPDATE {tablename}
         SET {assign}
         {where_clause};
+        RESET row_security;
     "
     );
     log::debug1!("Anon: {sql}");
@@ -171,6 +173,20 @@ pub fn anonymize_table(r: pg_sys::Oid, p: String) -> Option<bool> {
     }
 
     let sql: String = if ratio.is_some() {
+        if unsafe {
+            pg_sys::check_enable_rls(relid, pg_sys::GetUserId(), true)
+                == pg_sys::CheckEnableRlsResult::RLS_ENABLED as i32
+                && !pg_sys::has_bypassrls_privilege(pg_sys::GetUserId())
+        } {
+            error!(
+                "The relation {tablename} has a RLS policy and a TABLESAMPLE \
+                anonymization rule. The anonymization role has to have the \
+                BYPASSRLS attribute or be the owner of the relation with NO \
+                FORCE ROW LEVEL SECURITY to perform anonymization on such a \
+                relation."
+            );
+        }
+
         // If there's a tablesample ratio then we can't simply update the table.
         // we have to rewrite it completely.
         //
@@ -212,9 +228,11 @@ pub fn anonymize_table(r: pg_sys::Oid, p: String) -> Option<bool> {
         format!(
             "
             SET CONSTRAINTS ALL DEFERRED;
+            SET row_security TO 'off';
             UPDATE {tablename}
             SET {masking_assignments}
-            {where_clause}
+            {where_clause};
+            RESET row_security;
         "
         )
     };

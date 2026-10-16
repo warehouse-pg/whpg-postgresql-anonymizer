@@ -98,9 +98,9 @@ SECURITY LABEL FOR anon ON COLUMN nba.player.first_match
   IS  $$ MASKED WITH FUNCTION pg_catalog.date_trunc('year',first_match) $$;
 SECURITY LABEL FOR anon ON COLUMN nba.player.last_match
   IS  $$ MASKED WITH FUNCTION pg_catalog.date_trunc('year',last_match) $$;
---
+-------------------------------------------------------------------------------
 -- Dynamic masking
---
+-------------------------------------------------------------------------------
 --
 -- Sheila runs analytic requests on the player stats.
 -- She is autorized to see only retired player ( `last_match IS NOT NULL` )
@@ -110,7 +110,7 @@ ALTER TABLE nba.player ENABLE ROW LEVEL SECURITY;
 CREATE POLICY analytics_on_retired_players ON nba.player TO sheila
     USING (last_match IS NOT NULL);
 SECURITY LABEL FOR anon ON ROLE sheila IS 'MASKED';
-GRANT USAGE ON SCHEMA nba TO sheila;
+GRANT USAGE, CREATE ON SCHEMA nba TO sheila;
 GRANT ALL ON ALL TABLES IN SCHEMA nba TO sheila;
 SET anon.transparent_dynamic_masking TO true;
 SELECT COUNT(*) = 80 FROM nba.player;
@@ -155,4 +155,184 @@ SELECT COUNT(*) = 47 FROM nba.player;
  t
 (1 row)
 
+-------------------------------------------------------------------------------
+--- Static Masking
+-------------------------------------------------------------------------------
+RESET ROLE;
+SECURITY LABEL FOR anon ON ROLE sheila IS NULL;
+SET ROLE sheila;
+SAVEPOINT rls;
+--
+-- Fails: some data won't be anonymized because of the RLS filter
+--
+SELECT anon.anonymize_column('nba.player', 'name');
+ERROR:  query would be affected by row-level security policy for table "player"
+CONTEXT:  SQL statement "
+        SET CONSTRAINTS ALL DEFERRED;
+        SET row_security TO 'off';
+        UPDATE nba.player
+        SET name = CAST(NULL AS text)
+        ;
+        RESET row_security;
+    "
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_table('nba.player');
+ERROR:  query would be affected by row-level security policy for table "player"
+CONTEXT:  SQL statement "
+            SET CONSTRAINTS ALL DEFERRED;
+            SET row_security TO 'off';
+            UPDATE nba.player
+            SET name = CAST(NULL AS text), first_match = CAST(pg_catalog.date_trunc('year',first_match)  AS date), last_match = CAST(pg_catalog.date_trunc('year',last_match)  AS date)
+            ;
+            RESET row_security;
+        "
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_database();
+ERROR:  query would be affected by row-level security policy for table "player"
+CONTEXT:  SQL statement "
+            SET CONSTRAINTS ALL DEFERRED;
+            SET row_security TO 'off';
+            UPDATE nba.player
+            SET name = CAST(NULL AS text), first_match = CAST(pg_catalog.date_trunc('year',first_match)  AS date), last_match = CAST(pg_catalog.date_trunc('year',last_match)  AS date)
+            ;
+            RESET row_security;
+        "
+SQL function "anonymize_database" statement 1
+ROLLBACK TO SAVEPOINT rls;
+RESET ROLE;
+--
+-- Add a TABLESAMPLE
+--
+SECURITY LABEL FOR anon ON TABLE nba.player IS 'TABLESAMPLE BERNOULLI(50)';
+SET ROLE sheila;
+SAVEPOINT rls;
+--
+-- Fails: only the data visible by the role will be sampled
+--
+SELECT anon.anonymize_column('nba.player', 'name');
+ERROR:  query would be affected by row-level security policy for table "player"
+CONTEXT:  SQL statement "
+        SET CONSTRAINTS ALL DEFERRED;
+        SET row_security TO 'off';
+        UPDATE nba.player
+        SET name = CAST(NULL AS text)
+        ;
+        RESET row_security;
+    "
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_table('nba.player');
+ERROR:  The relation nba.player has a RLS policy and a TABLESAMPLE anonymization rule. The anonymization role has to have the BYPASSRLS attribute or be the owner of the relation with NO FORCE ROW LEVEL SECURITY to perform anonymization on such a relation.
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_database();
+ERROR:  The relation nba.player has a RLS policy and a TABLESAMPLE anonymization rule. The anonymization role has to have the BYPASSRLS attribute or be the owner of the relation with NO FORCE ROW LEVEL SECURITY to perform anonymization on such a relation.
+CONTEXT:  SQL function "anonymize_database" statement 1
+ROLLBACK TO SAVEPOINT rls;
+RESET ROLE;
+--
+-- New role "bob": he is the owner of the table, the RLS policy doesn't apply to
+-- him but he RLS is forced.
+--
+CREATE ROLE bob LOGIN;
+GRANT USAGE, CREATE ON SCHEMA nba TO bob;
+GRANT ALL ON ALL TABLES IN SCHEMA nba TO bob;
+ALTER TABLE nba.player OWNER TO bob;
+ALTER TABLE nba.player FORCE ROW LEVEL SECURITY;
+SET ROLE bob;
+SAVEPOINT rls;
+--
+-- Still Fails ... bob has to have BYPASSRLS or be the owner with
+-- ALTER TABLE NO FORCE ROW LEVEL SECURITY on the table (default)
+--
+SELECT anon.anonymize_column('nba.player', 'name');
+ERROR:  query would be affected by row-level security policy for table "player"
+HINT:  To disable the policy for the table's owner, use ALTER TABLE NO FORCE ROW LEVEL SECURITY.
+CONTEXT:  SQL statement "
+        SET CONSTRAINTS ALL DEFERRED;
+        SET row_security TO 'off';
+        UPDATE nba.player
+        SET name = CAST(NULL AS text)
+        ;
+        RESET row_security;
+    "
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_table('nba.player');
+ERROR:  The relation nba.player has a RLS policy and a TABLESAMPLE anonymization rule. The anonymization role has to have the BYPASSRLS attribute or be the owner of the relation with NO FORCE ROW LEVEL SECURITY to perform anonymization on such a relation.
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_database();
+ERROR:  The relation nba.player has a RLS policy and a TABLESAMPLE anonymization rule. The anonymization role has to have the BYPASSRLS attribute or be the owner of the relation with NO FORCE ROW LEVEL SECURITY to perform anonymization on such a relation.
+CONTEXT:  SQL function "anonymize_database" statement 1
+ROLLBACK TO SAVEPOINT rls;
+RESET ROLE;
+--
+-- Bob now has BYPASSRLS
+--
+ALTER ROLE bob WITH BYPASSRLS;
+SET ROLE bob;
+SAVEPOINT rls;
+--
+-- Pass! the user has BYPASSRLS
+--
+SELECT anon.anonymize_column('nba.player', 'name');
+ anonymize_column 
+------------------
+ t
+(1 row)
+
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_table('nba.player');
+ anonymize_table 
+-----------------
+ t
+(1 row)
+
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_database();
+ anonymize_database 
+--------------------
+ t
+(1 row)
+
+SAVEPOINT rls;
+RESET ROLE;
+--
+-- Bob is now the owner fo nba.player with NO FORCE ROW LEVEL SECURITY
+--
+ALTER ROLE bob WITH NOBYPASSRLS;
+ALTER TABLE nba.player NO FORCE ROW LEVEL SECURITY;
+SET ROLE bob;
+SAVEPOINT rls;
+--
+-- Pass! RLS is forced to off for him (the default)
+--
+SELECT anon.anonymize_column('nba.player', 'name');
+ anonymize_column 
+------------------
+ t
+(1 row)
+
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_table('nba.player');
+ anonymize_table 
+-----------------
+ t
+(1 row)
+
+ROLLBACK TO SAVEPOINT rls;
+--
+SELECT anon.anonymize_database();
+ anonymize_database 
+--------------------
+ t
+(1 row)
+
+SAVEPOINT rls;
 ROLLBACK;

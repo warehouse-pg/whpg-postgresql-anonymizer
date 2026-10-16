@@ -119,6 +119,9 @@ run. The benefits from Postgres RLS can dissipate when the size of the
 organization, the amount of data collected, and the number of restrictions
 grow in size and complexity.
 
+In order to run static masking with RLS, the user has to be the owner of the
+tables (with `NO FORCE ROW LEVEL SECURITY` (default)) or have the `BYPASSRLS`
+attribute.
 
 Maintaining Referential Integrity
 -------------------------------------------------------------------------------

@@ -601,12 +601,14 @@ CREATE OR REPLACE FUNCTION anon.generalize_int4range(
 )
 RETURNS INT4RANGE
 AS $$
-SELECT int4range(
+SELECT 
+  int4range(
     val / step * step,
     ((val / step)+1) * step
   );
 $$
   LANGUAGE SQL
+  RETURNS NULL ON NULL INPUT
   IMMUTABLE
   PARALLEL SAFE
   SECURITY INVOKER
@@ -620,12 +622,14 @@ CREATE OR REPLACE FUNCTION anon.generalize_int8range(
 )
 RETURNS INT8RANGE
 AS $$
-SELECT int8range(
-    val / step * step,
-    ((val / step)+1) * step
-  );
+  SELECT 
+    int8range(
+      val / step * step,
+      ((val / step)+1) * step
+    );
 $$
   LANGUAGE SQL
+  RETURNS NULL ON NULL INPUT
   IMMUTABLE
   PARALLEL SAFE
   SECURITY INVOKER
@@ -642,7 +646,8 @@ AS $$
 WITH i AS (
   SELECT anon.generalize_int4range(val::INTEGER,step) as r
 )
-SELECT numrange(
+SELECT 
+  numrange(
     lower(i.r)::NUMERIC,
     upper(i.r)::NUMERIC
   )
@@ -650,6 +655,7 @@ FROM i
 ;
 $$
   LANGUAGE SQL
+  RETURNS NULL ON NULL INPUT
   IMMUTABLE
   PARALLEL SAFE
   SECURITY INVOKER
@@ -666,12 +672,14 @@ CREATE OR REPLACE FUNCTION anon.generalize_tsrange(
 )
 RETURNS TSRANGE
 AS $$
-SELECT tsrange(
+SELECT 
+  tsrange(
     date_trunc(step, val)::TIMESTAMP WITHOUT TIME ZONE,
     date_trunc(step, val)::TIMESTAMP WITHOUT TIME ZONE + ('1 '|| step)::INTERVAL
   );
 $$
   LANGUAGE SQL
+  RETURNS NULL ON NULL INPUT
   IMMUTABLE
   PARALLEL SAFE
   SECURITY INVOKER
@@ -688,11 +696,13 @@ AS $$
 WITH lowerbound AS (
   SELECT date_trunc(step, val)::TIMESTAMP WITH TIME ZONE AS d
 )
-SELECT tstzrange( d, d + ('1 '|| step)::INTERVAL )
+SELECT 
+  tstzrange( d, d + ('1 '|| step)::INTERVAL )
 FROM lowerbound
 ;
 $$
   LANGUAGE SQL
+  RETURNS NULL ON NULL INPUT
   IMMUTABLE
   PARALLEL SAFE
   SECURITY INVOKER
@@ -706,12 +716,14 @@ CREATE OR REPLACE FUNCTION anon.generalize_daterange(
 )
 RETURNS DATERANGE
 AS $$
-SELECT daterange(
+SELECT 
+  daterange(
     date_trunc(step, val)::DATE,
     (date_trunc(step, val) + ('1 '|| step)::INTERVAL)::DATE
   );
 $$
   LANGUAGE SQL
+  RETURNS NULL ON NULL INPUT
   PARALLEL SAFE
   IMMUTABLE
   SECURITY INVOKER

@@ -16,19 +16,19 @@ SELECT anon.generalize_int4range(42,3);
 SELECT anon.generalize_int4range(NULL);
  generalize_int4range 
 ----------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_int4range(NULL,3);
  generalize_int4range 
 ----------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_int4range(NULL,NULL);
  generalize_int4range 
 ----------------------
- (,)
+ 
 (1 row)
 
 -- generalize_int8range
@@ -47,19 +47,19 @@ SELECT anon.generalize_int8range(4345646464646,10000000000);
 SELECT anon.generalize_int8range(NULL);
  generalize_int8range 
 ----------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_int8range(NULL,10000000000);
  generalize_int8range 
 ----------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_int8range(NULL,NULL);
  generalize_int8range 
 ----------------------
- (,)
+ 
 (1 row)
 
 -- generalize_numrange
@@ -78,19 +78,19 @@ SELECT anon.generalize_numrange(0.32378,1);
 SELECT anon.generalize_numrange(NULL);
  generalize_numrange 
 ---------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_numrange(NULL,4);
  generalize_numrange 
 ---------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_numrange(NULL,NULL);
  generalize_numrange 
 ---------------------
- (,)
+ 
 (1 row)
 
 -- generalize_tsrange
@@ -103,19 +103,19 @@ SELECT anon.generalize_tsrange('19041107');
 SELECT anon.generalize_tsrange(NULL);
  generalize_tsrange 
 --------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_tsrange('19041107',NULL);
  generalize_tsrange 
 --------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_tsrange(NULL,NULL);
  generalize_tsrange 
 --------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_tsrange('19041107','microsecond');
@@ -203,19 +203,19 @@ SELECT anon.generalize_tstzrange('19041107');
 SELECT anon.generalize_tstzrange(NULL);
  generalize_tstzrange 
 ----------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_tstzrange('19041107',NULL);
  generalize_tstzrange 
 ----------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_tstzrange(NULL,NULL);
  generalize_tstzrange 
 ----------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_tstzrange('19041107','microsecond');
@@ -300,19 +300,19 @@ SELECT anon.generalize_daterange('19041107');
 SELECT anon.generalize_daterange(NULL);
  generalize_daterange 
 ----------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_daterange('19041107',NULL);
  generalize_daterange 
 ----------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_daterange(NULL,NULL);
  generalize_daterange 
 ----------------------
- (,)
+ 
 (1 row)
 
 SELECT anon.generalize_daterange('19041107','microsecond');

@@ -56,6 +56,13 @@ pub fn get_function_schema(function_call: String) -> String {
     let stmt =
         unsafe { PgBox::<pg_sys::SelectStmt>::from_pg(raw_stmt.stmt as *mut pg_sys::SelectStmt) };
 
+    // list_nth dereferences its list. A leaf SELECT has one target.
+    if stmt.op != pg_sys::SetOperation::SETOP_NONE
+        || unsafe { pg_sys::list_length(stmt.targetList) } != 1
+    {
+        error::function_is_not_valid(&function_call).ereport();
+    }
+
     let restarget = unsafe {
         PgBox::<pg_sys::ResTarget>::from_pg(
             pg_sys::list_nth(stmt.targetList, 0) as *mut pg_sys::ResTarget

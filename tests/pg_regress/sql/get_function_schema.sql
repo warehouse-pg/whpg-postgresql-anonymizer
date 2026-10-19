@@ -27,4 +27,8 @@ SAVEPOINT function_call_error_3;
 SELECT anon.get_function_schema('a;SELECT b');
 ROLLBACK TO function_call_error_3;
 
+SAVEPOINT function_call_error_4;
+SELECT anon.get_function_schema('FROM pg_class');
+ROLLBACK TO function_call_error_4;
+
 ROLLBACK;

@@ -33,4 +33,21 @@ SELECT anon.anonymize_table('nba.player');
  t
 (1 row)
 
+ROLLBACK TO init;
+SECURITY LABEL FOR anon ON COLUMN nba.player.name IS 'MASKED WITH VALUE ''CONFIDENTIAL''';
+SECURITY LABEL FOR anon ON TABLE nba.player IS 'TABLESAMPLE BERNOULLI(100)';
+SELECT anon.anonymize_table('nba.player');
+ anonymize_table 
+-----------------
+ t
+(1 row)
+
+SELECT id, name, height_cm, height_in = height_cm / 2.54 AS height_ok FROM nba.player ORDER BY id;
+ id |     name     | height_cm | height_ok 
+----+--------------+-----------+-----------
+  1 | CONFIDENTIAL |       160 | t
+  2 | CONFIDENTIAL |       231 | t
+  3 | CONFIDENTIAL |       198 | t
+(3 rows)
+
 ROLLBACK;

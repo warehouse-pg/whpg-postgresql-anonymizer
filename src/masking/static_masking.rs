@@ -176,6 +176,10 @@ pub fn anonymize_table(r: pg_sys::Oid, p: String) -> Option<bool> {
         //
         // /!\ If the table has a foreign key, this will likely fail
         //
+        // INSERT ... SELECT * is rejected for a GENERATED ALWAYS identity
+        // column and for a stored generated column. List every non-generated
+        // attribute so identity values are kept and generated columns are
+        // recomputed. OVERRIDING SYSTEM VALUE is valid even with no identity.
         let Some(masking_subquery) = subquery(relid, false, policy) else {
             return Some(false);
         };
@@ -183,13 +187,15 @@ pub fn anonymize_table(r: pg_sys::Oid, p: String) -> Option<bool> {
 
         use fake::{Fake, Faker};
         let swap_table = format!("anon_swap_{relint}_{}", Faker.fake::<u32>());
+        let columns = insertable_columns(relid);
 
         format!(
             "
             CREATE TEMPORARY TABLE {swap_table}
                 AS {masking_subquery};
             TRUNCATE TABLE {tablename};
-            INSERT INTO {tablename} SELECT * FROM {swap_table};
+            INSERT INTO {tablename} ({columns}) OVERRIDING SYSTEM VALUE
+            SELECT {columns} FROM {swap_table};
             DROP TABLE {swap_table};
         "
         )
@@ -275,6 +281,26 @@ fn column_assignment(relid: pg_sys::Oid, colname: String, policy: String) -> Opt
 
     let quoted_colname = pgrx::spi::quote_identifier(&colname);
     Some(format!("{quoted_colname} = {masking_filter}"))
+}
+
+/// Non-generated, non-dropped attributes, in tuple-descriptor order.
+///
+/// Identity columns have `attgenerated == 0` and stay in the list. Stored
+/// and virtual generated columns are left out so PostgreSQL recomputes them.
+///
+fn insertable_columns(relid: pg_sys::Oid) -> String {
+    // SAFETY: `pg_sys::relation_open()` will raise XX000 if the specified oid
+    // isn't a valid relation
+    let relation = unsafe { PgRelation::with_lock(relid, pg_sys::AccessShareLock as i32) };
+
+    let mut columns = Vec::new();
+    for attribute in relation.tuple_desc().iter() {
+        if attribute.attisdropped || attribute.attgenerated != 0 {
+            continue;
+        }
+        columns.push(utils::quote_name_data(&attribute.attname).to_string());
+    }
+    columns.join(", ")
 }
 
 /// Return the SQL assignments which will mask the data in a table
@@ -455,6 +481,15 @@ mod tests {
         assert_eq!(
             column_assignment(relid, "Email".to_string(), anon),
             Some("\"Email\" = CAST(anon.fake_email() AS text)".into())
+        );
+    }
+
+    #[pg_test]
+    fn test_insertable_columns_skips_generated_and_dropped() {
+        let relid = fixture::create_table_with_defaults();
+        assert_eq!(
+            insertable_columns(relid),
+            "id, col_with_default, col_with_complex_default, col_without_default"
         );
     }
 

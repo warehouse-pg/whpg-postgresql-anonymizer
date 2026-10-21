@@ -376,6 +376,8 @@ WHERE fn.lang = dict_lang
           'anon'
         )
       )
+  -- tables, partitioned tables, views, materialized views and foreign tables
+  AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
 ;
 END;
 $$

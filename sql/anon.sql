@@ -596,18 +596,25 @@ SELECT * FROM anon.pg_masking_rules
 -- ADD TEST IN FILES:
 --   * tests/sql/generalization.sql
 
--- Transform an integer into a range of integer
+-- Transform an integer into a range of integer.
+-- The next bound is computed in bigint so a value near the top of int4
+-- does not overflow. When that bound does not fit, the bucket is [lower,).
 CREATE OR REPLACE FUNCTION anon.generalize_int4range(
   val INTEGER,
   step INTEGER default 10
 )
 RETURNS INT4RANGE
 AS $$
-SELECT 
-  int4range(
+SELECT CASE
+  WHEN step > 0
+   AND ((val::BIGINT / step::BIGINT) + 1) * step::BIGINT
+       NOT BETWEEN -2147483648::BIGINT AND 2147483647::BIGINT
+  THEN int4range(val / step * step, NULL)
+  ELSE int4range(
     val / step * step,
-    ((val / step)+1) * step
-  );
+    ((val / step) + 1) * step
+  )
+END
 $$
   LANGUAGE SQL
   RETURNS NULL ON NULL INPUT
@@ -617,18 +624,28 @@ $$
   SET search_path=''
 ;
 
--- Transform a bigint into a range of bigint
+-- Transform a bigint into a range of bigint.
+-- div() is truncating division in numeric, which can hold the next bound.
 CREATE OR REPLACE FUNCTION anon.generalize_int8range(
   val BIGINT,
   step BIGINT DEFAULT 10
 )
 RETURNS INT8RANGE
 AS $$
-  SELECT 
-    int8range(
+  SELECT CASE
+    WHEN step > 0
+     AND (
+       (div(val::NUMERIC, step::NUMERIC) + 1) * step::NUMERIC
+         > 9223372036854775807::NUMERIC
+       OR (div(val::NUMERIC, step::NUMERIC) + 1) * step::NUMERIC
+         < -9223372036854775808::NUMERIC
+     )
+    THEN int8range(val / step * step, NULL)
+    ELSE int8range(
       val / step * step,
-      ((val / step)+1) * step
-    );
+      ((val / step) + 1) * step
+    )
+  END
 $$
   LANGUAGE SQL
   RETURNS NULL ON NULL INPUT
@@ -638,23 +655,24 @@ $$
   SET search_path=''
 ;
 
--- Transform a numeric into a range of numeric
+-- Transform a numeric into a range of numeric.
+-- Infinity and NaN cannot be cast to integer; each is its own singleton.
 CREATE OR REPLACE FUNCTION anon.generalize_numrange(
   val NUMERIC,
   step INTEGER DEFAULT 10
 )
 RETURNS NUMRANGE
 AS $$
-WITH i AS (
-  SELECT anon.generalize_int4range(val::INTEGER,step) as r
-)
-SELECT 
-  numrange(
-    lower(i.r)::NUMERIC,
-    upper(i.r)::NUMERIC
+SELECT CASE
+  WHEN val = 'Infinity'::NUMERIC
+    OR val = '-Infinity'::NUMERIC
+    OR val = 'NaN'::NUMERIC THEN
+    numrange(val, val, '[]')
+  ELSE (
+    SELECT numrange(lower(r)::NUMERIC, upper(r)::NUMERIC)
+    FROM (SELECT anon.generalize_int4range(val::INTEGER, step) AS r) s
   )
-FROM i
-;
+END
 $$
   LANGUAGE SQL
   RETURNS NULL ON NULL INPUT
@@ -668,17 +686,30 @@ $$
 -- the `step` option can have the following values
 --        microseconds,milliseconds,second,minute,hour,day,week,
 --        month,year,decade,century,millennium
+-- Infinite inputs are an inclusive singleton: the default [) bounds would
+-- make [infinity, infinity) empty. A truncated bound past the timestamp
+-- limit is omitted instead of adding an interval that cannot be represented.
 CREATE OR REPLACE FUNCTION anon.generalize_tsrange(
   val TIMESTAMP WITHOUT TIME ZONE,
   step TEXT DEFAULT 'decade'
 )
 RETURNS TSRANGE
 AS $$
-SELECT 
-  tsrange(
+SELECT CASE
+  WHEN val = 'infinity'::TIMESTAMP WITHOUT TIME ZONE
+    OR val = '-infinity'::TIMESTAMP WITHOUT TIME ZONE THEN
+    tsrange(val, val, '[]')
+  WHEN date_trunc(step, val) >
+       (
+         timestamp '294276-12-31 23:59:59.999999'
+         - ('1 ' || step)::INTERVAL
+       ) THEN
+    tsrange(date_trunc(step, val)::TIMESTAMP WITHOUT TIME ZONE, NULL)
+  ELSE tsrange(
     date_trunc(step, val)::TIMESTAMP WITHOUT TIME ZONE,
-    date_trunc(step, val)::TIMESTAMP WITHOUT TIME ZONE + ('1 '|| step)::INTERVAL
-  );
+    date_trunc(step, val)::TIMESTAMP WITHOUT TIME ZONE + ('1 ' || step)::INTERVAL
+  )
+END
 $$
   LANGUAGE SQL
   RETURNS NULL ON NULL INPUT
@@ -695,13 +726,21 @@ CREATE OR REPLACE FUNCTION anon.generalize_tstzrange(
 )
 RETURNS TSTZRANGE
 AS $$
-WITH lowerbound AS (
-  SELECT date_trunc(step, val)::TIMESTAMP WITH TIME ZONE AS d
-)
-SELECT 
-  tstzrange( d, d + ('1 '|| step)::INTERVAL )
-FROM lowerbound
-;
+SELECT CASE
+  WHEN val = 'infinity'::TIMESTAMP WITH TIME ZONE
+    OR val = '-infinity'::TIMESTAMP WITH TIME ZONE THEN
+    tstzrange(val, val, '[]')
+  WHEN date_trunc(step, val) >
+       (
+         timestamptz '294276-12-31 23:59:59.999999+00'
+         - ('1 ' || step)::INTERVAL
+       ) THEN
+    tstzrange(date_trunc(step, val), NULL)
+  ELSE tstzrange(
+    date_trunc(step, val),
+    date_trunc(step, val) + ('1 ' || step)::INTERVAL
+  )
+END
 $$
   LANGUAGE SQL
   RETURNS NULL ON NULL INPUT
@@ -712,17 +751,112 @@ $$
 ;
 
 -- daterange — Range of date
+-- Dates extend past the timestamp limit, so a bucket whose upper bound is
+-- still a valid date is built with calendar arithmetic. Past the date limit
+-- the upper bound is omitted. Infinity is an inclusive singleton because
+-- daterange_canonical does not adjust infinite bounds, and [) would be empty.
 CREATE OR REPLACE FUNCTION anon.generalize_daterange(
   val DATE,
   step TEXT DEFAULT 'decade'
 )
 RETURNS DATERANGE
 AS $$
-SELECT 
-  daterange(
-    date_trunc(step, val)::DATE,
-    (date_trunc(step, val) + ('1 '|| step)::INTERVAL)::DATE
-  );
+WITH iv AS (
+  SELECT ('1 ' || step)::INTERVAL AS step_iv
+),
+parts AS (
+  SELECT
+    (EXTRACT(YEAR FROM step_iv) * 12 + EXTRACT(MONTH FROM step_iv))::BIGINT AS step_months,
+    EXTRACT(DAY FROM step_iv)::BIGINT AS step_days
+  FROM iv
+),
+chosen AS (
+  SELECT
+    CASE
+      WHEN val = 'infinity'::DATE OR val = '-infinity'::DATE THEN 'infinite'
+      WHEN val > DATE '294276-12-31' THEN 'calendar'
+      WHEN date_trunc(step, val::TIMESTAMP)
+           > timestamp '294276-12-31 23:59:59.999999'
+             - (SELECT step_iv FROM iv)
+        THEN 'truncated'
+      ELSE 'ordinary'
+    END AS kind
+),
+bounds AS (
+  SELECT
+    CASE kind
+      WHEN 'infinite' THEN val
+      WHEN 'ordinary' THEN date_trunc(step, val)::DATE
+      WHEN 'truncated' THEN date_trunc(step, val)::DATE
+      ELSE
+        CASE
+          WHEN step_months = 0 AND step_days = 7 THEN
+            val - (EXTRACT(ISODOW FROM val)::INT - 1)
+          WHEN step_months = 0 THEN val
+          WHEN step_months = 1 THEN
+            make_date(EXTRACT(YEAR FROM val)::INT, EXTRACT(MONTH FROM val)::INT, 1)
+          WHEN step_months = 12 THEN
+            make_date(EXTRACT(YEAR FROM val)::INT, 1, 1)
+          WHEN step_months = 120 THEN
+            make_date((EXTRACT(YEAR FROM val)::INT / 10) * 10, 1, 1)
+          WHEN step_months = 1200 THEN
+            make_date(((EXTRACT(YEAR FROM val)::INT + 99) / 100) * 100 - 99, 1, 1)
+          WHEN step_months = 12000 THEN
+            make_date(((EXTRACT(YEAR FROM val)::INT + 999) / 1000) * 1000 - 999, 1, 1)
+        END
+    END AS lower_d,
+    kind,
+    step_months,
+    step_days
+  FROM chosen, parts
+),
+upper_bound AS (
+  SELECT
+    CASE
+      WHEN kind = 'infinite' THEN lower_d
+      WHEN kind = 'ordinary' THEN
+        (date_trunc(step, val) + (SELECT step_iv FROM iv))::DATE
+      WHEN step_months = 0 AND step_days = 0 THEN lower_d
+      WHEN step_months = 0 THEN
+        CASE
+          WHEN (DATE '5874897-12-31' - lower_d) < step_days THEN NULL
+          ELSE lower_d + step_days::INT
+        END
+      WHEN (
+        (
+          EXTRACT(YEAR FROM lower_d)::BIGINT * 12
+          + EXTRACT(MONTH FROM lower_d)::BIGINT
+          - 1
+          + step_months
+        ) / 12
+      ) > 5874897 THEN NULL
+      ELSE make_date(
+        ((
+          EXTRACT(YEAR FROM lower_d)::BIGINT * 12
+          + EXTRACT(MONTH FROM lower_d)::BIGINT
+          - 1
+          + step_months
+        ) / 12)::INT,
+        ((
+          EXTRACT(YEAR FROM lower_d)::BIGINT * 12
+          + EXTRACT(MONTH FROM lower_d)::BIGINT
+          - 1
+          + step_months
+        ) % 12 + 1)::INT,
+        1
+      )
+    END AS upper_d,
+    lower_d,
+    kind
+  FROM bounds
+)
+SELECT
+  CASE
+    WHEN kind = 'infinite' THEN daterange(lower_d, lower_d, '[]')
+    WHEN upper_d IS NULL THEN daterange(lower_d, NULL)
+    ELSE daterange(lower_d, upper_d)
+  END
+FROM upper_bound
 $$
   LANGUAGE SQL
   RETURNS NULL ON NULL INPUT

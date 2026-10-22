@@ -5,9 +5,9 @@ use crate::compat;
 use crate::error;
 use crate::macros;
 use pgrx::prelude::*;
+use std::ffi::c_char;
 use std::ffi::CStr;
 use std::ffi::CString;
-use std::ffi::c_char;
 
 //----------------------------------------------------------------------------
 // Public functions
@@ -159,6 +159,23 @@ pub fn relkind_of(relid: pg_sys::Oid) -> Option<c_char> {
 
     unsafe { pg_sys::ReleaseSysCache(tuple) };
     Some(classform.relkind)
+}
+
+/// Gets a function's name from it's oid
+///
+/// # Returns
+///
+/// An Option<String> where None indicates that the function was not found.
+pub fn function_name(fn_oid: pg_sys::Oid) -> Option<String> {
+    unsafe {
+        let name = pg_sys::get_func_name(fn_oid);
+
+        if name.is_null() {
+            return None;
+        }
+
+        Some(CStr::from_ptr(name).to_string_lossy().into_owned())
+    }
 }
 
 //----------------------------------------------------------------------------

@@ -10,6 +10,7 @@ use crate::walker;
 use pgrx::list::old_list::PgList;
 use pgrx::pg_sys::ffi::pg_guard_ffi_boundary;
 use pgrx::prelude::*;
+use std::ffi::CString;
 use std::os::raw::c_char;
 
 /// Register the PostgreSQL hooks
@@ -154,6 +155,57 @@ pub unsafe fn register_hooks() {
                     dest,
                     completion_tag,
                 )
+            }
+        }
+    }
+
+    // needs_fmgr_hook
+    //
+    // This hook is used to ask the extension if the function given in parameter
+    // must be later processed by the fmgr hooks.
+    //
+    // Note: This prevents inlining.
+    static mut PREV_NEEDS_FMGR_HOOK: pg_sys::needs_fmgr_hook_type = None;
+    unsafe {
+        PREV_NEEDS_FMGR_HOOK = pg_sys::needs_fmgr_hook;
+        pg_sys::needs_fmgr_hook = Some(needs_fmgr_hook);
+    }
+
+    #[pg_guard]
+    unsafe extern "C-unwind" fn needs_fmgr_hook(fn_oid: pg_sys::Oid) -> bool {
+        unsafe {
+            // was this hooks registered by another function before
+            if let Some(previous_hook) = PREV_NEEDS_FMGR_HOOK {
+                // it was so we execute the code and exit if they need this function catched
+                // by the function manager
+                if previous_hook(fn_oid) {
+                    return true;
+                }
+            }
+        }
+
+        needs_fmgr_check_fct(fn_oid)
+    }
+
+    // fmgr_hook
+    static mut PREV_FMGR_HOOK: pg_sys::fmgr_hook_type = None;
+    unsafe {
+        PREV_FMGR_HOOK = pg_sys::fmgr_hook;
+        pg_sys::fmgr_hook = Some(fmgr_hook);
+    }
+
+    #[pg_guard]
+    unsafe extern "C-unwind" fn fmgr_hook(
+        event: u32,
+        flinfo: *mut pg_sys::FmgrInfo,
+        arg: *mut pg_sys::Datum,
+    ) {
+        fmgr_block_sql_standard_body_functions(event, flinfo, arg);
+
+        // Chain the previously registered hook.
+        unsafe {
+            if let Some(previous_hook) = PREV_FMGR_HOOK {
+                previous_hook(event, flinfo, arg);
             }
         }
     }
@@ -405,6 +457,119 @@ fn pa_rewrite_utility(pstmt: &PgBox<pg_sys::PlannedStmt>) {
 pub fn ereport_on_nosuperuser_guc_violation() {
     if guc::ANON_NOSUPERUSER.get() && unsafe { pg_sys::superuser() } {
         error::should_not_be_superuser().ereport();
+    }
+}
+
+/// Prevent inlining buy marking the function so that they have to pass thru
+/// the function manager. if
+///
+/// * the user is masked
+/// * transparent_dynamic_masking is on
+fn needs_fmgr_check_fct(_fn_oid: pg_sys::Oid) -> bool {
+    // Ignore the function is the user is not masked or if transparent dynamic
+    // masking is off
+    let uid = unsafe { pg_sys::GetOuterUserId() };
+    if get_masking_policy(uid).is_none() || !guc::ANON_TRANSPARENT_DYNAMIC_MASKING.get() {
+        return false;
+    };
+
+    true
+}
+
+/// Blocks the usage of:
+///
+/// * functions with a SQL Standard Body
+/// * for masked users
+/// * when transparent_dynamic_masking is on
+///
+/// # Errors
+///
+/// * internal: if the funtion oid cannot be found in pg_proc
+///
+/// * insufficient_privilege: transaparent data masking is on, the user is
+///   masked and the function has a SQL Standard body.
+fn fmgr_block_sql_standard_body_functions(
+    event: u32,
+    flinfo: *mut pg_sys::FmgrInfo,
+    _arg: *mut pg_sys::Datum,
+) {
+    if event == pg_sys::FmgrHookEventType::FHET_START {
+        let flinfo = unsafe { PgBox::from_pg(flinfo) };
+
+        // Ignore the function is the user is not masked or if transparent dynamic
+        // masking is off
+        let uid = unsafe { pg_sys::GetOuterUserId() };
+        if get_masking_policy(uid).is_none() || !guc::ANON_TRANSPARENT_DYNAMIC_MASKING.get() {
+            return;
+        };
+
+        if should_reject_function(flinfo.fn_oid) {
+            error::insufficient_privilege(format!(
+                "role is masked with dynamic masking active. \
+                    Such roles are forbidden to use functions with SQL \
+                    standard bodies. The offending function is \"{}()\".",
+                utils::function_name(flinfo.fn_oid).unwrap_or_else(|| "UNDEFINED".into())
+            ))
+            .ereport();
+        };
+    }
+}
+
+/// Checks "pg_proc" to see if the function has a SQL standard body and is not in
+/// "pg_catalog" or "anon".
+///
+/// Note: Starting from feature = "pg19", pg_sys::SysCacheIdentifier::PROCPID is
+/// a i32 which triggers clippy::unnecessary_cast's lint.
+pub fn should_reject_function(fn_oid: pg_sys::Oid) -> bool {
+    unsafe {
+        #[allow(clippy::unnecessary_cast)]
+        let tuple = pg_sys::SearchSysCache1(
+            pg_sys::SysCacheIdentifier::PROCOID as i32,
+            pg_sys::Datum::from(fn_oid),
+        );
+
+        if tuple.is_null() {
+            error::internal(&format!(
+                "The function oid \"{}\" is absent from pg_proc",
+                fn_oid
+            ))
+            .ereport();
+        }
+
+        // Check prosqlbody
+        let mut is_null = false;
+        #[allow(clippy::unnecessary_cast)]
+        let _body = pg_sys::SysCacheGetAttr(
+            pg_sys::SysCacheIdentifier::PROCOID as i32,
+            tuple,
+            pg_sys::Anum_pg_proc_prosqlbody as i16,
+            &mut is_null,
+        );
+        let has_body = !is_null;
+
+        // Check pronamespace, it's NOT NULL therefore is_null can be ignored
+        let mut is_null = false;
+        #[allow(clippy::unnecessary_cast)]
+        let namespace = pg_sys::SysCacheGetAttr(
+            pg_sys::SysCacheIdentifier::PROCOID as i32,
+            tuple,
+            pg_sys::Anum_pg_proc_pronamespace as i16,
+            &mut is_null,
+        );
+
+        let allowed_namespaces = [
+            pg_sys::get_namespace_oid(CString::new("pg_catalog").unwrap().as_ptr(), true),
+            pg_sys::get_namespace_oid(CString::new("anon").unwrap().as_ptr(), true),
+        ];
+
+        pg_sys::ReleaseSysCache(tuple);
+
+        // Check if the namespace is excluded
+        if allowed_namespaces.contains(&pg_sys::Oid::from(namespace.value() as u32)) {
+            false
+        } else {
+            has_body
+        }
     }
 }
 

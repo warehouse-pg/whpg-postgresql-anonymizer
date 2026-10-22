@@ -17,6 +17,26 @@ In previous versions, using a subquery inside a maskig rule was allowed but
 undocumented. It is now forbidden. To write complex masking rules, it is
 recommended to create custom masking functions.
 
+### Inlining of functions
+
+Inlining of functions is disabled for transparent dynamic masking because such
+function can bypass Pg Anonymizer's protections. This can have a negative impact
+on performance if your plans rely on inlining.
+
+### Functions with SQL standard body and transparent dynamic masking
+
+Functions with SQL-standard bodies undergo parse analysis only at creation time.
+As a result, transparent dynamic masking would completely miss them. Users
+subject to transparent dynamic masking are therefore forbidden from executing
+such functions.
+
+This includes:
+
+* functions in contrib extensions that use this form (`citext`, `earthdistance`,
+  `lo`, `pageinspect`, `pg_freespacemap`, `xml2` in 18.6),
+* masking rules such as: `MASKED WITH FUNCTION mask.stars(num)`, where
+  `mask.stars()` has a `RETURN` body, whether the function is used directly or
+  through `pg_dump`.
 
 Upgrade to version 3.2 and further versions
 -------------------------------------------------------------------------------

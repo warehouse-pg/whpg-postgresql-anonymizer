@@ -111,7 +111,6 @@ _Principle of Least Privilege_. When it's set to `on`, users with the
 You should use the guc `anon.nouperuser` for your deployments, as the TRUSTED
 mechanism is likely be removed in future versions.
 
-
 Static masking good practices
 ------------------------------------------------------------------------------
 
@@ -155,4 +154,21 @@ More generally, it is a good idea to check for table bloat and consider running
 `VACUUM FULL` or `REPACK` where appropriate. For tables that are not rebuilt,
 running `VACUUM FREEZE` may help prevent transaction ID wraparound issues and the
 resulting need for aggressive autovacuum activity later on.
+
+Function with SQL standard body
+------------------------------------------------------------------------------
+
+Functions with SQL-standard bodies undergo parse analysis only at creation time.
+As a result, transparent dynamic masking would completely miss them. Users
+subject to transparent dynamic masking are therefore forbidden from executing
+such functions.
+
+This includes:
+
+* functions in contrib extensions that use this form (`citext`, `earthdistance`,
+  `lo`, `pageinspect`, `pg_freespacemap`, `xml2` in 18.6),
+* masking rules such as: `MASKED WITH FUNCTION mask.stars(num)`, where
+  `mask.stars()` has a `RETURN` body, whether the function is used directly or
+  through `pg_dump`.
+
 

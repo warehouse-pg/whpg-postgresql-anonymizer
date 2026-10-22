@@ -203,6 +203,9 @@ pub fn check_value(expr: &str) -> Result<(), String> {
 /// - none of its definition is labeled as `UNTRUSTED`
 /// - one its definitions is labeled as `TRUSTED` or it belongs to a `TRUSTED` schema
 ///
+///
+/// Note: Starting from feature = "pg19", pg_sys::SysCacheIdentifier::PROCNAMEARGNSP is
+/// a i32 which triggers clippy::unnecessary_cast's lint.
 pub fn is_trusted_function(
     namespace_id: pg_sys::Oid,
     func_name: *const c_char,
@@ -217,10 +220,9 @@ pub fn is_trusted_function(
     // https://github.com/postgres/postgres/blob/23c5a0e7d43bc925c6001538f04a458933a11fc1/src/backend/catalog/namespace.c#L1210
     //
     let catlist = unsafe {
+        #[allow(clippy::unnecessary_cast)]
         PgBox::from_pg(pg_sys::SearchSysCacheList(
-            pg_sys::SysCacheIdentifier::PROCNAMEARGSNSP
-                .try_into()
-                .unwrap(),
+            pg_sys::SysCacheIdentifier::PROCNAMEARGSNSP as i32,
             1,
             pg_sys::Datum::from(func_name),
             pg_sys::Datum::from(0),

@@ -892,6 +892,11 @@ SELECT jsonb_pretty(info) FROM company WHERE business_name = 'Soylent Green';
 (1 row)
 ```
 
+**NOTE:** Function with SQL Standard body bypass anonymization, therefore they
+cannot be used with transparent dynamic masking expect for those in the the
+`catalog` and `anon` schemas.
+
+
 Using the [PostgreSQL JSON functions and operators], you can walk
 through the keys and replace the sensitive values as needed.
 

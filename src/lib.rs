@@ -49,6 +49,9 @@ extension_sql_file!("../sql/custom_values.sql", requires = ["anon"]);
 extension_sql_file!("../sql/array.sql", name="anon_array", requires = ["anon","catalog"]);
 extension_sql_file!("../sql/catalog.sql", requires = ["anon"]);
 
+#[cfg(not(any(feature = "pg14", feature = "pg15", feature = "pg16")))]
+extension_sql_file!("../sql/catalog_PG17+.sql", requires = ["anon"]);
+
 // GCOVR_EXCL_STOP
 
 pgrx::pg_module_magic!();

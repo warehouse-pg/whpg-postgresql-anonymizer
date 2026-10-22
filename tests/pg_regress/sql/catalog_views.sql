@@ -56,8 +56,8 @@ WITH counts AS (
 SELECT ar - ur - sr = 0
 FROM counts;
 
--- 1 mask on the pg_catalog views
-SELECT count(*)=1 FROM anon.sys_rules WHERE objtype NOT IN ( 'function', 'schema' );
+-- 21 mask on the pg_catalog views
+SELECT count(*)=21 FROM anon.sys_rules WHERE objtype NOT IN ( 'function', 'schema' );
 
 SELECT count(*)=1 FROM anon.user_rules WHERE objtype = 'database' AND provider = 'analytics';
 

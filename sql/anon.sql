@@ -805,7 +805,7 @@ BEGIN
 END
 $$
   LANGUAGE plpgsql
-  IMMUTABLE
+  STABLE
   PARALLEL SAFE
   SECURITY INVOKER
 ; --SET search_path='';

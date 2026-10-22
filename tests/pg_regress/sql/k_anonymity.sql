@@ -80,4 +80,21 @@ IS 'indirect identifier';
 -- executes: GROUP BY "id,(SELECT inject_here())"
 SELECT anon.k_anonymity('attack'::regclass) = 1 ;
 
+-- A PL/pgSQL caller plans anon.k_anonymity() once. The function reads the
+-- table, so a later insert must change the result. zipcode 47905 occurs once.
+CREATE TABLE zipcode_patient (zipcode int);
+INSERT INTO zipcode_patient VALUES (47678), (47678);
+SECURITY LABEL FOR k_anonymity ON COLUMN zipcode_patient.zipcode
+  IS 'INDIRECT IDENTIFIER';
+
+CREATE FUNCTION patient_k() RETURNS int LANGUAGE plpgsql AS $$
+BEGIN
+  RETURN anon.k_anonymity('zipcode_patient');
+END
+$$;
+
+SELECT patient_k();
+INSERT INTO zipcode_patient VALUES (47905);
+SELECT patient_k(), anon.k_anonymity('zipcode_patient');
+
 ROLLBACK;

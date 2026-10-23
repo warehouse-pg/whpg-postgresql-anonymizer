@@ -19,7 +19,7 @@ SECURITY LABEL FOR anon ON COLUMN pmm_plain.val IS 'MASKED WITH VALUE ''x''';
 CREATE MATERIALIZED VIEW pmm_matview AS SELECT 1 AS id, 'secret'::text AS val;
 SECURITY LABEL FOR anon ON COLUMN pmm_matview.val IS 'MASKED WITH VALUE ''x''';
 SELECT anon.anonymize_database_parallel(2);
-ERROR:  Anon: pmm_matview cannot be masked (a materialized view cannot be masked in place)
+ERROR:  Anon: Relation public.pmm_matview is not eligible for static masking
 SELECT count(*) FILTER (WHERE val = 'x') AS masked_plain FROM pmm_plain;
  masked_plain 
 --------------

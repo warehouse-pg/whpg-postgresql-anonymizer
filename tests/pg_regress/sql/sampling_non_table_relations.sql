@@ -41,14 +41,6 @@ SELECT anon.anonymize_table('sampling_inh'::regclass);
 SELECT count(*) AS nb_rows, count(*) FILTER (WHERE val = 'x') AS nb_masked
 FROM sampling_inh;
 
--- updatable view: ratio ignored, the underlying table is masked
-CREATE TABLE sampling_vbase (id int, val text);
-INSERT INTO sampling_vbase SELECT g, 'v' || g FROM generate_series(1, 10) g;
-CREATE VIEW sampling_view AS SELECT id, val FROM sampling_vbase;
-SECURITY LABEL FOR anon ON COLUMN sampling_view.val IS 'MASKED WITH VALUE ''x''';
-SELECT anon.anonymize_table('sampling_view'::regclass);
-SELECT count(*) FILTER (WHERE val = 'x') AS nb_masked FROM sampling_vbase;
-
 -- transparent dynamic masking: a masked role reading a view while a sampling
 -- ratio is in effect is served masked rows; the ratio is silently ignored and
 -- no low-level TABLESAMPLE error is raised.

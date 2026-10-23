@@ -76,6 +76,10 @@ fn anonymize_column(r: pg_sys::Oid, c: String, p: String) -> Option<bool> {
         error::should_not_be_superuser().ereport();
     }
 
+    if let Err(e) = eligible(relid) {
+        e.ereport();
+    };
+
     let tablename = utils::get_relation_qualified_name(relid)?;
 
     let Some(assign) = column_assignment(relid, colname.clone(), policy.clone()) else {
@@ -152,6 +156,10 @@ pub fn anonymize_table(r: pg_sys::Oid, p: String) -> Option<bool> {
     if guc::ANON_NOSUPERUSER.get() && unsafe { pg_sys::superuser() } {
         error::should_not_be_superuser().ereport();
     }
+
+    if let Err(e) = eligible(relid) {
+        e.ereport();
+    };
 
     let p = policy.clone();
     let mut ratio = Table::get_ratio(relid, &p);
@@ -319,6 +327,28 @@ fn insertable_columns(relid: pg_sys::Oid) -> String {
         columns.push(utils::quote_name_data(&attribute.attname).to_string());
     }
     columns.join(", ")
+}
+
+/// Relation kinds eligible for static masking
+const ALLOWED_RELKINDS: &[c_char] = &[
+    pg_sys::RELKIND_RELATION as c_char,          // 'r' ordinary table
+    pg_sys::RELKIND_FOREIGN_TABLE as c_char,     // 'f' foreign table (FDW)
+    pg_sys::RELKIND_PARTITIONED_TABLE as c_char, // 'p' partitioned parent
+];
+
+/// Check if relation is eligible to static masking
+///
+pub fn eligible(relid: pg_sys::Oid) -> Result<(), error::AnonError> {
+    let Some(kind) = utils::relkind_of(relid) else {
+        return Err(error::relation_does_not_exists(relid));
+    };
+    if !ALLOWED_RELKINDS.contains(&kind) {
+        let Some(relname) = utils::get_relation_qualified_name(relid) else {
+            return Err(error::relation_does_not_exists(relid));
+        };
+        return Err(error::not_eligible_for(&relname, "static masking"));
+    }
+    Ok(())
 }
 
 /// Return the SQL assignments which will mask the data in a table

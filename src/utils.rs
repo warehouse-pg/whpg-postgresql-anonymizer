@@ -138,6 +138,29 @@ pub fn quote_name_data(name_data: &pg_sys::NameData) -> &str {
     quote_identifier(name_data.data.as_ptr() as *const c_char)
 }
 
+/// Return the relation kind for a given oid
+///
+pub fn relkind_of(relid: pg_sys::Oid) -> Option<c_char> {
+    let tuple = unsafe {
+        pg_sys::SearchSysCache1(
+            pg_sys::SysCacheIdentifier::RELOID as i32,
+            pg_sys::Datum::from(relid),
+        )
+    };
+
+    // The relation does not exits
+    // It's ok to quit right away without releasing the cache
+    if tuple.is_null() {
+        return None;
+    }
+
+    let classform: pgrx::PgBox<pg_sys::FormData_pg_class> =
+        unsafe { PgBox::from_pg(pg_sys::heap_tuple_get_struct(tuple)) };
+
+    unsafe { pg_sys::ReleaseSysCache(tuple) };
+    Some(classform.relkind)
+}
+
 //----------------------------------------------------------------------------
 // Tests
 //----------------------------------------------------------------------------
@@ -203,5 +226,13 @@ mod tests {
         let schema_c_string = CString::new("WEIRD_schema").unwrap();
         let schema_c_ptr = schema_c_string.as_c_str().as_ptr() as *const c_char;
         assert_eq!("\"WEIRD_schema\"", quote_identifier(schema_c_ptr));
+    }
+
+    #[pg_test]
+    fn test_relkind_of() {
+        assert!(relkind_of(9999.into()).is_none());
+
+        let person_relid = fixture::create_table_person();
+        assert_eq!(relkind_of(person_relid), Some('r' as c_char));
     }
 }

@@ -781,10 +781,9 @@ mod tests {
 
         Spi::run("SET anon.privacy_by_default TO true").unwrap();
 
-        let relid =
-            Spi::get_one::<pg_sys::Oid>("SELECT 'privacy_by_default_atts'::REGCLASS::OID")
-                .unwrap()
-                .expect("should be an OID");
+        let relid = Spi::get_one::<pg_sys::Oid>("SELECT 'privacy_by_default_atts'::REGCLASS::OID")
+            .unwrap()
+            .expect("should be an OID");
         let relation = unsafe { PgRelation::with_lock(relid, pg_sys::AccessShareLock as i32) };
         let when = Table::get_when(relid, "anon");
         let desc = relation.tuple_desc();

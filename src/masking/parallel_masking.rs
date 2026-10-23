@@ -1,6 +1,6 @@
 use crate::error;
 use crate::guc;
-use crate::masking::static_masking::anonymize_table;
+use crate::masking::static_masking;
 use crate::utils;
 use pgrx::bgworkers::*;
 use pgrx::prelude::*;
@@ -59,6 +59,12 @@ fn anonymize_tables_parallel(jobs: i32, policy: String, oids: Vec<pg_sys::Oid>) 
     // UPDATE it and abort. wait_for_shutdown() cannot report that failure to
     // the coordinator, so the run would look successful while the data stays
     // in cleartext (#668). Reject it up front, before launching any worker.
+    for oid in oids.iter() {
+        if let Err(e) = static_masking::eligible(*oid) {
+            e.ereport();
+        }
+    }
+
     let oid_list = oids
         .iter()
         .map(|o| {
@@ -220,7 +226,9 @@ fn masked_table_oids(
             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
             WHERE s.classoid = 'pg_class'::regclass
             AND s.provider = $1
-            AND c.relkind IN ('r', 'p', 'm')
+            -- restrict to tables, partitions, fdw, matviews
+            -- matviews will be rejected later in the process with a proper error
+            AND c.relkind IN ('r', 'p', 'f', 'm')
             AND ($2 IS NULL OR n.nspname = $2)
         "
     } else {
@@ -231,6 +239,9 @@ fn masked_table_oids(
             JOIN pg_catalog.pg_class c ON c.oid = s.objoid
             JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
             WHERE s.objtype IN ('table', 'materialized view')
+            -- restrict to tables, partitions, fdw, matviews
+            -- matviews will be rejected later in the process with a proper error
+            AND c.relkind IN ('r', 'p', 'f', 'm')
             AND s.provider = $1
             AND ($2 IS NULL OR n.nspname = $2)
         "
@@ -343,7 +354,7 @@ extern "C-unwind" fn bgw_anon(pid: pg_sys::Datum) {
             );
 
             // Anonymize the table directly using anonymize_table function
-            match anonymize_table(*table_oid, worker_data.policy.clone()) {
+            match static_masking::anonymize_table(*table_oid, worker_data.policy.clone()) {
                 Some(true) => {
                     info!("Successfully anonymized table: {}", table_name);
                 }
@@ -498,7 +509,12 @@ mod tests {
         let n2 = g2.map_or(0, |o| o.len());
         assert!(n1 > 0, "group 1 should be filled, got {}", n1);
         assert!(n2 > 0, "group 2 should be filled, got {}", n2);
-        assert_eq!(n1 + n2, 3, "all 3 tables should be dispatched, got {}", n1 + n2);
+        assert_eq!(
+            n1 + n2,
+            3,
+            "all 3 tables should be dispatched, got {}",
+            n1 + n2
+        );
         fixture::clean_tables();
     }
 

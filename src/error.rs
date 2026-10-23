@@ -94,6 +94,22 @@ pub fn internal(message: &str) -> AnonError {
     )
 }
 
+pub fn relation_does_not_exists(relid: pg_sys::Oid) -> AnonError {
+    AnonError::new(
+        ERRCODE_UNDEFINED_TABLE,
+        format!("Relation {relid} does not exists"),
+        None,
+    )
+}
+
+pub fn not_eligible_for(relname: &str, feature: &str) -> AnonError {
+    AnonError::new(
+        ERRCODE_FEATURE_NOT_SUPPORTED,
+        format!("Relation {relname} is not eligible for {feature}"),
+        None,
+    )
+}
+
 #[allow(dead_code)]
 pub fn not_implemented_yet() -> AnonError {
     AnonError::new(

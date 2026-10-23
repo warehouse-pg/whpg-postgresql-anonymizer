@@ -99,12 +99,19 @@ SELECT anon.anonymize_column('customer','zipcode');
 `anonymize_schema()` masks only the tables of the given schema. Like the other
 functions, it accepts a masking policy as its last argument (default `'anon'`).
 
-**WARNING** : **Static masking is a slow process**. The principle of
-static masking is to update all lines of all tables containing at
-least one masked column. This basically means that PostgreSQL will rewrite
-all the data on disk. Depending on the database size, the hardware and the
-instance config, it may be faster to export the anonymized data (See
-[Anonymous Dumps] ) and reload it into the database.
+!!! info
+
+    Static masking does NOT apply masking ruled places upon views, even
+    if they are updatable!
+
+!!! warning **Static masking is a slow process**.
+
+    The principle of static masking is to update all lines of all tables
+    containing at least one masked column. This basically means that PostgreSQL
+    will rewrite all the data on disk. Depending on the database size, the
+    hardware and the instance config, it may be faster to export the anonymized data
+    (See [Anonymous Dumps] ) and reload it into the database.
+
 
 Disabling Static Masking
 ------------------------------------------------------------------------------

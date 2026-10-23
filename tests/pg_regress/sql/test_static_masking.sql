@@ -152,6 +152,9 @@ SECURITY LABEL FOR anon ON COLUMN "Users"."Email"
 -- empty a table
 SECURITY LABEL FOR anon ON TABLE http_logs IS 'TABLESAMPLE SYSTEM(0)';
 
+CREATE TABLE people (id int, ssn text, city text);
+INSERT INTO people VALUES (1, '123-45-6789', 'Paris'), (2000, '987-65-4321', 'Lyon');
+SECURITY LABEL FOR anon ON COLUMN people.ssn IS 'MASKED WITH VALUE $$TABLE RULE$$';
 
 --
 -- T E S T S
@@ -443,5 +446,43 @@ SET ROLE staticmask;
 SELECT oid = (SELECT indexrelid FROM pg_index WHERE indexrelid='users_stat_idx'::regclass) AS stats_kept
   FROM stat_before;
 SELECT count(*) FROM pg_indexes WHERE indexname='users_plain_idx';
+
+--
+-- V I E W S
+--
+
+ROLLBACK TO after_init;
+
+-- An updatable view with its own rules, for the dynamic masking
+CREATE VIEW people_view AS SELECT id, ssn, city FROM people WHERE id < 1000;
+SECURITY LABEL FOR anon ON COLUMN people_view.ssn IS 'MASKED WITH VALUE $$VIEW RULE$$';
+SECURITY LABEL FOR anon ON COLUMN people_view.city IS 'MASKED WITH VALUE $$VIEW RULE$$';
+
+SELECT anon.anonymize_database();
+SELECT id, ssn, city FROM people ORDER BY id;
+
+-- the error message contains the relid so it is not reproductible
+DO $$
+BEGIN
+  PERFORM anon.anonymize_table('people_view');
+  EXCEPTION WHEN OTHERS
+  THEN RAISE NOTICE 'error';
+END$$;
+
+ROLLBACK TO after_init;
+
+-- A view with an aggregate
+CREATE VIEW people_by_city AS SELECT city, count(*) AS n FROM people GROUP BY city;
+SECURITY LABEL FOR anon ON COLUMN people_by_city.city IS 'MASKED WITH VALUE $$VIEW RULE$$';
+
+SELECT anon.anonymize_database();
+
+ROLLBACK TO after_init;
+
+-- A view with a computed column
+CREATE VIEW people_short AS SELECT id, left(ssn, 3) AS ssn_prefix FROM people;
+SECURITY LABEL FOR anon ON COLUMN people_short.ssn_prefix IS 'MASKED WITH VALUE $$XXX$$';
+
+SELECT anon.anonymize_database();
 
 ROLLBACK;

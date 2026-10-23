@@ -59,24 +59,6 @@ FROM sampling_inh;
      100 |       100
 (1 row)
 
--- updatable view: ratio ignored, the underlying table is masked
-CREATE TABLE sampling_vbase (id int, val text);
-INSERT INTO sampling_vbase SELECT g, 'v' || g FROM generate_series(1, 10) g;
-CREATE VIEW sampling_view AS SELECT id, val FROM sampling_vbase;
-SECURITY LABEL FOR anon ON COLUMN sampling_view.val IS 'MASKED WITH VALUE ''x''';
-SELECT anon.anonymize_table('sampling_view'::regclass);
-NOTICE:  The TABLESAMPLE rule will be ignored on public.sampling_view. Sampling is only applied to plain tables, not to views, foreign tables, materialized views or partitioned/inherited tables
- anonymize_table 
------------------
- t
-(1 row)
-
-SELECT count(*) FILTER (WHERE val = 'x') AS nb_masked FROM sampling_vbase;
- nb_masked 
------------
-        10
-(1 row)
-
 -- transparent dynamic masking: a masked role reading a view while a sampling
 -- ratio is in effect is served masked rows; the ratio is silently ignored and
 -- no low-level TABLESAMPLE error is raised.

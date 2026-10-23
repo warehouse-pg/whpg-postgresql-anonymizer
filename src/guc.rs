@@ -31,6 +31,9 @@ pub static ANON_STRICT_MODE: GucSetting<bool> = GucSetting::<bool>::new(true);
 
 pub static ANON_TRANSPARENT_DYNAMIC_MASKING: GucSetting<bool> = GucSetting::<bool>::new(false);
 
+pub static ANON_ALLOW_RULES_ON_CATALOG: GucSetting<bool> =
+    GucSetting::<bool>::new(false);
+
 pub static ANON_STATIC_MASKING: GucSetting<bool> = GucSetting::<bool>::new(true);
 
 pub static ANON_STATIC_MASKING_DROP_INDEXES: GucSetting<bool> = GucSetting::<bool>::new(false);
@@ -106,6 +109,15 @@ pub fn register_gucs() {
         &ANON_TRANSPARENT_DYNAMIC_MASKING,
         GucContext::Suset,
         GucFlags::default(),
+    );
+
+    GucRegistry::define_bool_guc(
+        c"anon.allow_rules_on_catalog",
+        c"Allow masking rules to be applied on pg_catalog relations",
+        c"Enabling this is not recommended and may lead to unexpected behavior",
+        &ANON_ALLOW_RULES_ON_CATALOG,
+        GucContext::Suset,
+        GucFlags::SUPERUSER_ONLY,
     );
 
     GucRegistry::define_bool_guc(

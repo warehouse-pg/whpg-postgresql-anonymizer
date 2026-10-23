@@ -22,3 +22,5 @@ $$
   SECURITY INVOKER
   SET search_path=''
 ;
+
+SECURITY LABEL FOR anon ON FUNCTION anon.array_remove_regex IS 'TRUSTED';

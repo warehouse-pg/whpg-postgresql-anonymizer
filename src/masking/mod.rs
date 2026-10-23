@@ -582,8 +582,13 @@ pub fn value_for_att(
     }
 
     // There's no masking rule
-
     // At this stage, we know privacy_by_default is on
+
+    // privacy_by_default is not applied to the catalog relations
+    if unsafe { pg_sys::IsCatalogRelationOid(rel.oid()) } {
+        return  (attname.to_string(), false);
+    }
+
     // Let's try to find the default value of the column
     if att.atthasdef && att.attnum > 0 && !att.attisdropped {
         if let Some(default_value) = default_for_att(rel, att, false) {

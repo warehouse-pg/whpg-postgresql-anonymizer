@@ -136,8 +136,8 @@ GRANT SELECT ON ALL TABLES IN SCHEMA anon TO dump_anon;
 SET ROLE dump_anon;
 
 SELECT TRUE AS catalog_relations_are_not_masked
-FROM (SELECT tableoid FROM pg_extension) AS x
-LIMIT 1;
+FROM pg_extension
+WHERE extname='anon';
 
 SELECT TRUE AS anon_relations_are_not_masked
 FROM (SELECT val FROM anon.last_name ) AS x

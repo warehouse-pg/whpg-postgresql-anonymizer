@@ -26,8 +26,11 @@ $$
   SELECT anon.stop_replica_masking();
   SELECT bool_or(anon.refresh_replica_trigger_for_table(t.regclass,policy))
   FROM (
-      SELECT distinct attrelid::REGCLASS as regclass
-      FROM anon.pg_masking_rules
+      SELECT distinct r.attrelid::REGCLASS as regclass
+      FROM anon.pg_masking_rules r
+      JOIN pg_catalog.pg_class c ON c.oid = r.attrelid
+      WHERE c.relnamespace != 'pg_catalog'::REGNAMESPACE::OID
+      AND   c.relnamespace != 'anon'::REGNAMESPACE::OID
   ) as t;
 $$
   LANGUAGE SQL

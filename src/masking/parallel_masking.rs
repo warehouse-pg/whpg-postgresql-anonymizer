@@ -229,6 +229,8 @@ fn masked_table_oids(
             -- restrict to tables, partitions, fdw, matviews
             -- matviews will be rejected later in the process with a proper error
             AND c.relkind IN ('r', 'p', 'f', 'm')
+            AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'anon')
+            AND n.nspname NOT LIKE 'pg\\_toast%'
             AND ($2 IS NULL OR n.nspname = $2)
         "
     } else {
@@ -243,6 +245,8 @@ fn masked_table_oids(
             -- matviews will be rejected later in the process with a proper error
             AND c.relkind IN ('r', 'p', 'f', 'm')
             AND s.provider = $1
+            AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'anon')
+            AND n.nspname NOT LIKE 'pg\\_toast%'
             AND ($2 IS NULL OR n.nspname = $2)
         "
     };

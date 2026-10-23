@@ -566,8 +566,12 @@ $$
 DECLARE
   r RECORD;
 BEGIN
-  FOR r IN SELECT relnamespace, relname, attname
-           FROM anon.pg_masking_rules
+  FOR r IN SELECT mr.relnamespace, mr.relname, mr.attname
+           FROM anon.pg_masking_rules mr
+           JOIN pg_catalog.pg_class c ON c.oid = mr.attrelid
+           WHERE c.relnamespace != 'pg_catalog'::REGNAMESPACE::OID
+           AND   c.relnamespace != 'anon'::REGNAMESPACE::OID
+
   LOOP
     EXECUTE format('SECURITY LABEL FOR %I ON COLUMN %I.%I.%I IS NULL',
                     policy,

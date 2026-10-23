@@ -11,13 +11,17 @@ RETURNS BOOLEAN AS
 $$
   SELECT pg_catalog.bool_or(anon.anonymize_table(t.regclass,policy))
   FROM (
-      SELECT DISTINCT s.objoid as regclass
-      FROM pg_catalog.pg_seclabel s
-      JOIN pg_catalog.pg_class c ON c.oid = s.objoid
-      WHERE s.provider = quote_ident(policy)
-      AND s.classoid='pg_class'::REGCLASS::OID
+      SELECT DISTINCT objoid as regclass
+      FROM pg_catalog.pg_seclabel sl
+      JOIN pg_catalog.pg_class c ON c.oid = sl.objoid
+      JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      WHERE sl.provider = quote_ident(policy)
+      AND sl.classoid='pg_class'::REGCLASS::OID
       -- restrict to tables, partitions, fdw
       AND c.relkind IN ('r', 'p', 'f')
+      AND n.nspname NOT IN ('pg_catalog', 'information_schema')
+      AND n.nspname NOT LIKE 'pg\_toast%'
+      AND n.nspname NOT LIKE 'pg\_temp\_%'
   ) as t;
 $$
   LANGUAGE SQL

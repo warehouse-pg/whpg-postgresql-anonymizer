@@ -85,6 +85,14 @@ pub fn invalid_label_for(an_object: &str, label: &str, hint: Option<String>) -> 
     )
 }
 
+pub fn rules_on_catalog() -> AnonError {
+    AnonError::new(
+        ERRCODE_INTERNAL_ERROR,
+        "Placing a masking rule a catalog table is forbidden. ".to_string(),
+        None,
+    )
+}
+
 pub fn should_not_be_superuser() -> AnonError {
     AnonError::new(
         ERRCODE_INTERNAL_ERROR,

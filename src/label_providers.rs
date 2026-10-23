@@ -118,6 +118,13 @@ unsafe extern "C-unwind" fn masking_policy_object_relabel(
         /* SECURITY LABEL FOR anon ON COLUMN t.i IS 'MASKED WITH FUNCTION $x$' */
         /* SECURITY LABEL FOR anon ON COLUMN t.i IS 'NOT MASKED */
         pg_sys::RelationRelationId => {
+            // Users cannot mask catalog relations, unless a superuser explicitly allowed it
+            if unsafe { pg_sys::IsCatalogRelationOid(object.objectId) }
+            && !guc::ANON_ALLOW_RULES_ON_CATALOG.get()
+            {
+                error::rules_on_catalog().ereport();
+            }
+
             /*
              * RelationRelationId will match either a table or a column !
              * If the object subId is 0, it's a table

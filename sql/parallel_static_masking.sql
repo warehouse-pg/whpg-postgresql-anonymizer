@@ -13,21 +13,30 @@ AS
 $$
 WITH RECURSIVE
     is_masked_oid AS (
-         SELECT sl.objoid AS relid,            -- Table OID
-                sl.objsubid::integer AS attnum -- Column Attribute Number
-          FROM pg_seclabel sl
+        SELECT sl.objoid AS relid,
+               sl.objsubid::integer AS attnum
+          FROM pg_catalog.pg_seclabel sl
+          JOIN pg_catalog.pg_class c ON c.oid = sl.objoid
+          JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
          WHERE NOT pg_catalog.current_setting('anon.privacy_by_default')::BOOLEAN
            AND sl.provider = policy
+           AND sl.classoid = 'pg_catalog.pg_class'::pg_catalog.regclass
            AND sl.objsubid > 0
+           AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'anon')
+           AND n.nspname NOT LIKE 'pg\_toast%'
 
-         UNION ALL
+     UNION ALL
 
-         SELECT sl.objoid AS relid,            -- Table OID
-                sl.objsubid::integer AS attnum -- Column Attribute Number
-          FROM anon.seclabels sl
-         WHERE pg_catalog.current_setting('anon.privacy_by_default')::BOOLEAN
-           AND sl.provider = policy
-           AND sl.objsubid > 0
+       SELECT sl.objoid AS relid,
+              sl.objsubid::integer AS attnum
+         FROM anon.seclabels sl
+         JOIN pg_catalog.pg_class c ON c.oid = sl.objoid
+         JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+        WHERE pg_catalog.current_setting('anon.privacy_by_default')::BOOLEAN
+          AND sl.provider = policy
+          AND sl.objsubid > 0
+          AND n.nspname NOT IN ('pg_catalog', 'information_schema', 'anon')
+          AND n.nspname NOT LIKE 'pg\_toast%'
     ),
     children AS (
 
@@ -190,12 +199,7 @@ BEGIN
         gr_id := gr_id + 1;
 
         INSERT INTO temp_related_oids (gid, related_oid)
-        SELECT gr_id, table_oid from anon.get_related_tables(oid_rec.oid,policy)
-        UNION
-        SELECT gr_id, oid_rec.oid
-        WHERE NOT EXISTS (
-            SELECT 1 FROM anon.get_related_tables(oid_rec.oid, policy)
-        );
+        SELECT gr_id, table_oid FROM anon.get_related_tables(oid_rec.oid, policy);
     END LOOP;
 
     -- Weight per group = sum of its tables' weights.

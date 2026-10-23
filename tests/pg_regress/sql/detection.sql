@@ -2,6 +2,9 @@
 -- masking rule: ordinary tables ('r'), partitioned tables ('p'), views ('v'),
 -- materialized views ('m') and foreign tables ('f').
 -- Indexes ('i', 'I') and composite types ('c') cannot.
+-- anon.detect() must scan every user schema. PostgreSQL reserves the
+-- "pg_" prefix for system schemas, but LIKE treats "_" as "any character",
+-- so an unescaped pattern also skips names such as pgsales and pg2024.
 
 BEGIN;
 
@@ -66,5 +69,27 @@ SELECT table_name::text, column_name, identifiers_category
 FROM anon.detect()
 WHERE table_name::text LIKE 'detection.%'
 ORDER BY 1, 2;
+CREATE SCHEMA sales;
+CREATE TABLE sales.customer (email text);
+
+CREATE SCHEMA pgsales;
+CREATE TABLE pgsales.customer (email text);
+
+CREATE SCHEMA pg2024;
+CREATE TABLE pg2024.customer (email text);
+
+-- Temporary tables live in pg_temp_* and must stay out of the report.
+CREATE TEMP TABLE customer (email text);
+
+SELECT table_name, column_name, identifiers_category
+FROM anon.detect('en_US')
+ORDER BY table_name::text, column_name::text;
+
+-- Schemas whose names really start with "pg_" are still skipped.
+SELECT count(*) = 0
+FROM anon.detect('en_US') AS d
+JOIN pg_catalog.pg_class c ON c.oid = d.table_name
+JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+WHERE n.nspname LIKE 'pg\_%';
 
 ROLLBACK;

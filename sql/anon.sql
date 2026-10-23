@@ -370,7 +370,9 @@ WHERE fn.lang = dict_lang
   AND c.relnamespace IN ( -- exclude the extension tables and the catalog
         SELECT oid
         FROM pg_catalog.pg_namespace
-        WHERE nspname NOT LIKE 'pg_%'
+        -- "_" matches any character in LIKE. Escape it so only the
+        -- reserved "pg_" prefix is skipped (pg_catalog, pg_toast, pg_temp).
+        WHERE nspname NOT LIKE 'pg\_%'
         AND nspname NOT IN  (
           'information_schema',
           'anon'

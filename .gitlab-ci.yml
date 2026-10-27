@@ -42,8 +42,10 @@ include:
   - local: .gitlab/job_templates/build_and_test_pgver.yml
     inputs:
       pgver: pg18
+  ## Latest PG Version is ALWAYS built and tested
   - local: .gitlab/job_templates/build_and_test_pgver.yml
     inputs:
+      always: 'yes'
       pgver: pg19
   ## automatic SAST from Gitlab.com
   - template: Security/SAST.gitlab-ci.yml

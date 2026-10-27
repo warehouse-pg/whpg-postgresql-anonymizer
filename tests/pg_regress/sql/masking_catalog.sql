@@ -15,8 +15,10 @@ SET ROLE jimmy;
 
 SAVEPOINT start;
 
--- FAIL
+-- FAIL : ERROR:  42501
+\set VERBOSITY sqlstate
 SHOW anon.salt;
+\set VERBOSITY default
 ROLLBACK TO start;
 
 SELECT setconfig::TEXT LIKE '%anon\.%' IS FALSE

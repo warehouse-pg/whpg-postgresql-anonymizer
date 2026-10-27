@@ -222,6 +222,11 @@ unsafe extern "C-unwind" fn rewrite_walker(
         let mut rte = unsafe { PgBox::from_pg(node as *mut pg_sys::RangeTblEntry) };
         log::debug1!("rte= {:?}", rte);
 
+        // Only plain relations can be masked
+        if rte.rtekind != pg_sys::RTEKind::RTE_RELATION || rte.relid == pg_sys::InvalidOid {
+            return false;
+        }
+
         // We do not mask anon relations
         if utils::is_anon_relation_oid(rte.relid) {
             return false;

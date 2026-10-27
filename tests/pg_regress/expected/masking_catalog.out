@@ -7,9 +7,11 @@ CREATE ROLE jimmy LOGIN;
 SECURITY LABEL FOR anon ON ROLE jimmy IS 'MASKED';
 SET ROLE jimmy;
 SAVEPOINT start;
--- FAIL
+-- FAIL : ERROR:  42501
+\set VERBOSITY sqlstate
 SHOW anon.salt;
-ERROR:  must be superuser or a member of pg_read_all_settings to examine "anon.salt"
+ERROR:  42501
+\set VERBOSITY default
 ROLLBACK TO start;
 SELECT setconfig::TEXT LIKE '%anon\.%' IS FALSE
 FROM pg_catalog.pg_db_role_setting

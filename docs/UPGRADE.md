@@ -11,6 +11,16 @@ You need to drop and recreate the extension after every upgrade.
 Upgrade to version 3.3 and further versions
 -------------------------------------------------------------------------------
 
+
+### Salt Rotation
+
+Prior versions contained a bug that would allow malicious masked users to
+access the secret salt under certain circumstances. Using that salt they
+may be able to unmask personal information using a brute-force method.
+It is strongly advise to rotate it, since pseudonymized values may be
+reversible or guessable.
+
+
 ### Subqueries in masking rules
 
 In previous versions, using a subquery inside a maskig rule was allowed but

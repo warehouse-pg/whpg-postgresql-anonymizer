@@ -16,6 +16,10 @@ Benoit Lobréau with the help of many contributors.
 Contributors
 -------------------------------------------------------------------------------
 
+* Gregoire Hubert: Bug fixes
+* Alexander Kukushkin: Security reports
+* Ilya Staroverov: Security reports
+* DM: bug fix
 * Alain Lesage: Documentation, Performances, Major Contributions
 * Sarath Kumar: Security report
 * Mehmet Ince: Security report

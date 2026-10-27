@@ -120,7 +120,7 @@ unsafe extern "C-unwind" fn masking_policy_object_relabel(
         pg_sys::RelationRelationId => {
             // Users cannot mask catalog relations, unless a superuser explicitly allowed it
             if unsafe { pg_sys::IsCatalogRelationOid(object.objectId) }
-            && !guc::ANON_ALLOW_RULES_ON_CATALOG.get()
+                && !guc::ANON_ALLOW_RULES_ON_CATALOG.get()
             {
                 error::rules_on_catalog().ereport();
             }

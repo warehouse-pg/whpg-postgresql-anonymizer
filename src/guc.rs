@@ -31,8 +31,7 @@ pub static ANON_STRICT_MODE: GucSetting<bool> = GucSetting::<bool>::new(true);
 
 pub static ANON_TRANSPARENT_DYNAMIC_MASKING: GucSetting<bool> = GucSetting::<bool>::new(false);
 
-pub static ANON_ALLOW_RULES_ON_CATALOG: GucSetting<bool> =
-    GucSetting::<bool>::new(false);
+pub static ANON_ALLOW_RULES_ON_CATALOG: GucSetting<bool> = GucSetting::<bool>::new(false);
 
 pub static ANON_STATIC_MASKING: GucSetting<bool> = GucSetting::<bool>::new(true);
 

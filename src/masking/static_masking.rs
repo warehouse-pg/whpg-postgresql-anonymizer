@@ -4,10 +4,10 @@ use crate::log;
 use crate::masking::subquery;
 use crate::masking::value_for_att;
 use crate::utils;
-use pgrx::prelude::*;
 use pgrx::PgRelation;
-use std::ffi::c_char;
+use pgrx::prelude::*;
 use std::ffi::CString;
+use std::ffi::c_char;
 
 //------------------------------------------------------------------------
 // User facing function

@@ -46,7 +46,11 @@ extension_sql_file!("../sql/fake.sql", requires = ["init"]);
 extension_sql_file!("../sql/hash.sql", requires = ["init"]);
 extension_sql_file!("../sql/random.sql", requires = ["anon"]);
 extension_sql_file!("../sql/custom_values.sql", requires = ["anon"]);
-extension_sql_file!("../sql/array.sql", name="anon_array", requires = ["anon","catalog"]);
+extension_sql_file!(
+    "../sql/array.sql",
+    name = "anon_array",
+    requires = ["anon", "catalog"]
+);
 extension_sql_file!("../sql/catalog.sql", requires = ["anon"]);
 
 #[cfg(not(any(feature = "pg14", feature = "pg15", feature = "pg16")))]

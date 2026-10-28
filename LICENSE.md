@@ -1,3 +1,10 @@
+# License
+
+WarehousePG PostgreSQL Anonymizer is based on
+[PostgreSQL Anonymizer](https://gitlab.com/dalibo/postgresql_anonymizer),
+Copyright (c) 2018-2020 DALIBO SCOP, and is released under the PostgreSQL
+License, as shown below.
+
 The PostgreSQL License
 ===============================================================================
 

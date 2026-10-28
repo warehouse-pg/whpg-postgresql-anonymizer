@@ -6,12 +6,18 @@ CHANGELOG
 <!-- git log --oneline $(git describe --tags --abbrev=0 @^)..@ -->
 
 
-20261025 : 3.3.1 - Missing ARM build
+
+20261028 : 3.3.2 - Missing ARM build
 -------------------------------------------------------------------------------
 
 * [CI] Re-run the ARM build job
 
-20261025 : 3.3.0 - Major Security Update
+20261027 : 3.3.1 - Missing ARM build
+-------------------------------------------------------------------------------
+
+* [CI] Re-run the ARM build job
+
+20261027 : 3.3.0 - Major Security Update
 -------------------------------------------------------------------------------
 
 * CVE-2026-110181 : Masked roles read the authentic data through SQL functions with a SQL-standard body

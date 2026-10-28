@@ -1,3 +1,65 @@
+# WarehousePG PostgreSQL Anonymizer
+
+## Introduction
+
+PostgreSQL Anonymizer (the `anon` extension) masks or replaces personally
+identifiable information (PII) and commercially sensitive data, using
+declarative masking rules: dynamic masking for masked roles, static masking,
+anonymous dumps and generalization.
+
+This repository is a fork of the open-source PostgreSQL Anonymizer project
+(gitlab.com/dalibo/postgresql_anonymizer), renamed to
+whpg-postgresql-anonymizer and maintained for WarehousePG. It is based on
+PostgreSQL Anonymizer 1.3.2, with the WarehousePG changes on top. The
+`WHPG-7` branch supports WarehousePG 7 and the `WHPG-19` branch supports
+WarehousePG 19.
+
+See [README-WHPG.md](README-WHPG.md) for loading the extension in a
+WarehousePG cluster and for the WarehousePG-specific usage notes and
+limitations.
+
+## Building and Testing
+
+With the WarehousePG `pg_config` on your `PATH`:
+
+```
+make
+make install         # may need root to write into $GPHOME
+```
+
+The regression suite needs a running WarehousePG cluster set up the way the
+packaging smoke test sets it up:
+
+* `anon` in `shared_preload_libraries`
+  (`gpconfig -c shared_preload_libraries -v 'anon'`, then `gpstop -ar`)
+* the `pg_stat_statements` and `file_fdw` contrib modules installed
+* a `local all all trust` line in the coordinator's `pg_hba.conf`, used by
+  the `pg_dump` test
+
+Then run it with both planners:
+
+```
+PGOPTIONS='-c optimizer=off' make installcheck
+PGOPTIONS='-c optimizer=on' make installcheck
+```
+
+A single test can be run with `REGRESS=<test> make installcheck`.
+
+The upstream PostgreSQL Anonymizer documentation is kept below; its install
+instructions and links refer to the upstream project, not to WarehousePG.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE-OF-CONDUCT.md). To report a security issue, see
+[SECURITY.md](SECURITY.md).
+
+## License
+
+PostgreSQL License. See [LICENSE.md](LICENSE.md).
+
+---
+
 ![PostgreSQL Anonymizer](images/png_RVB/PostgreSQL-Anonymizer_H_couleur.png)
 
 Anonymization & Data Masking for PostgreSQL

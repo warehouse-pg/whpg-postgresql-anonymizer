@@ -9,7 +9,7 @@ Data anonymization is the process of altering personal data so that individuals 
 
 ## Installing and Registering the Module
 
-Although the postgresql_anonymizer module comes pre-installed with Greenplum Database, you must register and initialize the anon extension within each target database before using its functions:
+The anon extension is not part of the WarehousePG server; it ships in the separate `edb-whpg19-anonymizer` package. After installing that package on every host of the cluster, load the `anon` library and register and initialize the extension within each target database before using its functions:
 
 ```sql
 -- For cluster wide

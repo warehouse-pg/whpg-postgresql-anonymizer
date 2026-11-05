@@ -1,6 +1,7 @@
 -- This test cannot be run in a single transaction
 -- This test must be run on a database named 'contrib_regression'
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 -- INIT
 SELECT anon.start_dynamic_masking();
  start_dynamic_masking 
@@ -44,6 +45,8 @@ IS 'MASKED WITH VALUE $$CONFIDENTIAL$$';
 CREATE TABLE test_type_casts(
   last_name VARCHAR(30)
 );
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'last_name' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
 SECURITY LABEL FOR anon ON column test_type_casts.last_name
 IS 'MASKED WITH FUNCTION anon.fake_last_name()';
 -- Table `work`
@@ -56,6 +59,10 @@ CREATE TABLE work (
   FOREIGN KEY (fk_employee) references people(id),
   FOREIGN KEY (fk_company) references "CoMPaNy"(id_company)
 );
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'id_work' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 INSERT INTO work
 VALUES ( 1, 1 , 1991, DATE '1985-05-25',NULL);
 SELECT count(*) = 5  FROM anon.pg_masks;
@@ -79,13 +86,17 @@ SELECT name != 'Cyberdyne Systems' FROM mask."CoMPaNy" WHERE id_company=1991;
 (1 row)
 
 SELECT name != 'Schwarzenegger' FROM mask.people WHERE id = 1;
-ERROR:  function cannot execute on a QE slice because it accesses relation "anon.last_name"  (seg1 slice1 127.0.1.1:7003 pid=3042646)
-CONTEXT:  SQL function "fake_last_name" during startup
+ ?column? 
+----------
+ t
+(1 row)
+
 -- ROLE
 CREATE ROLE skynet LOGIN PASSWORD 'x';
 SECURITY LABEL FOR anon ON ROLE skynet IS 'MASKED';
 -- FORCE update because SECURITY LABEL doesn't trigger the Event Trigger
 SELECT anon.mask_update();
+NOTICE:  no privileges could be revoked
  mask_update 
 -------------
  t
@@ -108,8 +119,11 @@ SELECT anon.mask_update();
 \! PGPASSWORD=x psql contrib_regression -U skynet -c "SELECT * FROM public.people;"  2>&1 | grep --silent 'ERROR:  permission denied' && echo 'ERROR:  permission denied'
 ERROR:  permission denied
 \! PGPASSWORD=x psql contrib_regression -U skynet -c "SELECT name != 'Schwarzenegger' FROM people WHERE id = 1;"
-ERROR:  function cannot execute on a QE slice because it accesses relation "anon.last_name"  (seg1 slice1 127.0.1.1:7003 pid=3042706)
-CONTEXT:  SQL function "fake_last_name" during startup
+ ?column? 
+----------
+ t
+(1 row)
+
 \! PGPASSWORD=x psql contrib_regression -U skynet -c "SELECT name != 'Cyberdyne Systems' FROM \"CoMPaNy\" WHERE id_company=1991;"
  ?column? 
 ----------
@@ -144,12 +158,16 @@ ERROR:  permission denied
 --  CLEAN
 DROP TABLE test_type_casts CASCADE;
 NOTICE:  drop cascades to view mask.test_type_casts
+NOTICE:  no privileges could be revoked
 DROP TABLE work CASCADE;
 NOTICE:  drop cascades to view mask.work
+NOTICE:  no privileges could be revoked
 DROP TABLE "CoMPaNy" CASCADE;
 NOTICE:  drop cascades to view mask."CoMPaNy"
+NOTICE:  no privileges could be revoked
 DROP TABLE people CASCADE;
 NOTICE:  drop cascades to view mask.people
+NOTICE:  no privileges could be revoked
 DROP EXTENSION anon CASCADE;
 DROP SCHEMA mask;
 REASSIGN OWNED BY skynet TO CURRENT_USER;

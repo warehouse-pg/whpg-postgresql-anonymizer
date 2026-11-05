@@ -1,6 +1,7 @@
 -- This test cannot be run in a single transcation
 -- This test must be run on a database named 'contrib_regression'
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 -- Dynamic masking
 SELECT anon.start_dynamic_masking();
  start_dynamic_masking 
@@ -14,6 +15,8 @@ CREATE TABLE phone (
   phone_owner  TEXT,
   phone_number TEXT
 );
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'phone_owner' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
 INSERT INTO phone VALUES
 ('Omar Little','410-719-9009'),
 ('Russell Bell','410-617-7308'),
@@ -25,6 +28,8 @@ CREATE TABLE phonecall (
   call_start_time TIMESTAMP WITH TIME ZONE,
   call_end_time TIMESTAMP WITH TIME ZONE
 );
+NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause -- Using column named 'call_id' as the Greenplum Database data distribution key for this table.
+HINT:  The 'DISTRIBUTED BY' clause determines the distribution of data. Make sure column(s) chosen are the optimal data distribution key to minimize skew.
 INSERT INTO phonecall VALUES
 (834,'410-617-7308','410-385-2983','2004-05-17 09:41:01.859137+00','2004-05-17 09:44:24.119237+00'),
 (835,'410-385-2983','410-719-9009','2004-05-17 11:22:51.859137+00','2004-05-17 11:34:18.119237+00');
@@ -44,6 +49,7 @@ IS 'MASKED WITH FUNCTION anon.hash(call_receiver)';
 CREATE ROLE jimmy_mcnulty LOGIN PASSWORD 'CHANGEME';
 SECURITY LABEL FOR anon ON ROLE jimmy_mcnulty IS 'MASKED';
 SELECT anon.mask_update();
+NOTICE:  no privileges could be revoked
  mask_update 
 -------------
  t
@@ -52,12 +58,21 @@ SELECT anon.mask_update();
 -- Jimmy reads the phone book
 -- Warehouse-PG doesn't not support dynamic masking
 \! PGPASSWORD=CHANGEME psql contrib_regression -U jimmy_mcnulty -c 'SELECT * FROM phone'
-ERROR:  function cannot execute on a QE slice because it accesses relation "anon.first_name"  (seg0 slice1 127.0.1.1:7002 pid=3042367)
-CONTEXT:  SQL function "pseudo_first_name" during startup
+  phone_owner   |                           phone_number                           
+----------------+------------------------------------------------------------------
+ Roberto Conley | 1c807c29e41f1427077052c70a7d6e50e7ae881363937176a3b79536d6c3dd06
+ Jenna Walters  | 2ff3e01ff2c5b76d5921ad323ad9d334e3257eb407293941b60c7ab38d90a392
+ Evelyn Raymond | 90eba4cd848f3f9c1c42d29142d00311e4dabcc5ec6c9d246a1a88d8eff79c99
+(3 rows)
+
 -- Jimmy joins table to get the call history
 \! PGPASSWORD=CHANGEME psql contrib_regression -U jimmy_mcnulty -c 'SELECT p1.phone_owner as "from", p2.phone_owner as "to", c.call_start_time FROM phonecall c JOIN phone p1 ON c.call_sender = p1.phone_number JOIN phone p2 ON c.call_receiver = p2.phone_number'
-ERROR:  function cannot execute on a QE slice because it accesses relation "anon.first_name"  (seg0 slice1 127.0.1.1:7002 pid=3042381)
-CONTEXT:  SQL function "pseudo_first_name" during startup
+      from      |       to       |           call_start_time           
+----------------+----------------+-------------------------------------
+ Jenna Walters  | Roberto Conley | Mon May 17 04:22:51.859137 2004 PDT
+ Evelyn Raymond | Jenna Walters  | Mon May 17 02:41:01.859137 2004 PDT
+(2 rows)
+
 -- Jimmy tries to find the salt :-)
 SET ROLE jimmy_mcnulty;
 -- SHOULD FAIL

@@ -78,11 +78,53 @@ FROM ( SELECT o.last_name
        GROUP BY o.last_name
        HAVING count(DISTINCT a.last_name) > 1 ) s;
 
+-- The oid sequence follows the loaded rows
+SELECT last_value = (SELECT max(oid) FROM anon.first_name)
+FROM anon.first_name_oid_seq;
+
+-- A data table changed by hand: anon.init() refreshes the data function.
+-- Element k+1 is the value with oid k, NULL where no value has that oid, so
+-- pseudo_* returns what the lookup by oid returns and fake_* skips the NULLs.
+TRUNCATE anon.first_name;
+INSERT INTO anon.first_name (oid, val)
+VALUES (1, 'One'), (2, 'Two'), (4, 'Four'), (5, NULL), (6, 'Six');
+SELECT anon.init();
+SELECT anon.fake_data_first_name();
+SET client_min_messages = warning; -- a seed falling on a NULL gives the notice
+SELECT count(*) FILTER (WHERE p IS DISTINCT FROM v) AS differ,
+       count(p) > 0 AS some_values, count(p) < count(*) AS some_nulls
+FROM ( SELECT anon.pseudo_first_name(s, 'x') AS p,
+              ( SELECT val FROM anon.first_name
+                WHERE oid = anon.projection_to_oid(s, 'x',
+                              (SELECT max(oid) FROM anon.first_name)) ) AS v
+       FROM generate_series(1, 200) g, LATERAL (SELECT g::TEXT) AS t(s) ) q;
+RESET client_min_messages;
+SELECT count(*) FILTER (WHERE f IS NULL) = 0, count(DISTINCT f) = 4
+FROM ( SELECT anon.fake_first_name() AS f FROM generate_series(1, 200) ) q;
+
 -- reset() empties the data functions, init() fills them again
 SELECT anon.reset();
 SELECT anon.fake_data_first_name() IS NULL;
 SELECT anon.fake_first_name() IS NULL;
+
+-- Not initialized, on the segments: NULL, not an error. The notice comes
+-- once per row and per segment there, so it is not displayed.
+SET client_min_messages = warning;
+SELECT count(*), count(anon.fake_first_name()) FROM emp;
+SELECT count(*), count(anon.pseudo_first_name(last_name)) FROM emp;
+SELECT count(*), count(anon.lorem_ipsum(words := 3)) FROM emp;
+RESET client_min_messages;
+
+-- Data tables loaded by hand while the data functions are empty: the notice
+-- still tells to run anon.init()
+INSERT INTO anon.first_name (oid, val) VALUES (0, 'Zero');
+SELECT anon.fake_first_name() IS NULL;
+TRUNCATE anon.first_name;
+
+-- anon.init() finds the data directory under GPORCA too
+SET optimizer = on;
 SELECT anon.init();
+RESET optimizer;
 SELECT anon.fake_first_name() IS NOT NULL;
 
 -- Clean up

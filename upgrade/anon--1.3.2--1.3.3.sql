@@ -70,9 +70,14 @@ CREATE OR REPLACE FUNCTION anon.fake_data_lorem_ipsum()
 RETURNS TEXT[] AS $$ SELECT NULL::pg_catalog.text[] $$
   LANGUAGE SQL IMMUTABLE PARALLEL SAFE SECURITY INVOKER;
 
--- Fill anon.fake_data_<table>() from the rows of anon.<table>, in oid order,
--- so that element k+1 holds the value with oid k (the CSV files number their
--- rows from 0). A table with no rows leaves its function returning NULL.
+-- Fill anon.fake_data_<table>() from the rows of anon.<table>: element k+1
+-- holds the value with oid k, for k from 0 to the highest oid of the table.
+-- An oid with no row, or with a NULL value, gives a NULL element, so that
+-- pseudo_*() finds at a given position what a lookup by oid would find.
+-- A table with no rows leaves its function returning NULL.
+--
+-- Run it again after changing the content of a data table by hand;
+-- anon.init() and anon.reset() run it themselves.
 CREATE OR REPLACE FUNCTION anon.load_fake_data_functions()
 RETURNS BOOLEAN AS
 $$
@@ -89,9 +94,12 @@ BEGIN
       -- ADD NEW TABLE HERE
     ]
   LOOP
-    EXECUTE format('SELECT pg_catalog.string_agg(pg_catalog.quote_literal(%I), %L ORDER BY oid),
-                           pg_catalog.count(*)
-                    FROM anon.%I', spec[2], ',', spec[1])
+    EXECUTE format('SELECT pg_catalog.string_agg(pg_catalog.quote_nullable(t.%I), %L ORDER BY g.oid),
+                           pg_catalog.count(t.oid)
+                    FROM pg_catalog.generate_series(
+                           0, (SELECT pg_catalog.max(oid) FROM anon.%I)) AS g(oid)
+                    LEFT JOIN anon.%I t ON t.oid = g.oid',
+                   spec[2], ',', spec[1], spec[1])
     INTO vals, n;
     EXECUTE format('CREATE OR REPLACE FUNCTION anon.%I()
                     RETURNS pg_catalog.text[] AS %L
@@ -112,32 +120,112 @@ $$
   SET search_path=''
 ;
 
--- Put every anon.fake_data_<table>() back to returning NULL
-CREATE OR REPLACE FUNCTION anon.reset_fake_data_functions()
+CREATE OR REPLACE FUNCTION anon.load_csv(
+  dest_table REGCLASS,
+  csv_file TEXT
+)
 RETURNS BOOLEAN AS
 $$
 DECLARE
-  tbl TEXT;
+  csv_file_check TEXT;
+  sequence TEXT;
 BEGIN
-  FOREACH tbl IN ARRAY ARRAY['address','city','company','country','email',
-                             'first_name','iban','last_name','postcode',
-                             'siret','lorem_ipsum']
-      -- ADD NEW TABLE HERE
-  LOOP
-    EXECUTE format('CREATE OR REPLACE FUNCTION anon.%I()
-                    RETURNS pg_catalog.text[] AS %L
-                    LANGUAGE SQL IMMUTABLE PARALLEL SAFE SECURITY INVOKER',
-                   'fake_data_' || tbl, 'SELECT NULL::pg_catalog.text[]');
-  END LOOP;
+-- This check does not work with PG 10 and below (absolute path not supported)
+--
+--  SELECT * INTO  csv_file_check
+--  FROM pg_catalog.pg_stat_file(csv_file, missing_ok := TRUE );
+--
+--  IF csv_file_check IS NULL THEN
+--    RAISE NOTICE 'Data file ''%'' is not present. Skipping.', csv_file;
+--    RETURN FALSE;
+--  END IF;
+
+  -- load the csv file
+  EXECUTE 'COPY ' || dest_table
+      || ' FROM ' || quote_literal(csv_file);
+
+  -- update the oid sequence (if any), so that a row added later without an
+  -- oid does not collide with a loaded one
+  IF EXISTS ( SELECT 1
+              FROM pg_catalog.pg_attribute
+              WHERE attrelid = dest_table
+              AND attname = 'oid'
+              AND NOT attisdropped )
+  THEN
+    sequence := pg_catalog.pg_get_serial_sequence(dest_table::TEXT,'oid');
+  END IF;
+
+  IF sequence IS NOT NULL
+  THEN
+    EXECUTE format( 'SELECT pg_catalog.setval(%L, max(oid)) FROM %s',
+                    sequence,
+                    dest_table
+    );
+  END IF;
+
+  -- clustering the table for better performance
+  EXECUTE 'CLUSTER ' || dest_table;
+
   RETURN TRUE;
+
+EXCEPTION
+
+  WHEN undefined_file THEN
+    RAISE NOTICE 'Data file ''%'' is not present. Skipping.', csv_file;
+    RETURN FALSE;
+
+  WHEN bad_copy_file_format THEN
+    RAISE NOTICE 'Data file ''%'' has a bad CSV format. Skipping.', csv_file;
+    RETURN FALSE;
+
+  WHEN invalid_text_representation THEN
+    RAISE NOTICE 'Data file ''%'' has a bad CSV format. Skipping.', csv_file;
+    RETURN FALSE;
+
 END;
 $$
   LANGUAGE plpgsql
   VOLATILE
-  PARALLEL UNSAFE -- because of CREATE
+  RETURNS NULL ON NULL INPUT
+  PARALLEL UNSAFE -- because of the EXCEPTION
   SECURITY INVOKER
   SET search_path=''
 ;
+
+
+-- People tend to forget the anon.init() step
+-- This is a friendly notice for them
+--
+-- The fake_*, pseudo_* and lorem_ipsum functions call it on the segments,
+-- where a function may not read a table: it looks at the data functions,
+-- which is also what those callers read.
+CREATE OR REPLACE FUNCTION anon.notice_if_not_init()
+RETURNS TEXT AS
+$$
+BEGIN
+  IF COALESCE(
+       anon.fake_data_address(), anon.fake_data_city(),
+       anon.fake_data_company(), anon.fake_data_country(),
+       anon.fake_data_email(), anon.fake_data_first_name(),
+       anon.fake_data_iban(), anon.fake_data_last_name(),
+       anon.fake_data_lorem_ipsum(), anon.fake_data_postcode(),
+       anon.fake_data_siret()
+       -- ADD NEW TABLE HERE
+     ) IS NULL
+  THEN
+    RAISE NOTICE 'The anon extension is not initialized.'
+      USING HINT='Use ''SELECT anon.init()'' before running this function';
+  END IF;
+  RETURN NULL;
+END;
+$$
+  LANGUAGE plpgsql
+  STABLE
+  PARALLEL SAFE
+  SECURITY INVOKER
+  SET search_path='';
+;
+
 
 CREATE OR REPLACE FUNCTION anon.init(
   datapath TEXT
@@ -152,6 +240,8 @@ BEGIN
 
   IF anon.is_initialized() THEN
     RAISE NOTICE 'The anon extension is already initialized.';
+    -- the data tables may have been changed by hand since they were loaded
+    PERFORM anon.load_fake_data_functions();
     RETURN TRUE;
   END IF;
 
@@ -185,6 +275,22 @@ $$
   SET search_path=''
 ;
 
+-- If no path given, use the default data
+CREATE OR REPLACE FUNCTION anon.init()
+RETURNS BOOLEAN
+AS $$
+  -- find the local extension directory
+  SELECT anon.init(setting || '/extension/anon/')
+  FROM pg_catalog.pg_config
+  WHERE name = 'SHAREDIR';
+$$
+  LANGUAGE SQL
+  VOLATILE
+  PARALLEL UNSAFE -- because init is unsafe
+  SECURITY INVOKER
+  SET search_path=''
+;
+
 CREATE OR REPLACE FUNCTION anon.reset()
 RETURNS BOOLEAN AS
 $$
@@ -202,7 +308,8 @@ $$
     TRUNCATE anon.identifiers_category CASCADE;
     TRUNCATE anon.identifier;
     -- ADD NEW TABLE HERE
-    SELECT anon.reset_fake_data_functions();
+    -- the tables are empty: every data function goes back to NULL
+    SELECT anon.load_fake_data_functions();
     SELECT TRUE;
 $$
   LANGUAGE SQL
@@ -214,7 +321,8 @@ $$
 
 CREATE OR REPLACE FUNCTION anon.fake_first_name()
 RETURNS TEXT AS $$
-  SELECT COALESCE(anon.random_in(anon.fake_data_first_name()),
+  SELECT COALESCE(anon.random_in(
+                    pg_catalog.array_remove(anon.fake_data_first_name(), NULL)),
                   anon.notice_if_not_init())
 $$
   LANGUAGE SQL
@@ -225,7 +333,8 @@ $$
 
 CREATE OR REPLACE FUNCTION anon.fake_last_name()
 RETURNS TEXT AS $$
-  SELECT COALESCE(anon.random_in(anon.fake_data_last_name()),
+  SELECT COALESCE(anon.random_in(
+                    pg_catalog.array_remove(anon.fake_data_last_name(), NULL)),
                   anon.notice_if_not_init())
 $$
   LANGUAGE SQL
@@ -236,7 +345,8 @@ $$
 
 CREATE OR REPLACE FUNCTION anon.fake_email()
 RETURNS TEXT AS $$
-  SELECT COALESCE(anon.random_in(anon.fake_data_email()),
+  SELECT COALESCE(anon.random_in(
+                    pg_catalog.array_remove(anon.fake_data_email(), NULL)),
                   anon.notice_if_not_init())
 $$
   LANGUAGE SQL
@@ -247,7 +357,8 @@ $$
 
 CREATE OR REPLACE FUNCTION anon.fake_address()
 RETURNS TEXT AS $$
-  SELECT COALESCE(anon.random_in(anon.fake_data_address()),
+  SELECT COALESCE(anon.random_in(
+                    pg_catalog.array_remove(anon.fake_data_address(), NULL)),
                   anon.notice_if_not_init())
 $$
   LANGUAGE SQL
@@ -258,7 +369,8 @@ $$
 
 CREATE OR REPLACE FUNCTION anon.fake_city()
 RETURNS TEXT AS $$
-  SELECT COALESCE(anon.random_in(anon.fake_data_city()),
+  SELECT COALESCE(anon.random_in(
+                    pg_catalog.array_remove(anon.fake_data_city(), NULL)),
                   anon.notice_if_not_init())
 $$
   LANGUAGE SQL
@@ -269,7 +381,8 @@ $$
 
 CREATE OR REPLACE FUNCTION anon.fake_company()
 RETURNS TEXT AS $$
-  SELECT COALESCE(anon.random_in(anon.fake_data_company()),
+  SELECT COALESCE(anon.random_in(
+                    pg_catalog.array_remove(anon.fake_data_company(), NULL)),
                   anon.notice_if_not_init())
 $$
   LANGUAGE SQL
@@ -280,7 +393,8 @@ $$
 
 CREATE OR REPLACE FUNCTION anon.fake_country()
 RETURNS TEXT AS $$
-  SELECT COALESCE(anon.random_in(anon.fake_data_country()),
+  SELECT COALESCE(anon.random_in(
+                    pg_catalog.array_remove(anon.fake_data_country(), NULL)),
                   anon.notice_if_not_init())
 $$
   LANGUAGE SQL
@@ -291,7 +405,8 @@ $$
 
 CREATE OR REPLACE FUNCTION anon.fake_iban()
 RETURNS TEXT AS $$
-  SELECT COALESCE(anon.random_in(anon.fake_data_iban()),
+  SELECT COALESCE(anon.random_in(
+                    pg_catalog.array_remove(anon.fake_data_iban(), NULL)),
                   anon.notice_if_not_init())
 $$
   LANGUAGE SQL
@@ -302,7 +417,8 @@ $$
 
 CREATE OR REPLACE FUNCTION anon.fake_postcode()
 RETURNS TEXT AS $$
-  SELECT COALESCE(anon.random_in(anon.fake_data_postcode()),
+  SELECT COALESCE(anon.random_in(
+                    pg_catalog.array_remove(anon.fake_data_postcode(), NULL)),
                   anon.notice_if_not_init())
 $$
   LANGUAGE SQL
@@ -313,7 +429,8 @@ $$
 
 CREATE OR REPLACE FUNCTION anon.fake_siret()
 RETURNS TEXT AS $$
-  SELECT COALESCE(anon.random_in(anon.fake_data_siret()),
+  SELECT COALESCE(anon.random_in(
+                    pg_catalog.array_remove(anon.fake_data_siret(), NULL)),
                   anon.notice_if_not_init())
 $$
   LANGUAGE SQL
@@ -333,6 +450,7 @@ WITH
 randomized_lorem_ipsum AS (
   SELECT paragraph
   FROM pg_catalog.unnest(anon.fake_data_lorem_ipsum()) AS t(paragraph)
+  WHERE paragraph IS NOT NULL
   ORDER BY pg_catalog.random()
 ),
 -- if `characters` is defined,

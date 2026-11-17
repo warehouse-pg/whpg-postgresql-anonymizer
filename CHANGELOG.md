@@ -17,6 +17,12 @@ __Changes:__
 * [whpg] `anon.pseudo_*()` keeps the projection of the upstream project
   (same pseudonym for the same seed, salt and data files) and no longer calls
   a plpgsql function per row.
+* [whpg] `anon.init()` on an initialized database, and the new
+  `anon.load_fake_data_functions()`, refresh the data functions after a data
+  table was changed by hand.
+* [whpg] `anon.load_csv()` sets the oid sequence of the table it loads again.
+* [whpg] `anon.init()` without a path loaded nothing and returned NULL when
+  planned by GPORCA.
 * Upgrade script from 1.3.2; an initialized database is refilled on upgrade.
 * [tests] `faking_whpg` covers the masked role, static anonymization and the
   reset/init cycle on a distributed table.

@@ -56,7 +56,14 @@ SELECT setval('anon.email_oid_seq', max(oid))
 FROM anon.email;
 
 CLUSTER anon.email;
+
+SELECT anon.load_fake_data_functions();
 ```
+
+The last statement is specific to WarehousePG: `anon.fake_email()` and
+`anon.pseudo_email()` read the values from the `anon.fake_data_email()`
+function, not from the table, and this call refreshes it. `SELECT anon.init()`
+does the same.
 
 > **IMPORTANT** : This script is provided as an example, it is not
 > officially supported.

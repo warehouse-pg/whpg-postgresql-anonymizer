@@ -98,5 +98,11 @@ restore: `pg_dump` does not carry the loaded values, so until then these
 functions return NULL with a notice. `anon.reset()` followed by
 `anon.init('<path>/fr_FR/fake')` switches the locale.
 
+After changing an `anon.<table>` data table by hand (`TRUNCATE` / `COPY`, see
+`docs/custom_fake_data.md`), run `SELECT anon.load_fake_data_functions()` or
+`SELECT anon.init()`: the functions keep the previous values until then.
+
 `anon.pseudo_*()` returns the same value as the upstream PostgreSQL Anonymizer
-for the same seed, salt and data files.
+for the same seed, salt and data files. The values are held by position, the
+value with oid `k` at position `k+1`, so a data table should number its rows
+from 0 without large holes, as the shipped CSV files do.

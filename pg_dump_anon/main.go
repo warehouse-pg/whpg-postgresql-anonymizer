@@ -16,7 +16,7 @@ import (
   "strings"
   "context"
   "database/sql"
-  "golang.org/x/crypto/ssh/terminal"
+  "golang.org/x/term"
   "github.com/lib/pq"
 )
 
@@ -337,7 +337,7 @@ func main() {
     // instead of append_option("--password"), we define PGPASSWORD
     fmt.Print("Password: ")
     // syscall is required for Windows
-    input, err := terminal.ReadPassword(int(os.Stdin.Fd()))
+    input, err := term.ReadPassword(int(os.Stdin.Fd()))
     if err != nil {
        log.Fatal(err)
     }

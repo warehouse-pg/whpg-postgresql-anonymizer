@@ -76,8 +76,18 @@ RETURNS TEXT[] AS $$ SELECT NULL::pg_catalog.text[] $$
 -- pseudo_*() finds at a given position what a lookup by oid would find.
 -- A table with no rows leaves its function returning NULL.
 --
+-- The array has one element per oid up to the highest one, so the oids of a
+-- data table have to stay below 1000000: number the rows from 0, without
+-- holes.
+--
+-- A function whose content would not change is left alone. Calling this
+-- when the data functions already match the tables therefore writes
+-- nothing: it works in a read-only transaction and for a role that does
+-- not own the functions.
+--
 -- Run it again after changing the content of a data table by hand;
--- anon.init() and anon.reset() run it themselves.
+-- anon.init(), anon.reset() and anon.start_dynamic_masking() run it
+-- themselves.
 CREATE OR REPLACE FUNCTION anon.load_fake_data_functions()
 RETURNS BOOLEAN AS
 $$
@@ -85,7 +95,14 @@ DECLARE
   spec TEXT[];
   vals TEXT;
   n    BIGINT;
+  last_oid BIGINT;
+  body TEXT;
 BEGIN
+  -- one session at a time: two sessions replacing the same function at the
+  -- same moment would make one of them fail
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+            pg_catalog.hashtext('anon.load_fake_data_functions'));
+
   FOREACH spec SLICE 1 IN ARRAY ARRAY[
       ['address','val'], ['city','val'], ['company','val'],
       ['country','val'], ['email','val'], ['first_name','val'],
@@ -94,6 +111,14 @@ BEGIN
       -- ADD NEW TABLE HERE
     ]
   LOOP
+    EXECUTE format('SELECT pg_catalog.max(oid) FROM anon.%I', spec[1])
+    INTO last_oid;
+    IF last_oid >= 1000000 THEN
+      RAISE EXCEPTION 'the oids of anon.% go up to %, the limit is 999999',
+                      spec[1], last_oid
+        USING HINT = 'Number the rows of the table from 0, without holes.';
+    END IF;
+
     EXECUTE format('SELECT pg_catalog.string_agg(pg_catalog.quote_nullable(t.%I), %L ORDER BY g.oid),
                            pg_catalog.count(t.oid)
                     FROM pg_catalog.generate_series(
@@ -101,14 +126,24 @@ BEGIN
                     LEFT JOIN anon.%I t ON t.oid = g.oid',
                    spec[2], ',', spec[1], spec[1])
     INTO vals, n;
-    EXECUTE format('CREATE OR REPLACE FUNCTION anon.%I()
-                    RETURNS pg_catalog.text[] AS %L
-                    LANGUAGE SQL IMMUTABLE PARALLEL SAFE SECURITY INVOKER',
-                   'fake_data_' || spec[1],
-                   CASE WHEN n > 0
-                        THEN 'SELECT ARRAY[' || vals || ']::pg_catalog.text[]'
-                        ELSE 'SELECT NULL::pg_catalog.text[]'
-                   END);
+    body := CASE WHEN n > 0
+                 THEN 'SELECT ARRAY[' || vals || ']::pg_catalog.text[]'
+                 ELSE 'SELECT NULL::pg_catalog.text[]'
+            END;
+
+    IF body IS DISTINCT FROM (
+         SELECT p.prosrc
+         FROM pg_catalog.pg_proc p
+         JOIN pg_catalog.pg_namespace ns ON ns.oid = p.pronamespace
+         WHERE ns.nspname = 'anon'
+         AND p.proname = 'fake_data_' || spec[1]
+         AND p.pronargs = 0 )
+    THEN
+      EXECUTE format('CREATE OR REPLACE FUNCTION anon.%I()
+                      RETURNS pg_catalog.text[] AS %L
+                      LANGUAGE SQL IMMUTABLE PARALLEL SAFE SECURITY INVOKER',
+                     'fake_data_' || spec[1], body);
+    END IF;
   END LOOP;
   RETURN TRUE;
 END;
@@ -118,6 +153,9 @@ $$
   PARALLEL UNSAFE -- because of CREATE
   SECURITY INVOKER
   SET search_path=''
+  -- small queries on tables that were just loaded: GPORCA would add a
+  -- notice about missing statistics for each of them
+  SET optimizer = off
 ;
 
 CREATE OR REPLACE FUNCTION anon.load_csv(
@@ -145,7 +183,9 @@ BEGIN
       || ' FROM ' || quote_literal(csv_file);
 
   -- update the oid sequence (if any), so that a row added later without an
-  -- oid does not collide with a loaded one
+  -- oid does not collide with a loaded one. The oids of the data files start
+  -- at 0 and a sequence starts at 1: with no oid above 0 the sequence is put
+  -- back to its start.
   IF EXISTS ( SELECT 1
               FROM pg_catalog.pg_attribute
               WHERE attrelid = dest_table
@@ -157,7 +197,10 @@ BEGIN
 
   IF sequence IS NOT NULL
   THEN
-    EXECUTE format( 'SELECT pg_catalog.setval(%L, max(oid)) FROM %s',
+    EXECUTE format( 'SELECT pg_catalog.setval(%L,
+                                              GREATEST(max(oid), 1),
+                                              COALESCE(max(oid) >= 1, FALSE))
+                     FROM %s',
                     sequence,
                     dest_table
     );
@@ -713,9 +756,79 @@ $$
   SET search_path=''
 ;
 
--- Fill the data functions when the data tables are already loaded
-DO $$
+-- Activate the masking engine
+CREATE OR REPLACE FUNCTION anon.start_dynamic_masking(
+  autoload BOOLEAN DEFAULT TRUE
+)
+RETURNS BOOLEAN AS
+$$
+DECLARE
+  r RECORD;
 BEGIN
+
+  SELECT current_setting('is_superuser') = 'on' AS su INTO r;
+  IF NOT r.su THEN
+    RAISE EXCEPTION 'Only supersusers can start the dynamic masking engine.';
+  END IF;
+
+  -- Load faking data
+  SELECT anon.is_initialized() AS init INTO r;
+  IF NOT autoload THEN
+    RAISE DEBUG 'Autoload is disabled.';
+  ELSEIF r.init THEN
+    RAISE DEBUG 'Anon extension is already initiliazed.';
+    -- the data tables may have been changed by hand since they were loaded
+    PERFORM anon.load_fake_data_functions();
+  ELSE
+    PERFORM anon.init();
+  END IF;
+
+  EXECUTE format('CREATE SCHEMA IF NOT EXISTS %I',
+                  pg_catalog.current_setting('anon.maskschema')::NAME
+  );
+
+  PERFORM anon.mask_update();
+
+  RETURN TRUE;
+
+  EXCEPTION
+    WHEN invalid_name THEN
+       RAISE EXCEPTION '% is not a valid name',
+                        pg_catalog.current_setting('anon.maskschema')::NAME;
+
+END
+$$
+  LANGUAGE plpgsql
+  VOLATILE
+  PARALLEL UNSAFE -- because of UPDATE
+  SECURITY INVOKER
+  SET search_path=''
+;
+
+-- Put the oid sequences after the rows that are already loaded: the previous
+-- version left them at their start, so that a row added without an oid
+-- collided with a loaded one. Then fill the data functions when the data
+-- tables are already loaded.
+DO $$
+DECLARE
+  t TEXT;
+  sequence TEXT;
+BEGIN
+  FOREACH t IN ARRAY ARRAY[
+      'address', 'city', 'company', 'country', 'email', 'first_name',
+      'iban', 'last_name', 'postcode', 'siret', 'lorem_ipsum'
+    ]
+  LOOP
+    sequence := pg_catalog.pg_get_serial_sequence('anon.' || t, 'oid');
+    IF sequence IS NOT NULL THEN
+      EXECUTE format( 'SELECT pg_catalog.setval(%L,
+                                                GREATEST(max(oid), 1),
+                                                COALESCE(max(oid) >= 1, FALSE))
+                       FROM anon.%I',
+                      sequence, t);
+    END IF;
+  END LOOP;
+
   IF anon.is_initialized() THEN
     PERFORM anon.load_fake_data_functions();
   END IF;

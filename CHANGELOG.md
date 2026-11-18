@@ -20,7 +20,12 @@ __Changes:__
 * [whpg] `anon.init()` on an initialized database, and the new
   `anon.load_fake_data_functions()`, refresh the data functions after a data
   table was changed by hand.
-* [whpg] `anon.load_csv()` sets the oid sequence of the table it loads again.
+* [whpg] `anon.load_csv()` sets the oid sequence of the table it loads again,
+  and the upgrade script does it for the tables already loaded.
+* [whpg] The refresh of the data functions rewrites only the functions whose
+  content changes, one session at a time, and refuses a data table with an
+  oid of 1000000 or more. `anon.start_dynamic_masking()` runs it on an
+  initialized database.
 * [whpg] `anon.init()` without a path loaded nothing and returned NULL when
   planned by GPORCA.
 * Upgrade script from 1.3.2; an initialized database is refilled on upgrade.

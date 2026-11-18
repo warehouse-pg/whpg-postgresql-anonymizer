@@ -180,7 +180,6 @@ SELECT anon.fake_data_first_name();
  {NULL,One,Two,NULL,Four,NULL,Six}
 (1 row)
 
-SET client_min_messages = warning; -- a seed falling on a NULL gives the notice
 SELECT count(*) FILTER (WHERE p IS DISTINCT FROM v) AS differ,
        count(p) > 0 AS some_values, count(p) < count(*) AS some_nulls
 FROM ( SELECT anon.pseudo_first_name(s, 'x') AS p,
@@ -193,13 +192,73 @@ FROM ( SELECT anon.pseudo_first_name(s, 'x') AS p,
       0 | t           | t
 (1 row)
 
-RESET client_min_messages;
 SELECT count(*) FILTER (WHERE f IS NULL) = 0, count(DISTINCT f) = 4
 FROM ( SELECT anon.fake_first_name() AS f FROM generate_series(1, 200) ) q;
  ?column? | ?column? 
 ----------+----------
  t        | t
 (1 row)
+
+-- anon.init() on data functions that already match the tables writes
+-- nothing: it runs in a read-only transaction
+BEGIN READ ONLY;
+SELECT anon.init();
+NOTICE:  The anon extension is already initialized.
+ init 
+------
+ t
+(1 row)
+
+COMMIT;
+-- start_dynamic_masking() refreshes the data function of a table changed
+-- by hand
+TRUNCATE anon.first_name;
+INSERT INTO anon.first_name (oid, val) VALUES (0, 'Custom');
+SELECT anon.start_dynamic_masking();
+NOTICE:  schema "mask" already exists, skipping
+NOTICE:  no privileges could be revoked
+ start_dynamic_masking 
+-----------------------
+ t
+(1 row)
+
+SELECT DISTINCT anon.fake_first_name() FROM generate_series(1, 20);
+ fake_first_name 
+-----------------
+ Custom
+(1 row)
+
+-- An oid too high for an array with one element per oid is refused, and the
+-- data function keeps its content
+INSERT INTO anon.first_name (oid, val) VALUES (1000000, 'Far');
+SELECT anon.load_fake_data_functions();
+ERROR:  the oids of anon.first_name go up to 1000000, the limit is 999999
+HINT:  Number the rows of the table from 0, without holes.
+CONTEXT:  PL/pgSQL function anon.load_fake_data_functions() line 25 at RAISE
+SELECT anon.fake_data_first_name();
+ fake_data_first_name 
+----------------------
+ {Custom}
+(1 row)
+
+DELETE FROM anon.first_name WHERE oid = 1000000;
+-- A data file with a single row, oid 0: the sequence stays at its start and
+-- the next row gets oid 1
+TRUNCATE anon.first_name;
+COPY (SELECT 0, 'Solo') TO '/tmp/anon_faking_whpg_single.csv';
+SELECT anon.load_csv('anon.first_name', '/tmp/anon_faking_whpg_single.csv');
+ load_csv 
+----------
+ t
+(1 row)
+
+INSERT INTO anon.first_name (val) VALUES ('Next');
+SELECT oid, val FROM anon.first_name ORDER BY oid;
+ oid | val  
+-----+------
+   0 | Solo
+   1 | Next
+(2 rows)
 
 -- reset() empties the data functions, init() fills them again
 SELECT anon.reset();

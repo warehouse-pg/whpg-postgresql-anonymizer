@@ -101,8 +101,13 @@ functions return NULL with a notice. `anon.reset()` followed by
 After changing an `anon.<table>` data table by hand (`TRUNCATE` / `COPY`, see
 `docs/custom_fake_data.md`), run `SELECT anon.load_fake_data_functions()` or
 `SELECT anon.init()`: the functions keep the previous values until then.
+`anon.start_dynamic_masking()` refreshes them too. A refresh rewrites a
+function only when its content changes: this needs the ownership of the
+`anon.fake_data_<table>()` functions and a read-write transaction, while a
+call that finds nothing to change needs neither.
 
 `anon.pseudo_*()` returns the same value as the upstream PostgreSQL Anonymizer
 for the same seed, salt and data files. The values are held by position, the
 value with oid `k` at position `k+1`, so a data table should number its rows
-from 0 without large holes, as the shipped CSV files do.
+from 0 without holes, as the shipped CSV files do. An oid of 1000000 or more
+is refused when the functions are refreshed.

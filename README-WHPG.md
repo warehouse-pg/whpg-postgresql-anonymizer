@@ -109,5 +109,10 @@ call that finds nothing to change needs neither.
 `anon.pseudo_*()` returns the same value as the upstream PostgreSQL Anonymizer
 for the same seed, salt and data files. The values are held by position, the
 value with oid `k` at position `k+1`, so a data table should number its rows
-from 0 without holes, as the shipped CSV files do. An oid of 1000000 or more
-is refused when the functions are refreshed.
+from 0 without holes, as the shipped CSV files do. A negative oid, or an oid
+of 1000000 or more, is refused when the functions are refreshed.
+
+A refresh locks the data tables in `ACCESS SHARE` mode before anything else.
+It waits for a transaction that has truncated one of them, and two
+transactions that each truncate a different data table before refreshing
+block each other: load the tables in one transaction at a time.

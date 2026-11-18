@@ -23,8 +23,8 @@ __Changes:__
 * [whpg] `anon.load_csv()` sets the oid sequence of the table it loads again,
   and the upgrade script does it for the tables already loaded.
 * [whpg] The refresh of the data functions rewrites only the functions whose
-  content changes, one session at a time, and refuses a data table with an
-  oid of 1000000 or more. `anon.start_dynamic_masking()` runs it on an
+  content changes, one session at a time, and refuses a data table with a
+  negative oid or an oid of 1000000 or more. `anon.start_dynamic_masking()` runs it on an
   initialized database.
 * [whpg] `anon.init()` without a path loaded nothing and returned NULL when
   planned by GPORCA.

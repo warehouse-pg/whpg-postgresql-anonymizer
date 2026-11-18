@@ -92,27 +92,44 @@ CREATE OR REPLACE FUNCTION anon.load_fake_data_functions()
 RETURNS BOOLEAN AS
 $$
 DECLARE
-  spec TEXT[];
-  vals TEXT;
-  n    BIGINT;
-  last_oid BIGINT;
-  body TEXT;
-BEGIN
-  -- one session at a time: two sessions replacing the same function at the
-  -- same moment would make one of them fail
-  PERFORM pg_catalog.pg_advisory_xact_lock(
-            pg_catalog.hashtext('anon.load_fake_data_functions'));
-
-  FOREACH spec SLICE 1 IN ARRAY ARRAY[
+  specs CONSTANT TEXT[] := ARRAY[
       ['address','val'], ['city','val'], ['company','val'],
       ['country','val'], ['email','val'], ['first_name','val'],
       ['iban','val'], ['last_name','val'], ['postcode','val'],
       ['siret','val'], ['lorem_ipsum','paragraph']
       -- ADD NEW TABLE HERE
-    ]
+    ];
+  spec TEXT[];
+  vals TEXT;
+  n    BIGINT;
+  first_oid BIGINT;
+  last_oid BIGINT;
+  body TEXT;
+BEGIN
+  -- Lock every data table before the advisory lock below. A transaction that
+  -- holds a stronger lock on one of them (TRUNCATE, anon.reset()) and then
+  -- refreshes takes the two in this order too; waiting for a table while
+  -- holding the advisory lock would deadlock with it.
+  FOREACH spec SLICE 1 IN ARRAY specs
   LOOP
-    EXECUTE format('SELECT pg_catalog.max(oid) FROM anon.%I', spec[1])
-    INTO last_oid;
+    EXECUTE format('LOCK TABLE anon.%I IN ACCESS SHARE MODE', spec[1]);
+  END LOOP;
+
+  -- one session at a time: two sessions replacing the same function at the
+  -- same moment would make one of them fail
+  PERFORM pg_catalog.pg_advisory_xact_lock(
+            pg_catalog.hashtext('anon.load_fake_data_functions'));
+
+  FOREACH spec SLICE 1 IN ARRAY specs
+  LOOP
+    EXECUTE format('SELECT pg_catalog.min(oid), pg_catalog.max(oid)
+                    FROM anon.%I', spec[1])
+    INTO first_oid, last_oid;
+    IF first_oid < 0 THEN
+      RAISE EXCEPTION 'anon.% has a row with the oid %, an oid cannot be negative',
+                      spec[1], first_oid
+        USING HINT = 'Number the rows of the table from 0, without holes.';
+    END IF;
     IF last_oid >= 1000000 THEN
       RAISE EXCEPTION 'the oids of anon.% go up to %, the limit is 999999',
                       spec[1], last_oid

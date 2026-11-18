@@ -234,7 +234,7 @@ INSERT INTO anon.first_name (oid, val) VALUES (1000000, 'Far');
 SELECT anon.load_fake_data_functions();
 ERROR:  the oids of anon.first_name go up to 1000000, the limit is 999999
 HINT:  Number the rows of the table from 0, without holes.
-CONTEXT:  PL/pgSQL function anon.load_fake_data_functions() line 25 at RAISE
+CONTEXT:  PL/pgSQL function anon.load_fake_data_functions() line 42 at RAISE
 SELECT anon.fake_data_first_name();
  fake_data_first_name 
 ----------------------
@@ -242,6 +242,19 @@ SELECT anon.fake_data_first_name();
 (1 row)
 
 DELETE FROM anon.first_name WHERE oid = 1000000;
+-- A negative oid has no position in the array: refused too
+INSERT INTO anon.first_name (oid, val) VALUES (-5, 'Neg');
+SELECT anon.load_fake_data_functions();
+ERROR:  anon.first_name has a row with the oid -5, an oid cannot be negative
+HINT:  Number the rows of the table from 0, without holes.
+CONTEXT:  PL/pgSQL function anon.load_fake_data_functions() line 37 at RAISE
+SELECT anon.fake_data_first_name();
+ fake_data_first_name 
+----------------------
+ {Custom}
+(1 row)
+
+DELETE FROM anon.first_name WHERE oid = -5;
 -- A data file with a single row, oid 0: the sequence stays at its start and
 -- the next row gets oid 1
 TRUNCATE anon.first_name;

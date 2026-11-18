@@ -64,8 +64,8 @@ The last statement is specific to WarehousePG: `anon.fake_email()` and
 `anon.pseudo_email()` read the values from the `anon.fake_data_email()`
 function, not from the table, and this call refreshes it. `SELECT anon.init()`
 does the same. The rows must be numbered from 0 without holes: the function
-holds one element per oid up to the highest one, and an oid of 1000000 or more
-is refused.
+holds one element per oid up to the highest one, and a negative oid or an oid
+of 1000000 or more is refused.
 
 > **IMPORTANT** : This script is provided as an example, it is not
 > officially supported.

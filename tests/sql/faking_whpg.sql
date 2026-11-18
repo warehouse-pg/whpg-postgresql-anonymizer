@@ -120,6 +120,12 @@ SELECT anon.load_fake_data_functions();
 SELECT anon.fake_data_first_name();
 DELETE FROM anon.first_name WHERE oid = 1000000;
 
+-- A negative oid has no position in the array: refused too
+INSERT INTO anon.first_name (oid, val) VALUES (-5, 'Neg');
+SELECT anon.load_fake_data_functions();
+SELECT anon.fake_data_first_name();
+DELETE FROM anon.first_name WHERE oid = -5;
+
 -- A data file with a single row, oid 0: the sequence stays at its start and
 -- the next row gets oid 1
 TRUNCATE anon.first_name;

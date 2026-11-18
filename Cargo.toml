@@ -1,0 +1,51 @@
+[package]
+name = "anon"
+version = "3.3.2"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+default = ["pg19"]
+#pg11 = ["pgrx/pg11", "pgrx-tests/pg11" ]
+#pg12 = ["pgrx/pg12", "pgrx-tests/pg12" ]
+#pg13 = ["pgrx/pg13", "pgrx-tests/pg13" ]
+pg14 = ["pgrx/pg14", "pgrx-tests/pg14" ]
+pg15 = ["pgrx/pg15", "pgrx-tests/pg15" ]
+pg16 = ["pgrx/pg16", "pgrx-tests/pg16" ]
+pg17 = ["pgrx/pg17", "pgrx-tests/pg17" ]
+pg18 = ["pgrx/pg18", "pgrx-tests/pg18" ]
+pg19 = ["pgrx/pg19", "pgrx/whpg", "pgrx-tests/pg19" ]
+pg_test = []
+
+[dependencies]
+c_str_macro = "1.0.3"
+chrono = "0.4.45"
+fake = { version = "5.1.0", features = ["bigdecimal", "chrono", "http", "rust_decimal", "uuid", "time","random_color"] }
+fastrand = "2.5.0"
+image = "0.25.10"
+md-5 = "0.10.6" # /!\ upgrade might break things
+nutype = "0.8.0"
+paste = "1.0"
+pgrx = "0.19.3"
+rand = "0.8.5" # /!\ upgrade might break things
+regex = "1.13.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.151"
+
+[dev-dependencies]
+pgrx-tests = "0.19.3"
+
+[profile.dev]
+panic = "unwind"
+
+[profile.release]
+panic = "unwind"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+
+# WHPG ABI additions are not supported by unmodified pgrx 0.19.3.
+[patch.crates-io]
+pgrx = { path = "vendor/pgrx" }

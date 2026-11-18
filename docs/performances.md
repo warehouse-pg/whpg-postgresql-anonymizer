@@ -19,10 +19,15 @@ Basically what static masking does it rewrite entirely the masked tables on
 disk. This may be slow depending on your environment. And during this process,
 the tables will be locked.
 
+On large tables with several secondary indexes, you can speed this up by
+dropping and rebuilding them around the masking, with
+`anon.static_masking.drop_indexes` (see [Dropping indexes]).
+
 As an example: Anonymizing a 44GB database with 29 masking rules on an AWS EC2
 instance takes approximately 25 minutes (see [MR 107] for more details).
 
 [MR 107]: https://gitlab.com/dalibo/postgresql_anonymizer/-/issues/107#note_861963703
+[Dropping indexes]: static_masking.md#faster-masking-by-dropping-indexes
 
 >
 > In this case, the cost of anonymization is "paid" by all the users but it
@@ -32,7 +37,7 @@ instance takes approximately 25 minutes (see [MR 107] for more details).
 Dynamic Masking
 ------------------------------------------------------------------------------
 
-With dynamic masking, the real data is replaced on-the-fly **every time**  a
+With dynamic masking, the real data is replaced on-the-fly **every time** a
 masked user sends a query to the database. This means that the masking users
 will have slower response time than regular (unmasked) users. This is
 generally ok because usually masked users are not considered as important as

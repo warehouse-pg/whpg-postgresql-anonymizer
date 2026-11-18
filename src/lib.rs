@@ -1,0 +1,101 @@
+use pgrx::prelude::*;
+
+mod compat;
+mod error;
+mod fixture;
+mod guc;
+mod hooks;
+mod impexp;
+mod input;
+mod label_providers;
+mod log;
+mod macros;
+mod masking;
+mod masking_functions;
+pub mod re;
+mod rule;
+mod utils;
+mod walker;
+
+// Load the SQL functions AFTER the rust functions
+// GCOVR_EXCL_START
+extension_sql_file!("../sql/anon.sql", name = "anon", finalize);
+
+// All external functions are defined in the anon schema
+extension_sql!(
+    r#"
+    CREATE SCHEMA IF NOT EXISTS anon;
+    "#,
+    name = "schema",
+    bootstrap
+);
+
+extension_sql_file!(
+    "../sql/fake_data_tables.sql",
+    name = "fake_data_tables",
+    requires = ["anon"]
+);
+extension_sql_file!(
+    "../sql/init.sql",
+    name = "init",
+    requires = ["fake_data_tables"]
+);
+
+extension_sql_file!("../sql/bindings.sql", requires = ["anon"]);
+extension_sql_file!("../sql/fake.sql", requires = ["init"]);
+extension_sql_file!("../sql/hash.sql", requires = ["init"]);
+extension_sql_file!("../sql/random.sql", requires = ["anon"]);
+extension_sql_file!("../sql/custom_values.sql", requires = ["anon"]);
+extension_sql_file!(
+    "../sql/array.sql",
+    name = "anon_array",
+    requires = ["anon", "catalog"]
+);
+extension_sql_file!("../sql/catalog.sql", requires = ["anon"]);
+
+#[cfg(not(any(feature = "pg14", feature = "pg15", feature = "pg16")))]
+extension_sql_file!("../sql/catalog_PG17_plus.sql", requires = ["anon"]);
+
+// GCOVR_EXCL_STOP
+
+pgrx::pg_module_magic!();
+
+#[pg_schema]
+mod anon {}
+
+const ANON: &core::ffi::CStr = c"anon";
+
+/// _PG_init() is called when the module is loaded, not when the extension
+/// is created. There is presently no way to unload a loaded module.
+///
+/// The `#[pg_guard]` macro ensures that Rust `panic!()` and Postgres
+/// `elog(ERROR)` are properly handled by PGRX. So even if the `extern 'C'
+/// functions are declared `unsafe`, they are actually "less unsafe"  than some
+/// C functions because of this guard.
+///
+/// There's no unit test for _PG_init() because we can't call it directly
+///
+#[pg_guard]
+pub unsafe extern "C-unwind" fn _PG_init() {
+    #[allow(static_mut_refs, deprecated)]
+    unsafe {
+        hooks::register_hooks();
+    }
+    guc::register_gucs();
+    label_providers::register_label_providers();
+    log::debug1!("Anon: extension initialized");
+}
+
+/// This module is required by `cargo pgrx test` invocations.
+/// It must be visible at the root of your extension crate.
+#[cfg(test)]
+pub mod pg_test {
+    pub fn setup(_options: Vec<&str>) {
+        // perform one-off initialization when the pg_test framework starts
+    }
+
+    pub fn postgresql_conf_options() -> Vec<&'static str> {
+        // return any postgresql.conf settings that are required for your tests
+        vec![]
+    }
+}

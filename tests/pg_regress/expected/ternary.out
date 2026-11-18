@@ -1,0 +1,79 @@
+BEGIN;
+CREATE EXTENSION anon CASCADE;
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
+SELECT anon.init();
+ init 
+------
+ t
+(1 row)
+
+CREATE ROLE ternary WITH LOGIN;
+GRANT USAGE, CREATE ON SCHEMA public TO ternary;
+GRANT SELECT ON TABLE anon.first_name TO ternary;
+SET ROLE ternary;
+SELECT anon.ternary(true,'a'::TEXT,'b'::TEXT) = 'a';
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT anon.ternary(true,0,100) = 0;
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT anon.ternary(false,0,100) = 100;
+ ?column? 
+----------
+ t
+(1 row)
+
+SELECT anon.ternary(NULL,0,100) = 100;
+ ?column? 
+----------
+ t
+(1 row)
+
+CREATE TABLE account (
+  id SERIAL,
+  login TEXT,
+  password TEXT,
+  name TEXT
+);
+INSERT INTO account
+VALUES
+  ( 1, 'admin', 'not_a_real_password', NULL),
+  ( 26879, 'alice', 'alice123', 'Alice')
+;
+--
+-- For practical reason, the admin user should be able to log in the
+-- test database. Given that application users laways have an higher id, we
+-- can limit the anonymization of the password to a certain category of users.
+--
+SECURITY LABEL FOR anon ON COLUMN account.password
+  IS 'MASKED WITH FUNCTION anon.ternary( id > 1000, NULL::TEXT, password)';
+SECURITY LABEL FOR anon ON COLUMN account.name
+  IS 'MASKED WITH FUNCTION anon.ternary(name IS NULL, name, anon.fake_first_name())';
+SELECT anon.anonymize_database();
+ERROR:  function cannot execute on a QE slice because it accesses relation "anon.first_name"  (seg0 slice1 127.0.0.1:7002 pid=1)
+CONTEXT:  SQL function "fake_first_name" statement 1
+SQL statement "
+            SET CONSTRAINTS ALL DEFERRED;
+            SET row_security TO 'off';
+            UPDATE public.account
+            SET password = CAST(anon.ternary( id > 1000, NULL::TEXT, password) AS text), name = CAST(anon.ternary(name IS NULL, name, anon.fake_first_name()) AS text)
+            ;
+            RESET row_security;
+            ANALYZE public.account;
+        "
+SQL function "anonymize_database" statement 1
+SELECT password = 'not_a_real_password' FROM account WHERE id = 1;
+ERROR:  current transaction is aborted, commands ignored until end of transaction block
+SELECT name IS NULL FROM account WHERE id = 1;
+ERROR:  current transaction is aborted, commands ignored until end of transaction block
+SELECT password IS NULL FROM account WHERE id = 26879;
+ERROR:  current transaction is aborted, commands ignored until end of transaction block
+SELECT name != 'Alice' FROM account WHERE id = 26879;
+ERROR:  current transaction is aborted, commands ignored until end of transaction block
+ROLLBACK;

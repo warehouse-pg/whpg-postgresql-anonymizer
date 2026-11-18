@@ -18,9 +18,9 @@ anon.algorithm
 
 |               |                                  |
 |---------------|----------------------------------|
-| Type          | Text |
-| Default value | 'sha256' |
-| Visible       | only to superusers |
+| Type          | Text                             |
+| Default value | 'sha256'                         |
+| Visible       | only to superusers               |
 
 This is the hashing method used by pseudonymizing functions. Checkout the
 [pgcrypto documentation] for the list of available options.
@@ -29,27 +29,14 @@ This is the hashing method used by pseudonymizing functions. Checkout the
 
 See `anon.salt` to learn why this parameter is a very sensitive information.
 
-anon.maskschema
---------------------------------------------------------------------------------
-
-|               |                                  |
-|---------------|----------------------------------|
-| Type          | Text |
-| Default value | 'mask' |
-| Visible       |  to all users |
-
-The schema (i.e. 'namespace') where the dynamic masking views will be stored.
-
-
-
 anon.restrict_to_trusted_schemas
 --------------------------------------------------------------------------------
 
 |               |                                  |
 |---------------|----------------------------------|
-| Type          | Boolean |
-| Default value | off |
-| Visible       |  to all users |
+| Type          | Boolean                          |
+| Default value | off                              |
+| Visible       | to all users                     |
 
 
 By enabling this parameter, masking rules must be defined using functions
@@ -71,9 +58,9 @@ anon.salt
 
 |               |                                  |
 |---------------|----------------------------------|
-| Type          | Text |
-| Default value | (empty) |
-| Visible       | only to superusers |
+| Type          | Text                             |
+| Default value | (empty)                          |
+| Visible       | only to superusers               |
 
 This is the salt used by pseudonymizing functions. It is very important to
 define a custom salt for each database like this:
@@ -93,30 +80,14 @@ The GDPR considered that the salt and the name of the hashing algorithm should
 be protected with the same level of security that the data itself. This is
 why you should store the salt directly within the database with `ALTER DATABASE`.
 
-
-
-anon.sourceshema
+anon.nosuperuser
 --------------------------------------------------------------------------------
 
 |               |                                  |
 |---------------|----------------------------------|
-| Type          | Text |
-| Default value | 'public' |
-| Visible       | to all users |
+| Type          | Boolean                          |
+| Default value | 'on'                             |
+| Visible       | only to superusers               |
 
-The schema (i.e. 'namespace') where the tables are masked by the dynamic masking
-engine.
-
-Change this value before starting dynamic masking.
-
-```sql
-ALTER DATABASE foo SET anon.sourceschema TO 'my_app';
-```
-
-Then reconnect so that the change takes effect and start the engine.
-
-```sql
-SELECT start_dynamic_masking();
-```
-
-
+By enabling this parameter, masking rules can be applyed only by users without
+the `SUPERUSER` privilege.

@@ -1,0 +1,42 @@
+-- This test cannot be run in a single transaction
+
+BEGIN;
+
+CREATE EXTENSION IF NOT EXISTS file_fdw;
+CREATE SERVER files FOREIGN DATA WRAPPER file_fdw;
+CREATE FOREIGN TABLE passwd (
+  login text,
+  passwd text,
+  uid int,
+  gid int,
+  username text,
+  homedir text,
+  shell text)
+SERVER files
+OPTIONS (filename '/etc/passwd', format 'csv', delimiter ':');
+
+-- STEP 1 : Activate the masking engine
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+SET anon.transparent_dynamic_masking TO TRUE;
+
+-- STEP 2 : Declare a masked user
+CREATE ROLE skynet LOGIN PASSWORD 'x';
+SECURITY LABEL FOR anon ON ROLE skynet IS 'MASKED';
+GRANT SELECT ON TABLE passwd TO skynet;
+
+-- STEP 3 : Declare the masking rules
+SECURITY LABEL FOR anon ON COLUMN passwd.login
+IS 'MASKED WITH FUNCTION anon.dummy_username()';
+
+SELECT count(*)=1 FROM passwd WHERE login = 'root';
+
+-- STEP 4 : Connect with the masked user
+SET ROLE skynet;
+SELECT count(*)=0 FROM passwd WHERE login = 'root';
+
+--  CLEAN
+RESET ROLE;
+DROP EXTENSION anon CASCADE;
+
+ROLLBACK;
+

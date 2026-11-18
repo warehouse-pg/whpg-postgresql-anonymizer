@@ -25,9 +25,10 @@ CONTAINER=${CONTAINER:-whpg19-anon}
 
 # gp_segment_configuration stores this hostname, so the container must use it or
 # the cluster will not start.
-CLUSTER_HOST=7fc07726bdcf
+CLUSTER_HOST=${CLUSTER_HOST:-7fc07726bdcf}
 
 PG_CONFIG=${PG_CONFIG:-/usr/local/whpg/bin/pg_config}
+GPHOME_DIR=${GPHOME_DIR:-$(dirname "$(dirname "$PG_CONFIG")")}
 CDD=${CDD:-/home/gpadmin/whpg-cluster/qddir/demoDataDir-1}
 PGPORT=${PGPORT:-6000}
 WORKDIR=/work/anon
@@ -35,7 +36,11 @@ WORKDIR=/work/anon
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 CMD=${1:-check}
 
-MAKEFLAGS_PG="USE_PGXS=1 PG_CONFIG=$PG_CONFIG"
+MAKEFLAGS_PG="PGVER=pg19 PG_CONFIG=$PG_CONFIG"
+
+case "$CMD" in build|install|check|psql|shell|stop) ;;
+  *) echo "Unknown command: $CMD" >&2; exit 2 ;;
+esac
 
 say() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 
@@ -66,7 +71,7 @@ docker exec "$CONTAINER" bash -c 'pgrep -x sshd >/dev/null || /usr/sbin/sshd'
 ## 3. cluster
 say "ensuring WHPG19 cluster is up on port $PGPORT"
 docker exec -u gpadmin "$CONTAINER" bash -lc "
-  source /usr/local/whpg/greenplum_path.sh
+  source $GPHOME_DIR/greenplum_path.sh
   export COORDINATOR_DATA_DIRECTORY='$CDD' MASTER_DATA_DIRECTORY='$CDD' PGPORT='$PGPORT'
 
   up() { psql -p '$PGPORT' -U gpadmin -d postgres -Atc 'select 1' >/dev/null 2>&1; }
@@ -96,11 +101,11 @@ docker exec -u gpadmin "$CONTAINER" bash -lc "
 
 if [ "$CMD" = psql ]; then
   exec docker exec -it -u gpadmin "$CONTAINER" bash -lc \
-    "export PATH=/usr/local/whpg/bin:\$PATH; psql -p $PGPORT -U gpadmin -d postgres"
+    "export PATH=$GPHOME_DIR/bin:\$PATH; psql -p $PGPORT -U gpadmin -d postgres"
 fi
 if [ "$CMD" = shell ]; then
   exec docker exec -it -u gpadmin "$CONTAINER" bash -lc \
-    "export PATH=/usr/local/whpg/bin:\$PATH; export PGPORT=$PGPORT; cd $WORKDIR 2>/dev/null || cd /; exec bash"
+    "export PATH=$GPHOME_DIR/bin:\$PATH; export PGPORT=$PGPORT; cd $WORKDIR 2>/dev/null || cd /; exec bash"
 fi
 
 ## 4. sync the repo into a writable dir (/src is read-only)
@@ -108,41 +113,61 @@ say "syncing repo into $WORKDIR"
 docker exec "$CONTAINER" bash -c "rm -rf $WORKDIR && mkdir -p $WORKDIR"
 docker exec "$CONTAINER" bash -c "
   tar -C /src --exclude=./.git --exclude=./graphify-out --exclude=./_build \
-      --exclude=./_venv -cf - . | tar -C $WORKDIR -xf -
+      --exclude=./_venv --exclude=./target -cf - . | tar -C $WORKDIR -xf -
   chown -R gpadmin:gpadmin $WORKDIR
 "
 
-## 5. build / install / check
-say "make (build)"
-docker exec -u gpadmin "$CONTAINER" bash -lc \
-  "cd $WORKDIR && make $MAKEFLAGS_PG 2>&1 | grep -Ev '^(cp |# |mkdir)' | tail -5"
-
+## 5. Build using the same pinned toolchain as the RPM lane.
+# Install OS prerequisites (clang, clang-devel, llvm-devel, curl, openssl-devel)
+# in IMAGE first. Toolchain/crate caches survive source synchronization.
+say "building anon 3.3.2 (Rust/pgrx)"
+docker exec "$CONTAINER" bash -c 'mkdir -p /work/cargo /work/rustup /work/pgrx /work/target; chown -R gpadmin:gpadmin /work'
+docker exec -u gpadmin \
+  -e RUSTUP_HOME=/work/rustup -e CARGO_HOME=/work/cargo \
+  -e PGRX_HOME=/work/pgrx -e CARGO_TARGET_DIR=/work/target \
+  -e PG_CONFIG="$PG_CONFIG" -e WORKDIR="$WORKDIR" "$CONTAINER" bash -lc '
+    set -euo pipefail
+    export PATH=/work/cargo/bin:$PATH
+    if ! command -v rustup >/dev/null; then
+      curl -fsSL https://sh.rustup.rs -o /work/rustup-init.sh
+      sh /work/rustup-init.sh -y --profile minimal --default-toolchain 1.97.1 --no-modify-path
+    fi
+    cd "$WORKDIR"
+    rustup toolchain install 1.97.1 --profile minimal
+    if [[ $(cargo pgrx --version 2>/dev/null || true) != "cargo-pgrx 0.19.3" ]]; then
+      cargo install --locked cargo-pgrx --version 0.19.3
+    fi
+    cargo pgrx init --no-run --pg19 "$PG_CONFIG"
+    make extension PGVER=pg19 PG_CONFIG="$PG_CONFIG" TARGET_DIR=/work/target/release/anon-pg19/
+  '
 if [ "$CMD" = build ]; then say "build OK"; exit 0; fi
 
-say "make install"
+say "stopping the cluster before replacing the shared library"
+docker exec -u gpadmin -e PGPORT="$PGPORT" -e COORDINATOR_DATA_DIRECTORY="$CDD" \
+  -e MASTER_DATA_DIRECTORY="$CDD" -e GPHOME_DIR="$GPHOME_DIR" -e POLICIES="'devtests,analytics,impexp'" "$CONTAINER" bash -lc '
+    set -euo pipefail
+    source "$GPHOME_DIR/greenplum_path.sh"
+    gpconfig -c shared_preload_libraries -v anon
+    # Masking providers are registered when the preloaded library initializes
+    # in the postmaster, so the policies must be cluster-wide settings.
+    gpconfig -c anon.masking_policies -v "$POLICIES" --skipvalidation
+    gpstop -a -M fast
+  '
+say "installing extension"
 docker exec -u gpadmin "$CONTAINER" bash -lc \
-  "cd $WORKDIR && make $MAKEFLAGS_PG install 2>&1 | tail -3"
+  "set -euo pipefail; cd $WORKDIR; make $MAKEFLAGS_PG install TARGET_DIR=/work/target/release/anon-pg19/"
 
+# All coordinator and segment backends must load the newly installed library.
+docker exec -u gpadmin -e PGPORT="$PGPORT" -e COORDINATOR_DATA_DIRECTORY="$CDD" \
+  -e MASTER_DATA_DIRECTORY="$CDD" -e GPHOME_DIR="$GPHOME_DIR" "$CONTAINER" bash -lc '
+    set -euo pipefail
+    source "$GPHOME_DIR/greenplum_path.sh"
+    gpstart -a
+  '
 if [ "$CMD" = install ]; then say "install OK"; exit 0; fi
 
-say "make installcheck${REGRESS:+ (REGRESS=$REGRESS)}"
-# Only forward REGRESS when it is non-empty: an empty-but-set REGRESS defeats the
-# Makefile's `REGRESS?=$(REGRESS_TESTS)` default and pg_regress runs no tests.
-docker_env=()
-[ -n "${REGRESS:-}" ] && docker_env=(-e "REGRESS=$REGRESS")
-
-set +e
-docker exec -u gpadmin ${docker_env[@]+"${docker_env[@]}"} "$CONTAINER" bash -lc "
-  cd $WORKDIR
-  export PATH=/usr/local/whpg/bin:\$PATH PGPORT=$PGPORT
-  make $MAKEFLAGS_PG installcheck 2>&1 | grep -E '^(ok|not ok|# )'
-  exit \${PIPESTATUS[0]}
-"
-rc=$?
-set -e
-
-if [ "$rc" -ne 0 ]; then
-  say "FAILED -- regression.diffs:"
-  docker exec "$CONTAINER" bash -c "cat $WORKDIR/regression.diffs 2>/dev/null | head -60" || true
-fi
-exit "$rc"
+say "running regressions with optimizer=off and optimizer=on"
+# Requires pg_stat_statements installed and local trust authentication.
+docker exec -u gpadmin -e PG_CONFIG="$PG_CONFIG" -e PGPORT="$PGPORT" \
+  -e REGRESS="${REGRESS:-}" "$CONTAINER" bash -lc \
+  "set -euo pipefail; cd $WORKDIR; tools/whpg19-installcheck.sh"

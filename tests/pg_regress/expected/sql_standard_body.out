@@ -1,0 +1,167 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+-- Functions with text body
+CREATE FUNCTION md5_with_text_body(text)
+  RETURNS text LANGUAGE sql AS 'SELECT pg_catalog.md5($1)';
+CREATE FUNCTION md5_with_function_standard_body(text)
+  RETURNS text BEGIN ATOMIC SELECT pg_catalog.md5($1); END;
+-- Functions with sql standard body
+CREATE FUNCTION md5_with_text_body_sd(text)
+  RETURNS text LANGUAGE sql SECURITY DEFINER
+  AS 'SELECT pg_catalog.md5($1)';
+CREATE FUNCTION md5_with_function_standard_body_sd(text)
+  RETURNS text SECURITY DEFINER
+  BEGIN ATOMIC SELECT pg_catalog.md5($1); END;
+-- idem but in pg_temp
+CREATE FUNCTION pg_temp.phone() RETURNS text
+  RETURN (SELECT '0600000000');
+-- text body with RESTRICTED function
+CREATE FUNCTION owner_hash(text)
+  RETURNS text LANGUAGE sql
+  AS 'SELECT anon.hash($1)';
+CREATE ROLE muser WITH LOGIN;
+GRANT EXECUTE ON FUNCTION md5_with_text_body(text) TO muser;
+GRANT EXECUTE ON FUNCTION md5_with_function_standard_body(text) TO muser;
+GRANT EXECUTE ON FUNCTION pg_temp.phone() TO muser;
+GRANT EXECUTE ON FUNCTION owner_hash(text) TO muser;
+SET client_min_messages = NOTICE;
+SET ROLE muser;
+-- ---------------------------------------------------------------------------
+-- Unmasked user (everything works)
+-- ---------------------------------------------------------------------------
+SELECT pg_catalog.round(1.222);
+ round 
+-------
+     1
+(1 row)
+
+SELECT owner_hash('0609110911');
+                            owner_hash                            
+------------------------------------------------------------------
+ 3f69e07b67f234711c9649409da9ec782edb8d8d496b9663a1e392c31351728c
+(1 row)
+
+SELECT md5_with_text_body('1');
+        md5_with_text_body        
+----------------------------------
+ c4ca4238a0b923820dcc509a6f75849b
+(1 row)
+
+SELECT md5_with_text_body_sd('1');
+      md5_with_text_body_sd       
+----------------------------------
+ c4ca4238a0b923820dcc509a6f75849b
+(1 row)
+
+SELECT md5_with_function_standard_body('1');
+ md5_with_function_standard_body  
+----------------------------------
+ c4ca4238a0b923820dcc509a6f75849b
+(1 row)
+
+SELECT md5_with_function_standard_body_sd('1');
+ md5_with_function_standard_body_sd 
+------------------------------------
+ c4ca4238a0b923820dcc509a6f75849b
+(1 row)
+
+SELECT pg_temp.phone();
+   phone    
+------------
+ 0600000000
+(1 row)
+
+-- ---------------------------------------------------------------------------
+-- Masked user, no transparent dynamic masking (everything works)
+-- ---------------------------------------------------------------------------
+RESET ROLE;
+SET anon.transparent_dynamic_masking TO off;
+SECURITY LABEL FOR anon ON ROLE muser IS 'MASKED';
+SET ROLE muser;
+SELECT pg_catalog.round(1.222);
+ round 
+-------
+     1
+(1 row)
+
+SELECT owner_hash('0609110911');
+                            owner_hash                            
+------------------------------------------------------------------
+ 3f69e07b67f234711c9649409da9ec782edb8d8d496b9663a1e392c31351728c
+(1 row)
+
+SELECT md5_with_text_body('1');
+        md5_with_text_body        
+----------------------------------
+ c4ca4238a0b923820dcc509a6f75849b
+(1 row)
+
+SELECT md5_with_text_body_sd('1');
+      md5_with_text_body_sd       
+----------------------------------
+ c4ca4238a0b923820dcc509a6f75849b
+(1 row)
+
+SELECT md5_with_function_standard_body('1');
+ md5_with_function_standard_body  
+----------------------------------
+ c4ca4238a0b923820dcc509a6f75849b
+(1 row)
+
+SELECT md5_with_function_standard_body_sd('1');
+ md5_with_function_standard_body_sd 
+------------------------------------
+ c4ca4238a0b923820dcc509a6f75849b
+(1 row)
+
+SELECT pg_temp.phone();
+   phone    
+------------
+ 0600000000
+(1 row)
+
+-- ---------------------------------------------------------------------------
+-- Masked user with transparent data masking (sql standard body fails)
+-- ---------------------------------------------------------------------------
+RESET ROLE;
+SET anon.transparent_dynamic_masking TO on;
+SET ROLE muser;
+SAVEPOINT crash_prot;
+SELECT pg_catalog.round(1.222);                -- works
+ round 
+-------
+     1
+(1 row)
+
+SELECT md5_with_text_body('1');                -- works
+        md5_with_text_body        
+----------------------------------
+ c4ca4238a0b923820dcc509a6f75849b
+(1 row)
+
+SELECT md5_with_text_body_sd('1');             -- works
+      md5_with_text_body_sd       
+----------------------------------
+ c4ca4238a0b923820dcc509a6f75849b
+(1 row)
+
+ROLLBACK TO crash_prot;
+SELECT md5_with_function_standard_body('1');   -- fails
+ERROR:  Anon: role is masked with dynamic masking active. Such roles are forbidden to use functions with SQL standard bodies. The offending function is "md5_with_function_standard_body()".
+ROLLBACK TO crash_prot;
+SELECT md5_with_function_standard_body_sd('1');-- fails
+ERROR:  Anon: role is masked with dynamic masking active. Such roles are forbidden to use functions with SQL standard bodies. The offending function is "md5_with_function_standard_body_sd()".
+ROLLBACK TO crash_prot;
+SELECT pg_temp.phone();                        -- fails
+ERROR:  Anon: role is masked with dynamic masking active. Such roles are forbidden to use functions with SQL standard bodies. The offending function is "phone()".
+ROLLBACK TO crash_prot;
+DO $$
+  BEGIN
+    SELECT owner_hash('0609110911');           -- fails because the inner function is resticted
+  EXCEPTION WHEN OTHERS THEN
+    RAISE NOTICE 'Error: "%" (sqlstate: "%")', SQLERRM, SQLSTATE;
+  END;
+$$;
+NOTICE:  Error: "Anon: role is masked" (sqlstate: "42501")
+ROLLBACK TO crash_prot;
+ROLLBACK;

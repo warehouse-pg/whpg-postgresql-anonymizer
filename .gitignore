@@ -1,9 +1,12 @@
+# coverage files
+*.profraw
 # pgxn
 _pgxn
-# unit tests
+# tests
 results/*
 tests/results/*
 tests/tmp/*
+tests/pg_regress/results
 # vim
 *.swp
 *.swo
@@ -20,6 +23,8 @@ contrib_regression_test_restore.pgsql
 *.so
 # python
 _venv/
+# mkdocs
+site
 # artefacts
 _build/
 docs/how-to/_build/
@@ -51,5 +56,9 @@ dput
 /target
 *.iml
 **/*.rs.bk
-Cargo.lock
 .idea
+.vscode
+.DS_Store
+
+tests/pg_regress/output-*/
+tests/pg_regress/tmp/*

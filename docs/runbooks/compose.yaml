@@ -1,0 +1,31 @@
+---
+services:
+  anon-pandoc:
+    image: dalibo/pandocker:latest
+    environment:
+      - PGHOST=runbooks-anon-pg-1
+      - PGPASSWORD=CHANGEME
+      - PGUSER=postgres
+      - PGPORT=65432
+      - PGDATABASE=boutique
+    volumes:
+      - ..:/pandoc
+    entrypoint: /bin/bash
+    tty: true
+
+  anon-pg:
+    image: registry.gitlab.com/dalibo/postgresql_anonymizer:latest
+    environment:
+      - POSTGRES_PASSWORD=CHANGEME
+      - PGUSER=postgres
+      - PGPORT=65432
+    # The Anonymized Replica tutorial uses logical replication between two
+    # databases of this instance. Apply workers do not load
+    # session_preload_libraries, so `anon` must be preloaded globally.
+    command:
+      - -c
+      - wal_level=logical
+      - -c
+      - shared_preload_libraries=anon
+    expose:
+      - 65432

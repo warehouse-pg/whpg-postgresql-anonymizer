@@ -1,0 +1,74 @@
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS anon;
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
+CREATE TABLE phone (
+  phone_owner  TEXT,
+  phone_number TEXT
+);
+INSERT INTO phone VALUES
+('Omar Little','410-719-9009'),
+('Russell Bell','410-617-7308'),
+('Avon Barksdale','410-385-2983');
+CREATE ROLE jimmy LOGIN;
+GRANT USAGE ON SCHEMA public TO jimmy;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO jimmy;
+SECURITY LABEL FOR anon ON ROLE jimmy IS 'MASKED';
+SECURITY LABEL FOR anon ON COLUMN phone.phone_owner
+IS 'MASKED WITH FUNCTION anon.pseudo_last_name(phone_owner) ';
+SET anon.transparent_dynamic_masking TO true;
+SELECT anon.init();
+ init 
+------
+ t
+(1 row)
+
+SET ROLE jimmy;
+SAVEPOINT init;
+SELECT COUNT(*) = 0
+  FROM phone
+  WHERE phone_owner = 'Omar Little';
+ERROR:  function cannot execute on a QE slice because it accesses relation "anon.last_name"  (seg0 slice1 127.0.0.1:7002 pid=1)
+CONTEXT:  SQL function "pseudo_last_name" statement 1
+SELECT (SELECT phone_owner FROM phone WHERE phone_number = '410-719-9009')
+     = (SELECT phone_owner FROM phone WHERE phone_number = '410-719-9009');
+ERROR:  current transaction is aborted, commands ignored until end of transaction block
+SELECT anon.pseudo_last_name(243535);
+ERROR:  current transaction is aborted, commands ignored until end of transaction block
+ROLLBACK TO init;
+SELECT lower(anon.pseudo_last_name(243535));
+ERROR:  Anon: role is masked
+ROLLBACK TO init;
+SELECT coalesce(anon.pseudo_last_name(243535),'');
+ERROR:  Anon: role is masked
+ROLLBACK TO init;
+SELECT * FROM (SELECT coalesce(anon.pseudo_last_name(243535),'')) AS foo;
+ERROR:  Anon: role is masked
+ROLLBACK TO init;
+SELECT WHERE anon.pseudo_last_name(243535) = '';
+ERROR:  Anon: role is masked
+ROLLBACK TO init;
+EXPLAIN SELECT anon.pseudo_last_name(243535);
+ERROR:  Anon: role is masked
+ROLLBACK TO init;
+WITH test AS ( SELECT anon.pseudo_last_name(243535) ) SELECT * FROM test;
+ERROR:  Anon: role is masked
+ROLLBACK TO init;
+-- A SubLink is not walked by expression_tree_walker() on its own
+SELECT (SELECT anon.pseudo_last_name(243535));
+ERROR:  Anon: role is masked
+ROLLBACK TO init;
+SELECT WHERE EXISTS ( SELECT anon.pseudo_last_name(243535) );
+ERROR:  Anon: role is masked
+ROLLBACK TO init;
+SELECT WHERE '' IN ( SELECT anon.pseudo_last_name(243535) );
+ERROR:  Anon: role is masked
+ROLLBACK TO init;
+SELECT WHERE '' = ANY ( SELECT anon.pseudo_last_name(243535) );
+ERROR:  Anon: role is masked
+ROLLBACK TO init;
+SELECT ARRAY( SELECT anon.pseudo_last_name(243535) );
+ERROR:  Anon: role is masked
+ROLLBACK TO init;
+SELECT (SELECT (SELECT anon.pseudo_last_name(243535)));
+ERROR:  Anon: role is masked
+ROLLBACK;

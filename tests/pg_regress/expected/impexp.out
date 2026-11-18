@@ -1,0 +1,470 @@
+--
+-- This test relies on the following configuration
+--
+-- ALTER DATABASE contrib_regression
+--   SET anon.masking_policies = 'impexp';
+--
+BEGIN;
+\set VERBOSITY terse
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+CREATE ROLE import_anna LOGIN;
+CREATE SCHEMA test;
+CREATE TABLE test.t1(c int, t text);
+CREATE TABLE test.t2(c int, t text);
+CREATE TABLE test.t3(c int, t text);
+CREATE VIEW test.v AS SELECT * FROM test.t3;
+SECURITY LABEL FOR impexp ON ROLE import_anna IS 'MASKED';
+SECURITY LABEL FOR impexp ON SCHEMA test IS 'TRUSTED';
+SECURITY LABEL FOR impexp ON TABLE test.t1 IS 'MASKED WHEN c > 10';
+SECURITY LABEL FOR impexp ON COLUMN test.t1.t IS 'MASKED WITH FUNCTION pg_catalog.md5(t)';
+SECURITY LABEL FOR impexp ON COLUMN test.t2.t IS 'MASKED WITH VALUE NULL';
+SECURITY LABEL FOR impexp ON VIEW test.v IS 'MASKED WHEN c > 10';
+SECURITY LABEL FOR impexp ON COLUMN test.v.t IS 'MASKED WITH FUNCTION pg_catalog.md5(t)';
+SECURITY LABEL FOR impexp ON FUNCTION pg_catalog.md5(text) IS 'TRUSTED';
+SELECT jsonb_pretty(x) FROM anon.export_roles_rules('impexp') AS F(x);
+        jsonb_pretty         
+-----------------------------
+ {                          +
+     "import_anna": "MASKED"+
+ }
+(1 row)
+
+SELECT jsonb_pretty(x) FROM anon.export_current_database_rules('impexp') AS F(x);
+                             jsonb_pretty                              
+-----------------------------------------------------------------------
+ {                                                                    +
+     "schemas": {                                                     +
+         "test": {                                                    +
+             "mask": "TRUSTED",                                       +
+             "views": {                                               +
+                 "v": {                                               +
+                     "mask": "MASKED WHEN c > 10",                    +
+                     "columns": {                                     +
+                         "t": "MASKED WITH FUNCTION pg_catalog.md5(t)"+
+                     }                                                +
+                 }                                                    +
+             },                                                       +
+             "tables": {                                              +
+                 "t1": {                                              +
+                     "mask": "MASKED WHEN c > 10",                    +
+                     "columns": {                                     +
+                         "t": "MASKED WITH FUNCTION pg_catalog.md5(t)"+
+                     }                                                +
+                 },                                                   +
+                 "t2": {                                              +
+                     "columns": {                                     +
+                         "t": "MASKED WITH VALUE NULL"                +
+                     }                                                +
+                 }                                                    +
+             }                                                        +
+         },                                                           +
+         "pg_catalog": {                                              +
+             "functions": {                                           +
+                 "md5": [                                             +
+                     {                                                +
+                         "mask": "TRUSTED",                           +
+                         "parameters": [                              +
+                             "text"                                   +
+                         ]                                            +
+                     }                                                +
+                 ]                                                    +
+             }                                                        +
+         }                                                            +
+     }                                                                +
+ }
+(1 row)
+
+SELECT provider, objtype, count(*)
+  FROM anon.user_rules
+ GROUP BY ROLLUP (provider, objtype)
+HAVING provider = 'impexp'
+ ORDER BY provider, objtype;
+ provider | objtype | count 
+----------+---------+-------
+ impexp   | column  |     3
+ impexp   | role    |     1
+ impexp   | schema  |     1
+ impexp   | table   |     1
+ impexp   | view    |     1
+ impexp   |         |     7
+(6 rows)
+
+SECURITY LABEL FOR impexp ON ROLE import_anna IS NULL;
+SECURITY LABEL FOR impexp ON SCHEMA test IS NULL;
+SECURITY LABEL FOR impexp ON TABLE test.t1 IS NULL;
+SECURITY LABEL FOR impexp ON COLUMN test.t1.t IS NULL;
+SECURITY LABEL FOR impexp ON COLUMN test.t2.t IS NULL;
+SECURITY LABEL FOR impexp ON VIEW test.v IS NULL;
+SECURITY LABEL FOR impexp ON COLUMN test.v.t IS NULL;
+SECURITY LABEL FOR impexp ON FUNCTION pg_catalog.md5(text) IS NULL;
+SELECT provider, objtype, count(*)
+  FROM anon.user_rules
+ GROUP BY ROLLUP (provider, objtype)
+HAVING provider = 'impexp'
+ ORDER BY provider, objtype;
+ provider | objtype | count 
+----------+---------+-------
+(0 rows)
+
+SELECT * FROM anon.import_roles_rules(
+$$
+{
+    "import_anna": "MASKED"
+}
+$$, 'impexp'
+);
+ import_roles_rules 
+--------------------
+ 
+(1 row)
+
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "test": {
+            "mask": "TRUSTED",
+            "tables": {
+                "t1": {
+                    "mask": "MASKED WHEN c > 10",
+                    "columns": {
+                        "t": "MASKED WITH FUNCTION pg_catalog.md5(t)"
+                    }
+                },
+                "t2": {
+                    "columns": {
+                        "t": "MASKED WITH VALUE NULL"
+                    }
+                }
+            },
+            "views": {
+                "v": {
+                    "mask": "MASKED WHEN c > 10",
+                    "columns": {
+                        "t": "MASKED WITH FUNCTION pg_catalog.md5(t)"
+                    }
+                }
+            }
+        },
+        "pg_catalog": {
+            "functions": {
+                "md5": [
+                    { "parameters": ["text"], "mask" : "TRUSTED"}
+                ]
+            }
+        }
+    }
+}
+$$, 'impexp'
+);
+ import_database_rules 
+-----------------------
+ 
+(1 row)
+
+SELECT provider, objtype, count(*)
+  FROM anon.user_rules
+ GROUP BY ROLLUP (provider, objtype)
+HAVING provider = 'impexp'
+ ORDER BY provider, objtype;
+ provider | objtype | count 
+----------+---------+-------
+ impexp   | column  |     3
+ impexp   | role    |     1
+ impexp   | schema  |     1
+ impexp   | table   |     1
+ impexp   | view    |     1
+ impexp   |         |     7
+(6 rows)
+
+ROLLBACK;
+-- Error: Wrong policy
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+CREATE ROLE import_anna LOGIN;
+SELECT * FROM anon.import_roles_rules(
+$$
+{
+    "import_anna": "MASKED"
+}
+$$, 'not_a_policy'
+);
+ERROR:  security label provider "not_a_policy" is not loaded
+ROLLBACK;
+-- Error: Wrong user name
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+SELECT * FROM anon.import_roles_rules(
+$$
+{
+    "not_a_user": "MASKED"
+}
+$$, 'impexp'
+);
+ERROR:  role "not_a_user" does not exist
+ROLLBACK;
+-- Error: Invalid label syntax
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+CREATE SCHEMA test;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "test": {
+            "mask": "MISTAKE"
+        }
+    }
+}
+$$, 'impexp'
+);
+ERROR:  Anon: `MISTAKE` is not a valid label for a schema
+ROLLBACK;
+-- Error: Invalid relkind
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+CREATE SCHEMA test;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "test": {
+           "car": {
+                 "v": {
+                    "mask": "MASKED WHEN c > 10",
+                    "columns": {
+                        "t": "MASKED WITH FUNCTION pg_catalog.md5(t)"
+                    }
+                }
+            }
+        }
+    }
+}
+$$, 'impexp'
+);
+ERROR:  Serialization error: Error("unknown field `car`, expected one of `mask`, `functions`, `tables`, `views`, `foreign_tables`", line: 0, column: 0)
+ROLLBACK;
+-- Error: Names and types are case sensitive
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+CREATE ROLE import_anna LOGIN;
+SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_roles_rules(
+$$
+{
+    "import_anna": "MASKED"
+}
+$$, 'impexp'
+);
+ import_roles_rules 
+--------------------
+ 
+(1 row)
+
+SELECT * FROM anon.import_roles_rules(
+$$
+{
+    "Import_anna": "MASKED"
+}
+$$, 'impexp'
+);
+ERROR:  role "Import_anna" does not exist
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "pg_catalog": {
+            "functions": {
+                "md5": [
+                    { "parameters": ["text"], "mask" : "TRUSTED"}
+                ]
+            }
+        }
+    }
+}
+$$, 'impexp'
+);
+ import_database_rules 
+-----------------------
+ 
+(1 row)
+
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "pg_catalog": {
+            "functions": {
+                "md5": [
+                    { "parameters": ["Text"], "mask" : "TRUSTED"}
+                ]
+            }
+        }
+    }
+}
+$$, 'impexp'
+);
+ import_database_rules 
+-----------------------
+ 
+(1 row)
+
+ROLLBACK;
+-- CVE-2026-19634: SQL injection in import_database_rules() and
+-- import_roles_rules() via crafted object
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+CREATE SCHEMA test;
+CREATE TABLE test.t1(c int, t text);
+CREATE VIEW test.v AS SELECT * FROM test.t1;
+-- CVE-2026-19634 case 1: trying to exploit user names, the identifier is short
+-- enought (<= 63 characters / max_identifier_length)
+SAVEPOINT cve_2026_19534;
+CREATE ROLE s;
+SELECT * FROM anon.import_roles_rules('{"s IS ''MASKED''; CREATE ROLE p; SECURITY LABEL FOR impexp ON ROLE s": "MASKED"}'::jsonb);
+ERROR:  role "s IS 'MASKED'; CREATE ROLE p; SECURITY LABEL FOR impexp ON ROLE" does not exist
+-- CVE-2026-19634 case 2: trying to exploit user names, the identifier is too
+-- long and is truncated
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+CREATE ROLE sam;
+SELECT * FROM anon.import_roles_rules('{"sam IS ''MASKED''; CREATE ROLE pam WITH SUPERUSER, LOGIN; SECURITY LABEL FOR impexp ON ROLE sam": "MASKED"}'::jsonb);
+ERROR:  role "sam IS 'MASKED'; CREATE ROLE pam WITH SUPERUSER, LOGIN; SECURIT" does not exist
+-- CVE-2026-19634 case 3: trying to exploit function name
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "pg_catalog": {
+            "functions": {
+                "md5(text) IS 'TRUSTED'; CREATE ROLE p; SECURITY LABEL FOR impexp ON FUNCTION md5": [{
+                  "parameters": ["text"],
+                  "mask" : "TRUSTED"
+                }]
+            }
+        }
+    }
+}
+$$, 'impexp'
+);
+ERROR:  function pg_catalog.md5(text) IS 'TRUSTED'; CREATE ROLE p; SECURITY LABEL FOR impex(text) does not exist
+-- CVE-2026-19634 case 4: trying to exploit function parameter types
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "pg_catalog": {
+            "functions": {
+                "md5": [{
+                    "parameters": ["text) IS 'TRUSTED'; CREATE ROLE p; SECURITY LABEL FOR impexp ON FUNCTION md5(text"],
+                    "mask": "TRUSTED"
+                }]
+            }
+        }
+    }
+}
+$$, 'impexp'
+);
+ERROR:  syntax error at or near ")" at character 8
+-- CVE-2026-19634 case 5: trying to exploit schema names
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "test IS 'TRUSTED' ; CREATE ROLE p; SECURITY LABEL FOR impexp ON test": { "mask": "TRUSTED" }
+    }
+}
+$$, 'impexp'
+);
+ERROR:  schema "test IS 'TRUSTED' ; CREATE ROLE p; SECURITY LABEL FOR impexp ON" does not exist
+-- CVE-2026-19634 case 6: trying to exploit table names
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "test": {
+            "tables": {
+                "t1 IS 'MASKED WHEN c > 10'; CREATE ROLE p; SECURITY LABEL FOR impexp ON test.t1": {
+                    "mask": "MASKED WHEN c > 10",
+                    "columns": {}
+                }
+            }
+        }
+    }
+}
+$$, 'impexp'
+);
+ERROR:  relation "test.t1 IS 'MASKED WHEN c > 10'; CREATE ROLE p; SECURITY LABEL FOR i" does not exist
+-- CVE-2026-19634 case 7: trying to exploit column names
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "test": {
+            "tables": {
+                "t1": {
+                    "mask": "MASKED WHEN c > 10",
+                    "columns": {
+                        "t IS 'MASKED WITH FUNCTION pg_catalog.md5(t)'; CREATE ROLE p; SECURITY LABEL FOR impexp ON test.t1.t": "MASKED WITH FUNCTION pg_catalog.md5(t)"
+                    }
+                }
+            }
+        }
+    }
+}
+$$, 'impexp'
+);
+ERROR:  column "t IS 'MASKED WITH FUNCTION pg_catalog.md5(t)'; CREATE ROLE p; S" of relation "test.t1" does not exist
+-- CVE-2026-19634 case 8: trying to exploit view names
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "test": {
+            "views": {
+                "v IS 'MASKED WHEN c > 10'; CREATE ROLE p; SECURITY LABEL FOR impexp ON test.v": {
+                    "mask": "MASKED WHEN c > 10",
+                    "columns": {}
+                }
+            }
+        }
+    }
+}
+
+$$, 'impexp'
+);
+ERROR:  relation "test.v IS 'MASKED WHEN c > 10'; CREATE ROLE p; SECURITY LABEL FOR im" does not exist
+-- SQL Injection in security label provider
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT anon.import_roles_rules(
+  '{"k":"MASKED"}'::jsonb,
+  $INJ$anon ON ROLE postgres IS NULL; CREATE TEMP TABLE anon_inj_proof(i int); --$INJ$
+);
+ERROR:  security label provider "anon ON ROLE postgres IS NULL; CREATE TEMP TABLE anon_inj_proof" is not loaded
+ROLLBACK TO SAVEPOINT cve_2026_19534;
+SELECT * FROM anon.import_database_rules(
+$$
+{
+    "schemas": {
+        "test": {
+            "views": {
+                "v IS 'MASKED WHEN c > 10'; CREATE ROLE p; SECURITY LABEL FOR impexp ON test.v": {
+                    "mask": "MASKED WHEN c > 10",
+                    "columns": {}
+                }
+            }
+        }
+    }
+}
+
+$$,
+  $INJ$anon ON ROLE postgres IS NULL; CREATE TEMP TABLE anon_inj_proof(i int); --$INJ$
+);
+ERROR:  security label provider "anon ON ROLE postgres IS NULL; CREATE TEMP TABLE anon_inj_proof" is not loaded
+ROLLBACK;

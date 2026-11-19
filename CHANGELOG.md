@@ -1,6 +1,38 @@
 CHANGELOG
 ===============================================================================
 
+20261104 : 1.3.3 - Fake data on WarehousePG segments
+-------------------------------------------------------------------------------
+
+__Changes:__
+
+* [whpg] `anon.fake_*()`, `anon.pseudo_*()` and `anon.lorem_ipsum()` take
+  their values from the new `anon.fake_data_<table>()` functions, filled by
+  `anon.init()` and emptied by `anon.reset()`, instead of reading the
+  `anon.<table>` tables. They now work in dynamic masking rules and in static
+  anonymization on WarehousePG, whose segments cannot read a table from
+  inside a function, and on the coordinator side of a plan.
+* [whpg] `anon.fake_*()` returned the same value on every call: the sequence
+  behind the random pick was never advanced after `anon.init()`.
+* [whpg] `anon.pseudo_*()` keeps the projection of the upstream project
+  (same pseudonym for the same seed, salt and data files) and no longer calls
+  a plpgsql function per row.
+* [whpg] `anon.init()` on an initialized database, and the new
+  `anon.load_fake_data_functions()`, refresh the data functions after a data
+  table was changed by hand.
+* [whpg] `anon.load_csv()` sets the oid sequence of the table it loads again,
+  and the upgrade script does it for the tables already loaded.
+* [whpg] The refresh of the data functions rewrites only the functions whose
+  content changes, one session at a time, and refuses a data table with a
+  negative oid or an oid of 1000000 or more. `anon.start_dynamic_masking()` runs it on an
+  initialized database.
+* [whpg] `anon.init()` without a path loaded nothing and returned NULL when
+  planned by GPORCA.
+* Upgrade script from 1.3.2; an initialized database is refilled on upgrade.
+* [tests] `faking_whpg` covers the masked role, static anonymization and the
+  reset/init cycle on a distributed table.
+
+
 20240321 : 1.3.2 - Fix pg_catalog bindings
 -------------------------------------------------------------------------------
 

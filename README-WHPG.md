@@ -80,41 +80,39 @@ SELECT * FROM employees;
 ```
 
 
-## Constraint
+## Fake and pseudonymized data
 
-
-However, due to the constraints of the WarehousePG MPP architecture, certain dynamic masking features are not supported. A prime example is the `anon.fake_*` family of functions (such as `anon.fake_first_name()`). These functions require dynamically reading pre-generated fake data at runtime. Because the WarehousePG architecture does not allow segment nodes to dynamically perform secondary table reads during query execution, invoking them will result in the following error:
-
-```
-ERROR:  function cannot execute on a QE slice because it accesses relation <relation>
-```
-
-For Example:
+`anon.fake_*()`, `anon.pseudo_*()` and `anon.lorem_ipsum()` work in dynamic
+masking rules and in static anonymization. The values loaded by `anon.init()`
+are kept in the `anon.fake_data_<table>()` functions, so the masking
+expressions run on the segments and on the coordinator without reading a
+table:
 
 ```sql
 SECURITY LABEL FOR anon ON COLUMN employees.name IS 'MASKED WITH FUNCTION anon.fake_first_name()';
-
--- under the role of analyst
-SELECT * FROM employees;
-ERROR:  function cannot execute on a QE slice because it accesses relation "anon.first_name"  (seg0 slice1 127.0.1.1:7002 pid=1477607)
-CONTEXT:  SQL function "fake_first_name" during startup
+SECURITY LABEL FOR anon ON COLUMN employees.phone IS 'MASKED WITH FUNCTION anon.pseudo_siret(phone)';
 ```
 
-However, standard dynamic masking functions, such as `anon.random_zip()` and `anon.random_date_between()`, etc, are fully supported.
+`anon.init()` must be run in every database that uses them, and again after a
+restore: `pg_dump` does not carry the loaded values, so until then these
+functions return NULL with a notice. `anon.reset()` followed by
+`anon.init('<path>/fr_FR/fake')` switches the locale.
 
+After changing an `anon.<table>` data table by hand (`TRUNCATE` / `COPY`, see
+`docs/custom_fake_data.md`), run `SELECT anon.load_fake_data_functions()` or
+`SELECT anon.init()`: the functions keep the previous values until then.
+`anon.start_dynamic_masking()` refreshes them too. A refresh rewrites a
+function only when its content changes: this needs the ownership of the
+`anon.fake_data_<table>()` functions and a read-write transaction, while a
+call that finds nothing to change needs neither.
 
+`anon.pseudo_*()` returns the same value as the upstream PostgreSQL Anonymizer
+for the same seed, salt and data files. The values are held by position, the
+value with oid `k` at position `k+1`, so a data table should number its rows
+from 0 without holes, as the shipped CSV files do. A negative oid, or an oid
+of 1000000 or more, is refused when the functions are refreshed.
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+A refresh locks the data tables in `ACCESS SHARE` mode before anything else.
+It waits for a transaction that has truncated one of them, and two
+transactions that each truncate a different data table before refreshing
+block each other: load the tables in one transaction at a time.

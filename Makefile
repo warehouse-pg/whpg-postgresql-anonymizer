@@ -35,7 +35,7 @@ REGRESS_TESTS+= get_function_schema trusted_schemas
 REGRESS_TESTS+= copy pg_dump
 REGRESS_TESTS+= masking_expressions
 REGRESS_TESTS+= sampling
-REGRESS_TESTS+= destruction noise shuffle random faking partial
+REGRESS_TESTS+= destruction noise shuffle random faking faking_whpg partial
 REGRESS_TESTS+= pseudonymization hashing dynamic_masking
 
 # There is a large amount of test content in the anonymize and masking_search_path tests that
@@ -146,6 +146,7 @@ pg_dump_anon: #: Build the pg_dump_anon command
 .PHONY: extension
 extension: | anon #: build the extension
 	cp anon.sql anon/anon--$(EXTENSION_VERSION).sql
+	cp upgrade/anon--*.sql anon/
 	cp data/*.csv anon/
 	# by default we ship the english fake data
 	cp data/en_US/fake/*.csv anon/

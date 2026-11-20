@@ -923,7 +923,9 @@ BEGIN
   SELECT pg_catalog.string_agg(pg_catalog.quote_ident(attname),',')
   INTO identifiers
   FROM anon.pg_identifiers
-  WHERE relname::REGCLASS = relid;
+  -- WHPG: compare OIDs. Casting every relname to REGCLASS fails on internal
+  -- relations whose unqualified name is not resolvable (gp_toolkit.__gp_*).
+  WHERE attrelid = relid::OID;
 
   IF identifiers IS NULL THEN
     RAISE WARNING 'There is no identifier declared for relation ''%''.',

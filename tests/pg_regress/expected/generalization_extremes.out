@@ -3,6 +3,9 @@ CREATE EXTENSION anon CASCADE;
 -- Define the timezone to avoid the LMT/PST issue
 -- https://gitlab.com/dalibo/postgresql_anonymizer/-/commit/199f0a392b37c59d92ae441fb8f037e094a11a52#note_2148017485
 SET TIME ZONE 'UTC';
+-- WHPG: ORCA folds the untaken CASE branches of generalize_*range() and fails
+-- on infinity ("cannot convert infinity to integer"): use the Postgres planner.
+SET LOCAL optimizer TO off;
 -- Infinity must survive a year bucket and still overlap an open range.
 CREATE TABLE contracts (
   valid_until DATE

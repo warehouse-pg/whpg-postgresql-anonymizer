@@ -2,12 +2,16 @@
 -- This regression tests ensures that the anon.nosuperuser guc
 -- is enforced in static and dynamic masking.
 --
-BEGIN;
 \set VERBOSITY terse
-CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+-- WHPG: the roles are created (and dropped) outside of the test transaction.
+-- With the Postgres planner (optimizer=off) the segments cannot see a role
+-- created earlier in the same open transaction, so SET ROLE would fail there.
 CREATE ROLE user_attacker WITH LOGIN;
 CREATE ROLE user_lambda WITH LOGIN;
 CREATE ROLE user_superuser WITH LOGIN SUPERUSER;
+BEGIN;
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 CREATE SCHEMA no_superuser;
 GRANT USAGE, CREATE ON SCHEMA no_superuser TO user_lambda;
 GRANT USAGE, CREATE ON SCHEMA no_superuser TO user_attacker;
@@ -157,20 +161,23 @@ SET anon.nosuperuser TO true;
 SAVEPOINT case4;
 --- Fails
 SELECT anon.anonymize_table('no_superuser.t_ok');
-ERROR:  Anon: Static and dynamic masking cannot be used with a superuser if anon.nosuperuser is set to true.
+ERROR:  Anon: Static and dynamic masking cannot be used with a superuser if anon.nosuperuser is set to true. (error.rs:23)
 ROLLBACK TO SAVEPOINT case4;
 --- Fails
 SELECT anon.anonymize_table('no_superuser.t_ko');
-ERROR:  Anon: Static and dynamic masking cannot be used with a superuser if anon.nosuperuser is set to true.
+ERROR:  Anon: Static and dynamic masking cannot be used with a superuser if anon.nosuperuser is set to true. (error.rs:23)
 ROLLBACK TO SAVEPOINT case4;
 SET anon.transparent_dynamic_masking TO true;
 SAVEPOINT case4;
 --- Fails
 SELECT t = 'A' AS t FROM no_superuser.t_ok;
-ERROR:  Anon: Static and dynamic masking cannot be used with a superuser if anon.nosuperuser is set to true.
+ERROR:  Anon: Static and dynamic masking cannot be used with a superuser if anon.nosuperuser is set to true. (error.rs:23)
 ROLLBACK TO SAVEPOINT case4;
 --- Fails
 SELECT t = 'A' AS t FROM no_superuser.t_ko;
-ERROR:  Anon: Static and dynamic masking cannot be used with a superuser if anon.nosuperuser is set to true.
+ERROR:  Anon: Static and dynamic masking cannot be used with a superuser if anon.nosuperuser is set to true. (error.rs:23)
 ROLLBACK TO SAVEPOINT case4;
 ROLLBACK;
+DROP ROLE user_attacker;
+DROP ROLE user_lambda;
+DROP ROLE user_superuser;

@@ -5,7 +5,7 @@ CREATE EXTENSION anon;
 CREATE TABLE "Phone" (
   "phone_Owner"  TEXT,
   "phone number" TEXT
-);
+) DISTRIBUTED REPLICATED; -- WHPG: COPY TO stdout row order is otherwise per-segment
 
 INSERT INTO "Phone" VALUES
 ('Omar Little','410-719-9009'),

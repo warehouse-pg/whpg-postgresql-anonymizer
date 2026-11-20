@@ -2,15 +2,18 @@
 -- This regression tests ensures that the anon.nosuperuser guc
 -- is enforced in static and dynamic masking.
 --
-BEGIN;
-
 \set VERBOSITY terse
 
-CREATE EXTENSION IF NOT EXISTS anon CASCADE;
-
+-- WHPG: the roles are created (and dropped) outside of the test transaction.
+-- With the Postgres planner (optimizer=off) the segments cannot see a role
+-- created earlier in the same open transaction, so SET ROLE would fail there.
 CREATE ROLE user_attacker WITH LOGIN;
 CREATE ROLE user_lambda WITH LOGIN;
 CREATE ROLE user_superuser WITH LOGIN SUPERUSER;
+
+BEGIN;
+
+CREATE EXTENSION IF NOT EXISTS anon CASCADE;
 
 CREATE SCHEMA no_superuser;
 GRANT USAGE, CREATE ON SCHEMA no_superuser TO user_lambda;
@@ -154,3 +157,7 @@ SELECT t = 'A' AS t FROM no_superuser.t_ko;
 ROLLBACK TO SAVEPOINT case4;
 
 ROLLBACK;
+
+DROP ROLE user_attacker;
+DROP ROLE user_lambda;
+DROP ROLE user_superuser;

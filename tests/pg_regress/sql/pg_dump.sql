@@ -146,7 +146,9 @@ SELECT rn = 1991 # 2093049226 FROM test."COMPANY";
 --
 -- E. Sequences
 --
-SELECT pg_catalog.nextval('test.customer_id_seq') = 4;
+-- WHPG: serial sequences are pre-allocated in blocks, so the next value is only
+-- known to be greater than the 3 rows inserted
+SELECT pg_catalog.nextval('test.customer_id_seq') > 3;
 SELECT pg_catalog.nextval('public.seq42') = 42;
 
 --
@@ -172,11 +174,11 @@ RESET ROLE;
 DROP SCHEMA test CASCADE;
 DROP SEQUENCE public.seq42;
 
-REASSIGN OWNED BY oscar_the_owner TO postgres;
+REASSIGN OWNED BY oscar_the_owner TO CURRENT_USER;
 DROP ROLE oscar_the_owner;
 
 REVOKE ALL ON SCHEMA public FROM dump_anon;
-REASSIGN OWNED BY dump_anon TO postgres;
+REASSIGN OWNED BY dump_anon TO CURRENT_USER;
 DROP ROLE dump_anon;
 
 DROP EXTENSION anon CASCADE;

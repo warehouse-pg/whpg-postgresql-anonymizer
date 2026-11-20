@@ -31,11 +31,15 @@ BEGIN
       || ' FROM ' || quote_literal(csv_file);
 
   -- update the oid sequence (if any)
-  SELECT pg_catalog.pg_get_serial_sequence(dest_table::TEXT,'oid')
-  INTO sequence
-  FROM pg_catalog.pg_attribute
-  WHERE attname ='oid'
-  AND attrelid = dest_table;
+  -- WHPG may evaluate a constant pg_get_serial_sequence() before the WHERE
+  -- filter, even when the table has no oid column. Guard the call separately.
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_attribute
+    WHERE attname = 'oid' AND attrelid = dest_table
+      AND attnum > 0 AND NOT attisdropped
+  ) THEN
+    sequence := pg_catalog.pg_get_serial_sequence(dest_table::TEXT, 'oid');
+  END IF;
 
   IF sequence IS NOT NULL
   THEN
@@ -161,16 +165,21 @@ SECURITY LABEL FOR anon ON FUNCTION anon.load(TEXT) IS 'UNTRUSTED';
 CREATE OR REPLACE FUNCTION anon.init()
 RETURNS BOOLEAN
 AS $$
-  WITH conf AS (
-        -- find the local extension directory
-        SELECT setting AS sharedir
-        FROM pg_catalog.pg_config
-        WHERE name = 'SHAREDIR'
-    )
-  SELECT anon.init(conf.sharedir || '/extension/anon/')
-  FROM conf;
+DECLARE
+  sharedir TEXT;
+BEGIN
+  -- find the local extension directory
+  SELECT setting INTO sharedir
+  FROM pg_catalog.pg_config
+  WHERE name = 'SHAREDIR';
+  -- WHPG: this used to be a LANGUAGE SQL function calling anon.init(text)
+  -- from the select list of a query over pg_config. On an MPP cluster that
+  -- plan returns NULL without loading anything, so the lookup is done in
+  -- plpgsql, on the coordinator, before the (void-less) call.
+  RETURN anon.init(sharedir || '/extension/anon/');
+END;
 $$
-  LANGUAGE SQL
+  LANGUAGE plpgsql
   VOLATILE
   PARALLEL UNSAFE -- because init is unsafe
   SECURITY INVOKER

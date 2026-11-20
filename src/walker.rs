@@ -134,6 +134,13 @@ unsafe extern "C-unwind" fn has_restricted_function_walker(
         // The branch above already walks the range table. The arm stays
         // because expression_tree_walker() does not know that node type.
         return false;
+    } else if unsafe { is_raw_statement(node) } {
+        // WHPG's query_tree_walker() descends into the statement nested in
+        // PREPARE / COPY / EXPLAIN / DECLARE, which is still a raw parse tree
+        // (SelectStmt...) that expression_tree_walker() rejects with
+        // "unrecognized node type". Nothing to check here: the nested
+        // statement is analyzed later and goes through the hook again.
+        return false;
     }
 
     unsafe {
@@ -375,7 +382,24 @@ unsafe extern "C-unwind" fn rewrite_walker(
         error::insufficient_privilege("role is masked".to_string()).ereport();
     }
 
+    // See has_restricted_function_walker(): a raw SELECT nested in a utility
+    // statement is rewritten when it is analyzed, not here.
+    if unsafe { is_a(node, pg_sys::NodeTag::T_SelectStmt) } {
+        return false;
+    }
+
     unsafe { pg_sys::expression_tree_walker(node, Some(rewrite_walker), context_ptr) }
+}
+
+/// True for a raw (not yet analyzed) DML statement node.
+unsafe fn is_raw_statement(node: *mut pg_sys::Node) -> bool {
+    unsafe {
+        is_a(node, pg_sys::NodeTag::T_SelectStmt)
+            || is_a(node, pg_sys::NodeTag::T_InsertStmt)
+            || is_a(node, pg_sys::NodeTag::T_UpdateStmt)
+            || is_a(node, pg_sys::NodeTag::T_DeleteStmt)
+            || is_a(node, pg_sys::NodeTag::T_MergeStmt)
+    }
 }
 
 #[cfg(any(test, feature = "pg_test"))]

@@ -162,7 +162,7 @@ CREATE OR REPLACE FUNCTION anon.dispatch(
     worker_size integer,
     oids oid[],
     policy TEXT
-) RETURNS TABLE (group_id integer, list_oid oid[])
+) RETURNS TABLE ("group_id" integer, list_oid oid[])
 AS
 $$
 DECLARE
@@ -192,7 +192,11 @@ BEGIN
     CREATE TEMP TABLE IF NOT EXISTS temp_related_oids(gid integer, related_oid oid) ON COMMIT DROP;
     TRUNCATE temp_related_oids;
 
-    FOR oid_rec IN SELECT oid FROM temp_oids ORDER BY row_count DESC LOOP
+    -- WHPG: the leader calls dispatch() once per worker and every call must
+    -- build the same groups. On an MPP cluster the temp tables come back in
+    -- no fixed order, so ties on row_count need a deterministic tiebreaker;
+    -- otherwise two calls can assign one table twice and none to another.
+    FOR oid_rec IN SELECT oid FROM temp_oids ORDER BY row_count DESC, oid LOOP
         IF EXISTS (SELECT 1 FROM temp_related_oids WHERE related_oid = oid_rec.oid) THEN
             CONTINUE;
         END IF;
@@ -226,7 +230,7 @@ BEGIN
         INSERT INTO temp_assign(gid, worker) VALUES (grp.gid, target);
     END LOOP;
 
-    -- One oid list per worker (group_id = worker, 1..worker_size).
+    -- One oid list per worker ("group_id" = worker, 1..worker_size).
     RETURN QUERY
     SELECT a.worker,
            array_agg(r.related_oid ORDER BY r.related_oid)

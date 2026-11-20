@@ -375,6 +375,7 @@ WHERE fn.lang = dict_lang
         WHERE nspname NOT LIKE 'pg\_%'
         AND nspname NOT IN  (
           'information_schema',
+          'gp_toolkit',
           'anon'
         )
       )
@@ -500,7 +501,8 @@ JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
 JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid
 LEFT JOIN pg_catalog.pg_attrdef d ON (a.attrelid, a.attnum) = (d.adrelid, d.adnum)
 WHERE a.attnum > 0
-AND n.nspname NOT IN ('information_schema', 'pg_catalog', 'pg_toast','anon')
+-- gp_toolkit is WHPG's own system schema
+AND n.nspname NOT IN ('information_schema', 'pg_catalog', 'pg_toast','anon','gp_toolkit')
 AND NOT a.attisdropped
 AND pg_catalog.current_setting('anon.privacy_by_default')::BOOLEAN
 ),
@@ -1057,7 +1059,7 @@ CREATE OR REPLACE VIEW anon.seclabels AS
    WHERE pg_catalog.current_setting('anon.privacy_by_default')::BOOLEAN
      AND l.objsubid IS NULL                   -- there is no mask
      AND att.attnum > 0                       -- it's not a system attribute
-     AND nsp.nspname NOT IN ('information_schema', 'pg_catalog', 'pg_toast', 'anon')
+     AND nsp.nspname NOT IN ('information_schema', 'pg_catalog', 'pg_toast', 'anon', 'gp_toolkit')
      AND NOT att.attisdropped
 
   UNION ALL

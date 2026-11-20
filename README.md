@@ -1,3 +1,15 @@
+# WarehousePG 19 port
+
+This branch carries PostgreSQL Anonymizer **3.3.2**, using Rust **1.97.1** and
+**cargo-pgrx 0.19.3** with the `pg19` feature against WarehousePG's `pg_config`.
+See [README-WHPG.md](README-WHPG.md) for building, both-planner regression tests,
+packaging CI, and the required drop/recreate migration from 1.3.2. Legacy dynamic
+masking is removed; static masking remains and requires a non-superuser by default.
+WHPG 6/7 stay on the 1.3.2 C implementation on their existing branches.
+
+The remainder is the upstream project overview; PostgreSQL features listed here
+must be validated separately on the WHPG MPP architecture.
+
 ![PostgreSQL Anonymizer](https://gitlab.com/dalibo/postgresql_anonymizer/raw/master/images/png_RVB/PostgreSQL-Anonymizer_H_couleur.png)
 
 

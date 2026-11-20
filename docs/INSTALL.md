@@ -222,7 +222,7 @@ Before anything else, you need to install the [PGRX System Requirements] and
 install and initialise PGRX itself using
 
 ```console
-cargo install cargo-pgrx --version 0.14.3 --locked
+cargo install cargo-pgrx --version 0.19.3 --locked
 cargo pgrx init
 ```
 

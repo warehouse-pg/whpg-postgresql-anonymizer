@@ -19,7 +19,7 @@ CREATE TABLE public.access_logs (
   browser TEXT DEFAULT 'unkown',
   operating_system TEXT DEFAULT NULL,
   locale TEXT
-);
+) DISTRIBUTED BY (session_id); -- WHPG: allows UNIQUE(session_id) below
 
 INSERT INTO public.access_logs VALUES
 ('2020-10-08', '1234','10.0.0.78', '/home.html', 'Mozilla/5.0','Windows','en_US'),

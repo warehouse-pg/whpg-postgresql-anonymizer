@@ -315,3 +315,8 @@ docs:
 ## DALIBO-specific Makefile
 ##
 -include dalibo/Makefile
+
+# Run against an already installed WHPG cluster; no Rust needed.
+.PHONY: installcheck
+installcheck:
+	PG_CONFIG=$(PG_CONFIG) tools/whpg19-installcheck.sh

@@ -1,0 +1,31 @@
+# WHPG specific warning and notice ignore
+# Most of patterens are extracted from warehouse-pg/src/test/regress/init_file
+
+-- start_matchignore
+m/^(?:HINT|NOTICE):\s+.+\'DISTRIBUTED BY\' clause.*/
+m/^NOTICE:  Table doesn't have 'DISTRIBUTED BY' clause */
+
+m/^NOTICE:  no privileges could be revoked/
+m/^WARNING:  autovacuum is not supported in Greenplum/
+m/WARNING:  referential integrity \(FOREIGN KEY\) constraints are not supported in Greenplum Database, will not be enforced/
+
+s/\w+:\d+ pid=\d+/host:port pid=processid/
+
+# Ignore ORCA missing statistics warnings
+m/^HINT:\s+For non-partitioned tables, run analyze.*/
+m/^NOTICE:\s+One or more columns in the following table\(s\) do not have statistics:.*/
+
+-- end_matchignore
+
+
+-- WHPG appends the source location to every ERROR ("... (dummy.rs:348)").
+-- Comments are not allowed inside the matchsubs block, and every s/// must be
+-- preceded by its own m// line.
+-- start_matchsubs
+m/\(seg\d+ /
+s/\(seg\d+ (slice\d+ )?(\S+ )?pid=\d+\)/(segN)/
+m/\w+:\d+ pid=\d+/
+s/\w+:\d+ pid=\d+/host:port pid=processid/
+m/ \(\w+\.(rs|c|h):\d+\)$/
+s/ \(\w+\.(rs|c|h):\d+\)$//
+-- end_matchsubs

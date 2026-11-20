@@ -29,5 +29,5 @@ RESET ROLE;
 -- even a superuser cannot modify the mask on the setconfig column
 SECURITY LABEL FOR anon on column pg_catalog.pg_db_role_setting.setconfig
   IS 'MASKED WITH VALUE setconfig';
-ERROR:  Anon: Placing a masking rule a catalog table is forbidden. 
+ERROR:  Anon: Placing a masking rule a catalog table is forbidden.
 ROLLBACK;

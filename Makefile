@@ -7,6 +7,12 @@
 
 PGRX?=cargo pgrx
 PGVER?=$(shell grep 'default = \[".*\"]' Cargo.toml | sed -e 's/.*\["//' | sed -e 's/"].*//')
+# New WHPG19 builds removed unused GEQO headers included by pgrx's bindgen input.
+# Prefer the real server headers whenever present.
+ifeq ($(PGVER),pg19)
+export BINDGEN_EXTRA_CLANG_ARGS += -idirafter $(CURDIR)/compat/whpg19/include
+export CFLAGS += -idirafter $(CURDIR)/compat/whpg19/include
+endif
 PG_MAJOR_VERSION=$(PGVER:pg%=%)
 ANON_MINOR_VERSION?=$(shell grep '^version *= *' Cargo.toml | sed 's/^version *= *//' | tr -d '\"' | tr -d ' ' )
 

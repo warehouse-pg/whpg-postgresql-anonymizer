@@ -182,7 +182,7 @@ fn dispatch_tables_oid(
     oids: &[pg_sys::Oid],
     policy: String,
 ) -> spi::Result<Option<Vec<pg_sys::Oid>>> {
-    let query = "SELECT list_oid FROM anon.dispatch($1, $3, $4) WHERE group_id=$2";
+    let query = r#"SELECT list_oid FROM anon.dispatch($1, $3, $4) WHERE "group_id"=$2"#;
     Spi::connect(|client| {
         client
             .select(

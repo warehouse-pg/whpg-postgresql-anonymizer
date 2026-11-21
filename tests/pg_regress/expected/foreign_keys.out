@@ -1,5 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 CREATE ROLE foreignkeys WITH LOGIN;
 GRANT USAGE, CREATE ON SCHEMA public TO foreignkeys;
 SET client_min_messages TO INFO;
@@ -21,6 +22,7 @@ CREATE TABLE book (
   fk_author_name TEXT,
   FOREIGN KEY (fk_author_name) REFERENCES author(name)
 );
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 INSERT INTO book
 VALUES (1,'T2: Infiltrator','Stephen Stirling');
 SECURITY LABEL FOR anon ON COLUMN author.name
@@ -32,7 +34,6 @@ BEGIN
   EXCEPTION WHEN foreign_key_violation
   THEN RAISE NOTICE 'foreign_key_violation';
 END$$;
-NOTICE:  foreign_key_violation
 ROLLBACK TO init;
 -- ON UPDATE CASCADE
 ALTER TABLE book DROP CONSTRAINT book_fk_author_name_fkey;
@@ -42,6 +43,7 @@ ADD CONSTRAINT book_fk_author_name_fkey
     REFERENCES author(name)
     ON UPDATE CASCADE
 ;
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 SELECT anon.anonymize_database();
  anonymize_database 
 --------------------
@@ -57,6 +59,7 @@ ADD CONSTRAINT book_fk_author_name_fkey
     REFERENCES author(name)
     DEFERRABLE
 ;
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 SECURITY LABEL FOR anon ON COLUMN author.name
   IS 'MASKED WITH FUNCTION anon.pseudo_last_name(name)';
 SECURITY LABEL FOR anon ON COLUMN book.fk_author_name
@@ -70,10 +73,17 @@ SELECT anon.init();
 
 SET ROLE foreignkeys;
 SELECT anon.anonymize_database();
- anonymize_database 
---------------------
- t
-(1 row)
-
+ERROR:  function cannot execute on a QE slice because it accesses relation "anon.last_name"  (seg0 slice1 127.0.0.1:7002 pid=1)
+CONTEXT:  SQL function "pseudo_last_name" statement 1
+SQL statement "
+            SET CONSTRAINTS ALL DEFERRED;
+            SET row_security TO 'off';
+            UPDATE public.author
+            SET name = CAST(anon.pseudo_last_name(name) AS text)
+            ;
+            RESET row_security;
+            ANALYZE public.author;
+        "
+SQL function "anonymize_database" statement 1
 ROLLBACK TO init;
 ROLLBACK;

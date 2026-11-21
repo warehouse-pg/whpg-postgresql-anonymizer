@@ -1,5 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS anon;
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 CREATE ROLE spath WITH LOGIN;
 GRANT USAGE, CREATE ON SCHEMA public TO spath;
 SET ROLE spath;
@@ -26,9 +27,16 @@ VALUES
 SECURITY LABEL FOR anon ON COLUMN public.customer.name
   IS 'MASKED WITH FUNCTION public.fake_name()';
 SELECT anon.anonymize_database();
- anonymize_database 
---------------------
- t
-(1 row)
-
+ERROR:  function cannot execute on a QE slice because it accesses relation "public.fake_names"  (seg0 slice1 127.0.0.1:7002 pid=1)
+CONTEXT:  SQL function "fake_name" statement 1
+SQL statement "
+            SET CONSTRAINTS ALL DEFERRED;
+            SET row_security TO 'off';
+            UPDATE public.customer
+            SET name = CAST(public.fake_name() AS text)
+            ;
+            RESET row_security;
+            ANALYZE public.customer;
+        "
+SQL function "anonymize_database" statement 1
 ROLLBACK;

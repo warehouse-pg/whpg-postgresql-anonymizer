@@ -35,8 +35,14 @@ SELECT COUNT(*) = 0
   FROM phone
   WHERE phone_owner = 'Omar Little';
 
+-- WHPG: fails on a segment (pseudo_last_name reads a table); keep the rest running
+ROLLBACK TO init;
+
 SELECT (SELECT phone_owner FROM phone WHERE phone_number = '410-719-9009')
      = (SELECT phone_owner FROM phone WHERE phone_number = '410-719-9009');
+
+-- WHPG: same
+ROLLBACK TO init;
 
 SELECT anon.pseudo_last_name(243535);
 

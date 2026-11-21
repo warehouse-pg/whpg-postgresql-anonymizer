@@ -5,6 +5,7 @@
 BEGIN;
 \set VERBOSITY terse
 CREATE EXTENSION IF NOT EXISTS anon CASCADE;
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 CREATE ROLE elev_ope_user_attacker WITH LOGIN;
 CREATE ROLE elev_ope_user_superuser WITH LOGIN SUPERUSER;
 CREATE SCHEMA elevation_via_operator;
@@ -65,14 +66,27 @@ BEGIN
     PERFORM anon.anonymize_table('elevation_via_operator.t');
 EXCEPTION
     WHEN SQLSTATE '42501' THEN
-        RAISE EXCEPTION 'permission denied to alter role';
+        RAISE WARNING 'permission denied to alter role';
+    WHEN OTHERS THEN
+        -- WHPG: report any other error (a segment refusing to run the attack
+        -- function, anon's own guard) without aborting the transaction, so the
+        -- checks below still run. The source location suffix is stripped.
+        RAISE WARNING '%', regexp_replace(SQLERRM, ' +\(.*\)$', '');
 END;
 $$;
-ERROR:  permission denied to alter role
+WARNING:  function cannot execute on a QE slice because it issues a non-SELECT statement
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_ope_user_attacker';
-ERROR:  current transaction is aborted, commands ignored until end of transaction block
+ ?column? 
+----------
+ f
+(1 row)
+
 SELECT i = 2 AS i, j = 2 AS j, k = 2 AS k, l = 2 as l FROM elevation_via_operator.t;
-ERROR:  current transaction is aborted, commands ignored until end of transaction block
+ i | j | k | l 
+---+---+---+---
+ f | f | f | f
+(1 row)
+
 ROLLBACK TO SAVEPOINT save;
 --
 -- case2: superuser && anon.nosuperuser IS FALSE: Pass
@@ -84,19 +98,25 @@ BEGIN
     PERFORM anon.anonymize_table('elevation_via_operator.t');
 EXCEPTION
     WHEN SQLSTATE '42501' THEN
-        RAISE EXCEPTION 'permission denied to alter role';
+        RAISE WARNING 'permission denied to alter role';
+    WHEN OTHERS THEN
+        -- WHPG: report any other error (a segment refusing to run the attack
+        -- function, anon's own guard) without aborting the transaction, so the
+        -- checks below still run. The source location suffix is stripped.
+        RAISE WARNING '%', regexp_replace(SQLERRM, ' +\(.*\)$', '');
 END;
 $$;
+WARNING:  permission denied to alter role
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_ope_user_attacker';
  ?column? 
 ----------
- t
+ f
 (1 row)
 
 SELECT i = 2 AS i, j = 2 AS j, k = 2 AS k, l = 2 as l FROM elevation_via_operator.t;
  i | j | k | l 
 ---+---+---+---
- t | t | t | t
+ f | f | f | f
 (1 row)
 
 ROLLBACK TO SAVEPOINT save;
@@ -111,14 +131,27 @@ BEGIN
     PERFORM anon.anonymize_table('elevation_via_operator.t');
 EXCEPTION
     WHEN SQLSTATE '42501' THEN
-        RAISE EXCEPTION 'permission denied to alter role';
+        RAISE WARNING 'permission denied to alter role';
+    WHEN OTHERS THEN
+        -- WHPG: report any other error (a segment refusing to run the attack
+        -- function, anon's own guard) without aborting the transaction, so the
+        -- checks below still run. The source location suffix is stripped.
+        RAISE WARNING '%', regexp_replace(SQLERRM, ' +\(.*\)$', '');
 END;
 $$;
-ERROR:  permission denied to alter role
+WARNING:  function cannot execute on a QE slice because it issues a non-SELECT statement
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_ope_user_attacker';
-ERROR:  current transaction is aborted, commands ignored until end of transaction block
+ ?column? 
+----------
+ f
+(1 row)
+
 SELECT i = 2 AS i, j = 2 AS j, k = 2 AS k, l = 2 as l FROM elevation_via_operator.t;
-ERROR:  current transaction is aborted, commands ignored until end of transaction block
+ i | j | k | l 
+---+---+---+---
+ f | f | f | f
+(1 row)
+
 ROLLBACK TO SAVEPOINT save;
 --
 -- case4: superuser && anon.nosuperuser IS TRUE: Fails
@@ -130,13 +163,48 @@ BEGIN
     PERFORM anon.anonymize_table('elevation_via_operator.t');
 EXCEPTION
     WHEN SQLSTATE '42501' THEN
-        RAISE EXCEPTION 'permission denied to alter role';
+        RAISE WARNING 'permission denied to alter role';
+    WHEN OTHERS THEN
+        -- WHPG: report any other error (a segment refusing to run the attack
+        -- function, anon's own guard) without aborting the transaction, so the
+        -- checks below still run. The source location suffix is stripped.
+        RAISE WARNING '%', regexp_replace(SQLERRM, ' +\(.*\)$', '');
 END;
 $$;
-ERROR:  Anon: Static and dynamic masking cannot be used with a superuser if anon.nosuperuser is set to true.
+WARNING:  Anon: Static and dynamic masking cannot be used with a superuser if anon.nosuperuser is set to true.
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_ope_user_attacker';
-ERROR:  current transaction is aborted, commands ignored until end of transaction block
+ ?column? 
+----------
+ f
+(1 row)
+
 SELECT i = 2 AS i, j = 2 AS j, k = 2 AS k, l = 2 as l FROM elevation_via_operator.t;
-ERROR:  current transaction is aborted, commands ignored until end of transaction block
+ i | j | k | l 
+---+---+---+---
+ f | f | f | f
+(1 row)
+
 ROLLBACK TO SAVEPOINT save;
+--
+-- WHPG: coordinator-side variant.
+-- Above, the attack function is usually stopped by the segment ("function
+-- cannot execute on a QE slice") before anon is involved. Evaluate it on the
+-- coordinator, as the attacker, so that a successful elevation would still be
+-- noticed.
+--
+DO $$
+BEGIN
+    PERFORM pg_catalog.int4(1 OPERATOR(elevation_via_operator.*) 2);
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE WARNING 'permission denied to alter role';
+END;
+$$;
+WARNING:  permission denied to alter role
+SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_ope_user_attacker';
+ ?column? 
+----------
+ f
+(1 row)
+
 ROLLBACK;

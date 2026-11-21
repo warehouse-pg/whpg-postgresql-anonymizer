@@ -2,7 +2,7 @@ BEGIN;
 
 CREATE EXTENSION anon;
 
-SELECT anon.start_dynamic_masking();
+SET anon.transparent_dynamic_masking TO true;
 
 CREATE USER test;
 

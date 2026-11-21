@@ -1,11 +1,7 @@
 BEGIN;
 CREATE EXTENSION anon;
-SELECT anon.start_dynamic_masking();
- start_dynamic_masking 
------------------------
- t
-(1 row)
-
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
+SET anon.transparent_dynamic_masking TO true;
 CREATE USER test;
 --
 -- Starting with Postgres 15, unprivileged users are not allowed to create new
@@ -43,14 +39,14 @@ SELECT pg_has_role(session_user,'MEMBER') IS FALSE;
 SAVEPOINT elevate_1;
 SECURITY LABEL FOR anon ON COLUMN employee.ssn
 IS 'MASKED WITH FUNCTION pg_catalog.upper(public.elevate()::text)';
-ERROR:  'MASKED WITH FUNCTION pg_catalog.upper(public.elevate()::text)' is not a valid label for a column
-DETAIL:  At least one function belongs in an untrusted schema
+ERROR:  Anon: `MASKED WITH FUNCTION pg_catalog.upper(public.elevate()::text)` is not a valid label for a column
+DETAIL:  pg_catalog.upper(public.elevate()::text) does not belong in a TRUSTED schema
 ROLLBACK TO elevate_1;
 SAVEPOINT elevate_2;
 SECURITY LABEL FOR anon ON COLUMN employee.ssn
 IS 'MASKED WITH VALUE public.elevate()::text';
-ERROR:  'MASKED WITH VALUE public.elevate()::text' is not a valid label for a column
-DETAIL:  Expression is invalid
+ERROR:  Anon: `MASKED WITH VALUE public.elevate()::text` is not a valid label for a column
+DETAIL:  public.elevate()::text is not a valid expression
 ROLLBACK TO elevate_2;
 SELECT pg_has_role(session_user,'MEMBER') IS FALSE;
  ?column? 

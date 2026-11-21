@@ -74,7 +74,12 @@ BEGIN
     PERFORM anon.anonymize_table('elevation_via_type.t');
 EXCEPTION
     WHEN SQLSTATE '42501' THEN
-        RAISE EXCEPTION 'permission denied to alter role';
+        RAISE WARNING 'permission denied to alter role';
+    WHEN OTHERS THEN
+        -- WHPG: report any other error (a segment refusing to run the attack
+        -- function, anon's own guard) without aborting the transaction, so the
+        -- checks below still run. The source location suffix is stripped.
+        RAISE WARNING '%', regexp_replace(SQLERRM, ' +\(.*\)$', '');
 END;
 $$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_type_user_attacker';
@@ -91,7 +96,12 @@ BEGIN
     PERFORM anon.anonymize_table('elevation_via_type.t');
 EXCEPTION
     WHEN SQLSTATE '42501' THEN
-        RAISE EXCEPTION 'permission denied to alter role';
+        RAISE WARNING 'permission denied to alter role';
+    WHEN OTHERS THEN
+        -- WHPG: report any other error (a segment refusing to run the attack
+        -- function, anon's own guard) without aborting the transaction, so the
+        -- checks below still run. The source location suffix is stripped.
+        RAISE WARNING '%', regexp_replace(SQLERRM, ' +\(.*\)$', '');
 END;
 $$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_type_user_attacker';
@@ -109,7 +119,12 @@ BEGIN
     PERFORM anon.anonymize_table('elevation_via_type.t');
 EXCEPTION
     WHEN SQLSTATE '42501' THEN
-        RAISE EXCEPTION 'permission denied to alter role';
+        RAISE WARNING 'permission denied to alter role';
+    WHEN OTHERS THEN
+        -- WHPG: report any other error (a segment refusing to run the attack
+        -- function, anon's own guard) without aborting the transaction, so the
+        -- checks below still run. The source location suffix is stripped.
+        RAISE WARNING '%', regexp_replace(SQLERRM, ' +\(.*\)$', '');
 END;
 $$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_type_user_attacker';
@@ -126,11 +141,33 @@ BEGIN
     PERFORM anon.anonymize_table('elevation_via_type.t');
 EXCEPTION
     WHEN SQLSTATE '42501' THEN
-        RAISE EXCEPTION 'permission denied to alter role';
+        RAISE WARNING 'permission denied to alter role';
+    WHEN OTHERS THEN
+        -- WHPG: report any other error (a segment refusing to run the attack
+        -- function, anon's own guard) without aborting the transaction, so the
+        -- checks below still run. The source location suffix is stripped.
+        RAISE WARNING '%', regexp_replace(SQLERRM, ' +\(.*\)$', '');
 END;
 $$;
 SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_type_user_attacker';
 SELECT a = 'B' AS a, b = 'B' AS b, c = '(B)' AS c FROM elevation_via_type.t;
 ROLLBACK TO SAVEPOINT save;
+
+--
+-- WHPG: coordinator-side variant.
+-- Above, the attack function is usually stopped by the segment ("function
+-- cannot execute on a QE slice") before anon is involved. Evaluate it on the
+-- coordinator, as the attacker, so that a successful elevation would still be
+-- noticed.
+--
+DO $$
+BEGIN
+    PERFORM pg_catalog.upper('b'::elevation_via_type.custom_domain::text);
+EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+        RAISE WARNING 'permission denied to alter role';
+END;
+$$;
+SELECT usesuper IS TRUE FROM pg_catalog.pg_user WHERE usename = 'elev_type_user_attacker';
 
 ROLLBACK;

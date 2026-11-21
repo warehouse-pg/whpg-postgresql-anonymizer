@@ -1,5 +1,6 @@
 BEGIN;
 CREATE EXTENSION anon CASCADE;
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 SELECT anon.init();
  init 
 ------
@@ -54,6 +55,26 @@ SECURITY LABEL FOR anon ON COLUMN account.password
   IS 'MASKED WITH FUNCTION anon.ternary( id > 1000, NULL::TEXT, password)';
 SECURITY LABEL FOR anon ON COLUMN account.name
   IS 'MASKED WITH FUNCTION anon.ternary(name IS NULL, name, anon.fake_first_name())';
+-- WHPG: anon.fake_first_name() reads a table, which a segment cannot do, so this
+-- fails here. Keep the failure as recorded behaviour and run the same logic
+-- again with a generator that reads no table.
+SAVEPOINT fake;
+SELECT anon.anonymize_database();
+ERROR:  function cannot execute on a QE slice because it accesses relation "anon.first_name"  (seg0 slice1 127.0.0.1:7002 pid=1)
+CONTEXT:  SQL function "fake_first_name" statement 1
+SQL statement "
+            SET CONSTRAINTS ALL DEFERRED;
+            SET row_security TO 'off';
+            UPDATE public.account
+            SET password = CAST(anon.ternary( id > 1000, NULL::TEXT, password) AS text), name = CAST(anon.ternary(name IS NULL, name, anon.fake_first_name()) AS text)
+            ;
+            RESET row_security;
+            ANALYZE public.account;
+        "
+SQL function "anonymize_database" statement 1
+ROLLBACK TO SAVEPOINT fake;
+SECURITY LABEL FOR anon ON COLUMN account.name
+  IS 'MASKED WITH FUNCTION anon.ternary(name IS NULL, name, anon.dummy_first_name())';
 SELECT anon.anonymize_database();
  anonymize_database 
 --------------------

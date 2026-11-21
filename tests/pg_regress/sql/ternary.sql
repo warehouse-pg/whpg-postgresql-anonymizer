@@ -39,6 +39,18 @@ SECURITY LABEL FOR anon ON COLUMN account.password
 SECURITY LABEL FOR anon ON COLUMN account.name
   IS 'MASKED WITH FUNCTION anon.ternary(name IS NULL, name, anon.fake_first_name())';
 
+-- WHPG: anon.fake_first_name() reads a table, which a segment cannot do, so this
+-- fails here. Keep the failure as recorded behaviour and run the same logic
+-- again with a generator that reads no table.
+SAVEPOINT fake;
+
+SELECT anon.anonymize_database();
+
+ROLLBACK TO SAVEPOINT fake;
+
+SECURITY LABEL FOR anon ON COLUMN account.name
+  IS 'MASKED WITH FUNCTION anon.ternary(name IS NULL, name, anon.dummy_first_name())';
+
 SELECT anon.anonymize_database();
 
 SELECT password = 'not_a_real_password' FROM account WHERE id = 1;

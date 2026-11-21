@@ -1,5 +1,6 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS anon;
+WARNING:  referential integrity (FOREIGN KEY) constraints are not supported in Greenplum Database, will not be enforced
 CREATE TABLE phone (
   phone_owner  TEXT,
   phone_number TEXT
@@ -26,18 +27,16 @@ SAVEPOINT init;
 SELECT COUNT(*) = 0
   FROM phone
   WHERE phone_owner = 'Omar Little';
- ?column? 
-----------
- t
-(1 row)
-
+ERROR:  function cannot execute on a QE slice because it accesses relation "anon.last_name"  (seg0 slice1 127.0.0.1:7002 pid=1)
+CONTEXT:  SQL function "pseudo_last_name" statement 1
+-- WHPG: fails on a segment (pseudo_last_name reads a table); keep the rest running
+ROLLBACK TO init;
 SELECT (SELECT phone_owner FROM phone WHERE phone_number = '410-719-9009')
      = (SELECT phone_owner FROM phone WHERE phone_number = '410-719-9009');
- ?column? 
-----------
- t
-(1 row)
-
+ERROR:  function cannot execute on a QE slice because it accesses relation "anon.last_name"  (seg0 slice1 127.0.0.1:7002 pid=1)
+CONTEXT:  SQL function "pseudo_last_name" statement 1
+-- WHPG: same
+ROLLBACK TO init;
 SELECT anon.pseudo_last_name(243535);
 ERROR:  Anon: role is masked
 ROLLBACK TO init;

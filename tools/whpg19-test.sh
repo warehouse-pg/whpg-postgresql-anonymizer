@@ -122,7 +122,18 @@ docker exec "$CONTAINER" bash -c "
 # in IMAGE first. Toolchain/crate caches survive source synchronization.
 say "building anon 3.3.2 (Rust/pgrx)"
 docker exec "$CONTAINER" bash -c 'mkdir -p /work/cargo /work/rustup /work/pgrx /work/target; chown -R gpadmin:gpadmin /work'
-docker exec -u gpadmin \
+# pgrx comes from the internal warehouse-pg/whpg-pgrx repository: give cargo a
+# GitHub token (GITHUB_TOKEN or GH_TOKEN, read access to that repository) through
+# the environment only, nothing is written into the container.
+TOKEN=${GITHUB_TOKEN:-${GH_TOKEN:-}}
+git_auth=()
+if [ -n "$TOKEN" ]; then
+  git_auth=(-e GIT_CONFIG_COUNT=1
+            -e "GIT_CONFIG_KEY_0=url.https://x-access-token:${TOKEN}@github.com/.insteadOf"
+            -e GIT_CONFIG_VALUE_0=https://github.com/)
+fi
+docker exec -u gpadmin ${git_auth[@]+"${git_auth[@]}"} \
+  -e CARGO_NET_GIT_FETCH_WITH_CLI=true \
   -e RUSTUP_HOME=/work/rustup -e CARGO_HOME=/work/cargo \
   -e PGRX_HOME=/work/pgrx -e CARGO_TARGET_DIR=/work/target \
   -e PG_CONFIG="$PG_CONFIG" -e WORKDIR="$WORKDIR" "$CONTAINER" bash -lc '

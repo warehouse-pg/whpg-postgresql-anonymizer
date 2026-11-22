@@ -5,8 +5,8 @@
 ## see https://github.com/postgres/postgres/blob/master/src/makefiles/pgxs.mk
 ##
 
+PGVER?=pg19
 PGRX?=cargo pgrx
-PGVER?=$(shell grep 'default = \[".*\"]' Cargo.toml | sed -e 's/.*\["//' | sed -e 's/"].*//')
 # New WHPG19 builds removed unused GEQO headers included by pgrx's bindgen input.
 # Prefer the real server headers whenever present.
 ifeq ($(PGVER),pg19)
@@ -59,7 +59,7 @@ EXTRA_CLEAN?=target
 all: extension
 
 extension:
-	$(PGRX) package --pg-config $(PG_CONFIG)
+	PGRX_PG_CONFIG_PATH=$(PG_CONFIG) $(PGRX) package --pg-config $(PG_CONFIG) --no-default-features --features $(PGVER) --cargo=--locked --profile $(TARGET) --out-dir $(TARGET_DIR)
 	mkdir -p $(TARGET_SHAREDIR)/extension/anon/
 	install data/*.csv $(TARGET_SHAREDIR)/extension/anon/
 	install data/en_US/fake/*.csv $(TARGET_SHAREDIR)/extension/anon/
@@ -70,8 +70,9 @@ extension:
 ##
 
 install:
-	cp -r $(TARGET_SHAREDIR)/extension/* $(PG_SHAREDIR)/extension/
-	install $(TARGET_PKGLIBDIR)/$(LIB) $(PG_PKGLIBDIR)
+	install -d $(DESTDIR)$(PG_SHAREDIR)/extension $(DESTDIR)$(PG_PKGLIBDIR)
+	cp -r $(TARGET_SHAREDIR)/extension/* $(DESTDIR)$(PG_SHAREDIR)/extension/
+	install $(TARGET_PKGLIBDIR)/$(LIB) $(DESTDIR)$(PG_PKGLIBDIR)
 
 ##
 ## Regression tests
@@ -194,7 +195,7 @@ $(TARGET_CHECKSUMS_FILE):
 # The `package` command needs pg_config from the target version
 # https://github.com/pgcentralfoundation/pgrx/issues/288
 package:
-	$(PGRX) package --pg-config $(PG_CONFIG)
+	PGRX_PG_CONFIG_PATH=$(PG_CONFIG) $(PGRX) package --pg-config $(PG_CONFIG) --no-default-features --features $(PGVER) --cargo=--locked --profile $(TARGET) --out-dir $(TARGET_DIR)
 
 
 ##
@@ -257,7 +258,7 @@ ifneq ($(DOCKER_PG_MAJOR_VERSION),)
 DOCKER_BUILD_ARG += --build-arg DOCKER_PG_MAJOR_VERSION=$(DOCKER_PG_MAJOR_VERSION)
 endif
 
-PGRX_VERSION?=0.17.0
+PGRX_VERSION?=0.19.3
 PGRX_TAG?=pgrx-$(PGRX_VERSION)
 PGRX_IMAGE?=registry.gitlab.com/dalibo/postgresql_anonymizer:$(PGRX_TAG)
 PGRX_BUILD_ARGS:=--build-arg PGRX_VERSION=$(PGRX_VERSION)

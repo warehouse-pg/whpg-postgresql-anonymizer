@@ -46,7 +46,7 @@ dependencies = [
 
 [[package]]
 name = "anon"
-version = "3.3.1"
+version = "3.3.2"
 dependencies = [
  "c_str_macro",
  "chrono",
@@ -1740,8 +1740,7 @@ dependencies = [
 [[package]]
 name = "pgrx"
 version = "0.19.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fa01ba6f6cb025576dc2bd70efae13c002d3b9cce5848b647e3158f33dbf32bb"
+source = "git+https://github.com/warehouse-pg/whpg-pgrx?rev=b7f3ae8599026dcf0f00d270d236fcd44dd57ee4#b7f3ae8599026dcf0f00d270d236fcd44dd57ee4"
 dependencies = [
  "bitflags",
  "bitvec",
@@ -1761,8 +1760,7 @@ dependencies = [
 [[package]]
 name = "pgrx-bindgen"
 version = "0.19.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6cb0a17d1f7bf2b7a2b092406f8da4e17387dd00bd46b97a968812fafe87d559"
+source = "git+https://github.com/warehouse-pg/whpg-pgrx?rev=b7f3ae8599026dcf0f00d270d236fcd44dd57ee4#b7f3ae8599026dcf0f00d270d236fcd44dd57ee4"
 dependencies = [
  "bindgen",
  "cc",
@@ -1780,8 +1778,7 @@ dependencies = [
 [[package]]
 name = "pgrx-macros"
 version = "0.19.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "24553d1425c86ec32e92a20fbbe1a6801a7fec576d7b4ef5d195eac9e9f56185"
+source = "git+https://github.com/warehouse-pg/whpg-pgrx?rev=b7f3ae8599026dcf0f00d270d236fcd44dd57ee4#b7f3ae8599026dcf0f00d270d236fcd44dd57ee4"
 dependencies = [
  "pgrx-sql-entity-graph",
  "proc-macro2",
@@ -1792,8 +1789,7 @@ dependencies = [
 [[package]]
 name = "pgrx-pg-config"
 version = "0.19.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b395987287a18ffed9fbae0962fb46638a5ec1354c0708e33d4d838e835ef4b0"
+source = "git+https://github.com/warehouse-pg/whpg-pgrx?rev=b7f3ae8599026dcf0f00d270d236fcd44dd57ee4#b7f3ae8599026dcf0f00d270d236fcd44dd57ee4"
 dependencies = [
  "cargo_toml",
  "codepage",
@@ -1812,8 +1808,7 @@ dependencies = [
 [[package]]
 name = "pgrx-pg-sys"
 version = "0.19.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "817591f28d35756646a446b16117e0f150bfe7e747362798c5b48c0010175651"
+source = "git+https://github.com/warehouse-pg/whpg-pgrx?rev=b7f3ae8599026dcf0f00d270d236fcd44dd57ee4#b7f3ae8599026dcf0f00d270d236fcd44dd57ee4"
 dependencies = [
  "cee-scape",
  "libc",
@@ -1826,8 +1821,7 @@ dependencies = [
 [[package]]
 name = "pgrx-sql-entity-graph"
 version = "0.19.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "669e675ea6945d5d43709fce83813aa04c4e345bb405ac1a4f69bb94d4bb08a5"
+source = "git+https://github.com/warehouse-pg/whpg-pgrx?rev=b7f3ae8599026dcf0f00d270d236fcd44dd57ee4#b7f3ae8599026dcf0f00d270d236fcd44dd57ee4"
 dependencies = [
  "convert_case",
  "eyre",

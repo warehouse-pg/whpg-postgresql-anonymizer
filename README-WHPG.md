@@ -3,8 +3,9 @@
 This branch ports upstream tag `3.3.2` (commit
 `83b387455811ee3643179894f9af35fcc1be536a`) onto the WHPG-19 history.
 It replaces the 1.3.2 C/PGXS implementation with Rust edition 2024 and pgrx
-0.19.3. A small [vendored pgrx patch](vendor/README.md) handles WHPG module
-ABI, background-worker, interrupt API, and network-byte-order data-header differences. WHPG 6/7 remain on the 1.3.2 C branches; this branch requires WHPG 19.
+0.19.3, taken from the [warehouse-pg/whpg-pgrx](https://github.com/warehouse-pg/whpg-pgrx)
+fork (pgrx plus a small patch for the WHPG module ABI, background-worker,
+interrupt API, and network-byte-order data-header differences). WHPG 6/7 remain on the 1.3.2 C branches; this branch requires WHPG 19.
 
 ## Build and install
 
@@ -23,6 +24,15 @@ make install PGVER=pg19 PG_CONFIG="$GPHOME/bin/pg_config"
 # For a staged package instead of a live install:
 # make install PGVER=pg19 PG_CONFIG="$GPHOME/bin/pg_config" DESTDIR=/tmp/anon-stage
 ```
+
+pgrx comes from the **internal** `warehouse-pg/whpg-pgrx` repository through
+`[patch.crates-io]` in `Cargo.toml` (all six pgrx workspace crates, pinned to one
+revision or tag; `pgrx-tests` and `cargo-pgrx` stay on crates.io). Cargo needs
+read access to it: use `CARGO_NET_GIT_FETCH_WITH_CLI=true` and git credentials,
+for example `git config --global url."https://x-access-token:$TOKEN@github.com/".insteadOf https://github.com/`.
+`tools/whpg19-test.sh` takes `GITHUB_TOKEN` or `GH_TOKEN` for this and passes it
+to the build through the environment only. The packaging workflow vendors the
+dependencies on the runner, so the build container needs no token.
 
 The repository pins Rust 1.97.1 in `rust-toolchain.toml`. Cargo dependencies
 remain locked; the imported lockfile's own `anon` version is corrected from
@@ -175,7 +185,7 @@ upstream 3.3.2, all for MPP or WHPG server reasons:
   which an MPP table cannot have; static masking itself is covered by
   `whpg_mpp`, `nosuperuser`, `anonymize_schema_parallel`, `privacy_by_default`).
 
-Source changes for WHPG (besides the vendored pgrx patch): `anon.init()` is a
+Source changes for WHPG (besides the pgrx patch in the fork): `anon.init()` is a
 plpgsql function (the SQL version returned NULL and loaded nothing on a
 cluster); `gp_toolkit` is excluded from the catalog views and from the
 masked-table discovery; `anon.k_anonymity()` compares OIDs instead of casting

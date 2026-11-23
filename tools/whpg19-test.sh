@@ -124,12 +124,15 @@ say "building anon 3.3.2 (Rust/pgrx)"
 docker exec "$CONTAINER" bash -c 'mkdir -p /work/cargo /work/rustup /work/pgrx /work/target; chown -R gpadmin:gpadmin /work'
 # pgrx comes from the internal warehouse-pg/whpg-pgrx repository: give cargo a
 # GitHub token (GITHUB_TOKEN or GH_TOKEN, read access to that repository) through
-# the environment only, nothing is written into the container.
+# the environment only; nothing is written into the container. The token is in
+# an exported variable and only its NAME is on the docker command line
+# ("-e NAME" makes docker read the value from its own environment), so it does
+# not show up in ps or /proc/<pid>/cmdline on a shared host.
 TOKEN=${GITHUB_TOKEN:-${GH_TOKEN:-}}
 git_auth=()
 if [ -n "$TOKEN" ]; then
-  git_auth=(-e GIT_CONFIG_COUNT=1
-            -e "GIT_CONFIG_KEY_0=url.https://x-access-token:${TOKEN}@github.com/.insteadOf"
+  export GIT_CONFIG_KEY_0="url.https://x-access-token:${TOKEN}@github.com/.insteadOf"
+  git_auth=(-e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0
             -e GIT_CONFIG_VALUE_0=https://github.com/)
 fi
 docker exec -u gpadmin ${git_auth[@]+"${git_auth[@]}"} \
@@ -151,6 +154,7 @@ docker exec -u gpadmin ${git_auth[@]+"${git_auth[@]}"} \
     cargo pgrx init --no-run --pg19 "$PG_CONFIG"
     make extension PGVER=pg19 PG_CONFIG="$PG_CONFIG" TARGET_DIR=/work/target/release/anon-pg19/
   '
+unset GIT_CONFIG_KEY_0
 if [ "$CMD" = build ]; then say "build OK"; exit 0; fi
 
 say "stopping the cluster before replacing the shared library"

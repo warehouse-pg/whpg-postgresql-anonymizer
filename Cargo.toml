@@ -51,9 +51,9 @@ codegen-units = 1
 # same source, otherwise Cargo links two copies of pgrx-macros, pgrx-pg-config
 # and pgrx-sql-entity-graph. pgrx-tests and cargo-pgrx stay on crates.io.
 [patch.crates-io]
-pgrx                  = { git = "https://github.com/warehouse-pg/whpg-pgrx", rev = "b7f3ae8599026dcf0f00d270d236fcd44dd57ee4" }
-pgrx-macros           = { git = "https://github.com/warehouse-pg/whpg-pgrx", rev = "b7f3ae8599026dcf0f00d270d236fcd44dd57ee4" }
-pgrx-pg-config        = { git = "https://github.com/warehouse-pg/whpg-pgrx", rev = "b7f3ae8599026dcf0f00d270d236fcd44dd57ee4" }
-pgrx-pg-sys           = { git = "https://github.com/warehouse-pg/whpg-pgrx", rev = "b7f3ae8599026dcf0f00d270d236fcd44dd57ee4" }
-pgrx-sql-entity-graph = { git = "https://github.com/warehouse-pg/whpg-pgrx", rev = "b7f3ae8599026dcf0f00d270d236fcd44dd57ee4" }
-pgrx-bindgen          = { git = "https://github.com/warehouse-pg/whpg-pgrx", rev = "b7f3ae8599026dcf0f00d270d236fcd44dd57ee4" }
+pgrx                  = { git = "https://github.com/warehouse-pg/whpg-pgrx", tag = "v0.19.3-whpg.1" }
+pgrx-macros           = { git = "https://github.com/warehouse-pg/whpg-pgrx", tag = "v0.19.3-whpg.1" }
+pgrx-pg-config        = { git = "https://github.com/warehouse-pg/whpg-pgrx", tag = "v0.19.3-whpg.1" }
+pgrx-pg-sys           = { git = "https://github.com/warehouse-pg/whpg-pgrx", tag = "v0.19.3-whpg.1" }
+pgrx-sql-entity-graph = { git = "https://github.com/warehouse-pg/whpg-pgrx", tag = "v0.19.3-whpg.1" }
+pgrx-bindgen          = { git = "https://github.com/warehouse-pg/whpg-pgrx", tag = "v0.19.3-whpg.1" }

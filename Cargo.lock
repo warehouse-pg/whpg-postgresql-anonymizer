@@ -1740,7 +1740,7 @@ dependencies = [
 [[package]]
 name = "pgrx"
 version = "0.19.3"
-source = "git+https://github.com/warehouse-pg/whpg-pgrx?rev=b7f3ae8599026dcf0f00d270d236fcd44dd57ee4#b7f3ae8599026dcf0f00d270d236fcd44dd57ee4"
+source = "git+https://github.com/warehouse-pg/whpg-pgrx?tag=v0.19.3-whpg.1#aaf8cfff02da2537055a0b512320a77b50cc2d7f"
 dependencies = [
  "bitflags",
  "bitvec",
@@ -1760,7 +1760,7 @@ dependencies = [
 [[package]]
 name = "pgrx-bindgen"
 version = "0.19.3"
-source = "git+https://github.com/warehouse-pg/whpg-pgrx?rev=b7f3ae8599026dcf0f00d270d236fcd44dd57ee4#b7f3ae8599026dcf0f00d270d236fcd44dd57ee4"
+source = "git+https://github.com/warehouse-pg/whpg-pgrx?tag=v0.19.3-whpg.1#aaf8cfff02da2537055a0b512320a77b50cc2d7f"
 dependencies = [
  "bindgen",
  "cc",
@@ -1778,7 +1778,7 @@ dependencies = [
 [[package]]
 name = "pgrx-macros"
 version = "0.19.3"
-source = "git+https://github.com/warehouse-pg/whpg-pgrx?rev=b7f3ae8599026dcf0f00d270d236fcd44dd57ee4#b7f3ae8599026dcf0f00d270d236fcd44dd57ee4"
+source = "git+https://github.com/warehouse-pg/whpg-pgrx?tag=v0.19.3-whpg.1#aaf8cfff02da2537055a0b512320a77b50cc2d7f"
 dependencies = [
  "pgrx-sql-entity-graph",
  "proc-macro2",
@@ -1789,7 +1789,7 @@ dependencies = [
 [[package]]
 name = "pgrx-pg-config"
 version = "0.19.3"
-source = "git+https://github.com/warehouse-pg/whpg-pgrx?rev=b7f3ae8599026dcf0f00d270d236fcd44dd57ee4#b7f3ae8599026dcf0f00d270d236fcd44dd57ee4"
+source = "git+https://github.com/warehouse-pg/whpg-pgrx?tag=v0.19.3-whpg.1#aaf8cfff02da2537055a0b512320a77b50cc2d7f"
 dependencies = [
  "cargo_toml",
  "codepage",
@@ -1808,7 +1808,7 @@ dependencies = [
 [[package]]
 name = "pgrx-pg-sys"
 version = "0.19.3"
-source = "git+https://github.com/warehouse-pg/whpg-pgrx?rev=b7f3ae8599026dcf0f00d270d236fcd44dd57ee4#b7f3ae8599026dcf0f00d270d236fcd44dd57ee4"
+source = "git+https://github.com/warehouse-pg/whpg-pgrx?tag=v0.19.3-whpg.1#aaf8cfff02da2537055a0b512320a77b50cc2d7f"
 dependencies = [
  "cee-scape",
  "libc",
@@ -1821,7 +1821,7 @@ dependencies = [
 [[package]]
 name = "pgrx-sql-entity-graph"
 version = "0.19.3"
-source = "git+https://github.com/warehouse-pg/whpg-pgrx?rev=b7f3ae8599026dcf0f00d270d236fcd44dd57ee4#b7f3ae8599026dcf0f00d270d236fcd44dd57ee4"
+source = "git+https://github.com/warehouse-pg/whpg-pgrx?tag=v0.19.3-whpg.1#aaf8cfff02da2537055a0b512320a77b50cc2d7f"
 dependencies = [
  "convert_case",
  "eyre",
